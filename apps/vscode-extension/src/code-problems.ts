@@ -93,6 +93,55 @@ export class CodeProblems implements vscode.Disposable {
     return count;
   }
 
+  /**
+   * The sheet did not compile, so there is no run and no transcript (#260).
+   *
+   * The third source for this collection, beside a compiler's diagnostics and the solver's own
+   * errors. A compile refusal happens entirely inside the webview — `compile()` returns `Err`
+   * and no `RunRequest` is ever posted — so `report` never sees it, and `readSolverFailures`
+   * would not match it anyway: its grammar wants an engine error *variant*, and a refusal is a
+   * sentence.
+   *
+   * It lands on the `.gsim_sch`, which is where a failure with no file of its own belongs, and
+   * it clears whatever the last run put there first — the same lifecycle as every other entry,
+   * for the same reason: a squiggle that survives a fix teaches the user the fix did not work.
+   */
+  reportCompileFailure(
+    context: RunContext,
+    message: string,
+    blocks: readonly string[] = [],
+  ): number {
+    const named =
+      blocks.length === 0
+        ? message
+        : `${message}\n\nAffects ${blocks.length === 1 ? "block" : "blocks"} ${blocks.join(", ")}.`;
+    const published = publishFailures(
+      this.asCollection(),
+      {
+        resolve: (file) =>
+          vscode.Uri.file(
+            path.isAbsolute(file) ? file : path.resolve(context.workingDirectory, file),
+          ),
+        schematic: context.schematic,
+        key: (uri) => uri.toString(),
+      },
+      // No `location`: the refusal is about the sheet, and `publishFailures` puts a failure
+      // with no file on the schematic rather than nowhere.
+      [
+        {
+          message: named,
+          origin: "compiler",
+          ...(blocks[0] === undefined ? {} : { block: blocks[0] }),
+        },
+      ],
+    );
+    let count = 0;
+    for (const diagnostics of published.values()) {
+      count += diagnostics.length;
+    }
+    return count;
+  }
+
   /** The adapter `code-diagnostics.ts` works against, so that module imports no `vscode`. */
   private asCollection() {
     return {

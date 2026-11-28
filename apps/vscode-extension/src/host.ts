@@ -217,6 +217,12 @@ export class GsimHost implements vscode.Disposable {
         context: { workingDirectory: string; schematic?: vscode.Uri },
         lines: readonly string[],
       ): number;
+      /** A compile refusal, which never reaches a run transcript (#260). */
+      reportCompileFailure(
+        context: { workingDirectory: string; schematic?: vscode.Uri },
+        message: string,
+        blocks?: readonly string[],
+      ): number;
     },
   ) {
     this.disposables.push(
@@ -879,6 +885,26 @@ export class GsimHost implements vscode.Disposable {
       case "gsim/output":
         writeRunOutput(this.runOutput, message.lines);
         return true;
+
+      // #260. The one code-block failure that produces no run: `compile()` refused, so there
+      // is no netlist, no `RunRequest` and no transcript for `report` to parse. A define whose
+      // model parameter is missing is exactly this case, and decision 0009 makes it a refusal
+      // on purpose -- a block compiled without that define would disagree with the circuit it
+      // is wired into, and the run would report a confident wrong answer.
+      case "gsim/compileFailed": {
+        const folder = folderOf(message.source);
+        const schematic =
+          message.source === undefined ? undefined : vscode.Uri.parse(message.source);
+        this.problems?.reportCompileFailure(
+          {
+            workingDirectory: folder?.fsPath ?? process.cwd(),
+            ...(schematic === undefined ? {} : { schematic }),
+          },
+          message.message,
+          message.blocks ?? [],
+        );
+        return true;
+      }
 
       case "gsim/ready":
         this.readyRoles.add(message.role);

@@ -31,6 +31,30 @@ export function reportRunOutput(lines: readonly RunOutputLine[]): void {
 }
 
 /** One line, for the many call sites that have exactly one. */
+/**
+ * Tell the host the sheet did not compile, so the refusal reaches the Problems panel (#260).
+ *
+ * Separate from `reportRunOutput` because it is a different claim: those are lines for a
+ * channel, and this is a failure with a place to go. The host clears the last run's entries
+ * and puts this one on the `.gsim_sch`, which is where a failure with no file of its own
+ * belongs.
+ */
+export function reportCompileFailure(
+  message: string,
+  blocks: readonly string[] = [],
+  source?: string,
+): void {
+  if (!isVsCodeHost()) {
+    return;
+  }
+  postToHost({
+    type: "gsim/compileFailed",
+    message,
+    ...(blocks.length > 0 ? { blocks: [...blocks] } : {}),
+    ...(source === undefined ? {} : { source }),
+  });
+}
+
 export function reportRunLine(
   source: RunOutputSource,
   severity: RunOutputSeverity,

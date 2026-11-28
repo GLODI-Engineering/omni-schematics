@@ -96,6 +96,26 @@ export type HostBoundMessage =
    */
   | { type: "gsim/output"; lines: RunOutputLine[] }
   /**
+   * The sheet did not compile, so there is no run (#260).
+   *
+   * A compile refusal is the one code-block failure that happens entirely in the webview —
+   * `gsim-core`'s own `compile()` returns `Err` and no `RunRequest` is ever posted — so the
+   * host never sees it on a run transcript and its Problems-panel machinery (#237) never hears
+   * about it. A define whose model parameter is missing is exactly this case, and decision
+   * 0009 makes it a refusal on purpose: a block compiled without that define would disagree
+   * with the circuit it is wired into, and the run would report a confident wrong answer.
+   *
+   * `blocks` is which drawn blocks the refusal is about when the document can say — a build
+   * step names them — so the message can name them too, and so #256 can mark them on the
+   * canvas from this same event rather than from a second one that could drift from it.
+   *
+   * `source` is the `.gsim_sch`'s URI, carried for the same reason `RunRequest.source` is: the
+   * host places the entry on the sheet, and a compile failure arrives with no request to take
+   * the document from. Absent for a sheet that has never been saved, which then has nowhere to
+   * put a squiggle and keeps the output channel only.
+   */
+  | { type: "gsim/compileFailed"; message: string; blocks?: string[]; source?: string }
+  /**
    * Persist an authored component to `.gsim/symbols/<name>.gsim_sym` in the
    * workspace. Without this the symbol editor's output lived only in the
    * running catalog and was lost on reload.
