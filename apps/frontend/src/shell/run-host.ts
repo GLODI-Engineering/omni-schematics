@@ -23,11 +23,11 @@
  * process, and never could.
  */
 
-import type { RunRequest, RunResult } from "@gensim/webview-protocol";
+import type { CodeBuildPlan, RunRequest, RunResult } from "@gensim/webview-protocol";
 
 import { isVsCodeHost, onHostMessage, postToHost } from "../ipc/vscode-host";
 
-export type { RunRequest, RunResult };
+export type { CodeBuildPlan, RunRequest, RunResult };
 
 /** The request id of the run in flight, so Stop can name it. */
 let inFlight: string | null = null;
