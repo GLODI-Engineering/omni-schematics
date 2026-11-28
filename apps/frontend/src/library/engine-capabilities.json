@@ -1,6 +1,6 @@
 {
-  "schema_version": 3,
-  "generator": "gsim-core 0.9.0",
+  "schema_version": 4,
+  "generator": "gsim-core 0.10.0",
   "types": [
     {
       "type": "routing.ground",
@@ -152,6 +152,12 @@
           "field": "value",
           "required": true,
           "form": "scalar"
+        },
+        {
+          "param": "IC",
+          "field": "ic",
+          "required": false,
+          "form": "scalar"
         }
       ],
       "ratings": [
@@ -179,6 +185,12 @@
           "param": "L",
           "field": "value",
           "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "IC",
+          "field": "ic",
+          "required": false,
           "form": "scalar"
         }
       ],
@@ -786,6 +798,18 @@
         "letters": [
           "E",
           "F"
+        ],
+        "cards": [
+          [
+            "p2",
+            "n2",
+            "p1",
+            "n1"
+          ],
+          [
+            "n1",
+            "p1"
+          ]
         ]
       },
       "node_ports": [],
@@ -809,6 +833,17 @@
           "L",
           "L",
           "K"
+        ],
+        "cards": [
+          [
+            "p1",
+            "n1"
+          ],
+          [
+            "p2",
+            "n2"
+          ],
+          []
         ]
       },
       "node_ports": [],
@@ -844,6 +879,17 @@
           "L",
           "L",
           "K"
+        ],
+        "cards": [
+          [
+            "p1",
+            "n1"
+          ],
+          [
+            "p2",
+            "n2"
+          ],
+          []
         ]
       },
       "node_ports": [],
@@ -2011,7 +2057,26 @@
       ],
       "dynamic_outputs": false,
       "vector_output": false,
-      "params": []
+      "params": [
+        {
+          "param": "lo",
+          "field": "clamp_lo",
+          "required": false,
+          "form": "scalar"
+        },
+        {
+          "param": "hi",
+          "field": "clamp_hi",
+          "required": false,
+          "form": "scalar"
+        },
+        {
+          "param": "x0",
+          "field": "ic",
+          "required": false,
+          "form": "scalar"
+        }
+      ]
     },
     {
       "type": "control.derivative",

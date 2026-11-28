@@ -90,17 +90,44 @@ export function agreementFindings(catalog, capabilities) {
     const physical = terminals.filter(isPhysical).map((port) => port.id);
     const nodePorts = registry.node_ports ?? [];
 
-    if (physical.length > 0 || nodePorts.length > 0) {
-      checked.terminals += Math.max(physical.length, nodePorts.length);
-      if (card === "composite" && nodePorts.length === 0) {
-        // A composite emits several cards, so the registry has no single positional terminal
-        // list to declare. The catalogue's terminals are then unchecked -- said out loud
-        // rather than skipped, because three components rely on it.
+    // A composite emits several cards, so there is no single positional list for the registry
+    // to declare -- and gsim-core 0.10.0 declares the terminals *each* emitted card writes
+    // instead (`emits.cards`, schema 4; gsim-core's own #282). Those are compared as a **set**,
+    // not positionally, and the reason is load-bearing: the ideal transformer's `E` card writes
+    // `p2 n2 p1 n1`, because that is what an `E` card means, while the component's pins are
+    // primary-then-secondary. Comparing an order here would report a disagreement that is not
+    // one.
+    //
+    // What the set catches is real and silent: a pin the catalogue draws and no card wires is a
+    // terminal a user connects to nothing, and a port a card wires and no catalogue draws is a
+    // node that appears in the netlist from nowhere. Either one exchanges or floats a winding
+    // with a simulation that still runs.
+    const composite = Array.isArray(registry.emits?.cards) ? registry.emits.cards.flat() : null;
+    if (card === "composite") {
+      if (composite === null) {
+        // An engine older than schema 4 declared nothing about a composite's terminals. Said
+        // out loud rather than skipped: a component the gate cannot check must not be
+        // indistinguishable from one that agrees.
         findings.push(
           `terminal-order-unchecked|${id}|a composite card declares no terminal list, so ` +
             `${physical.join(" ")} is checked by nothing`,
         );
-      } else if (physical.join(" ") !== nodePorts.join(" ")) {
+      } else {
+        checked.terminals += Math.max(physical.length, composite.length);
+        const drawn = new Set(physical);
+        const wired = new Set(composite);
+        const missing = [...drawn].filter((t) => !wired.has(t));
+        const extra = [...wired].filter((t) => !drawn.has(t));
+        if (missing.length > 0 || extra.length > 0) {
+          findings.push(
+            `composite-terminals|${id}|the catalogue draws ${physical.join(" ") || "(none)"} ` +
+              `and the cards wire ${composite.join(" ") || "(none)"}`,
+          );
+        }
+      }
+    } else if (physical.length > 0 || nodePorts.length > 0) {
+      checked.terminals += Math.max(physical.length, nodePorts.length);
+      if (physical.join(" ") !== nodePorts.join(" ")) {
         findings.push(
           `terminal-order|${id}|the catalogue draws ${physical.join(" ") || "(none)"} and the ` +
             `card writes ${nodePorts.join(" ") || "(none)"}`,
@@ -174,22 +201,6 @@ export function agreementFindings(catalog, capabilities) {
  * merge past a red gate -- and this repository already has one of those (#280).
  */
 export const KNOWN_DISAGREEMENTS = Object.freeze({
-  // Found by this gate, and the reason it was worth writing. A SPICE E/G card is
-  // `Exxx n+ n- nc+ nc-`, which is what the registry writes; the catalogue declares the
-  // controlling pair first. Nothing compared them, because until 0010 there was one file.
-  "terminal-order|source.dependent.vcvs|the catalogue draws cp cn p n and the card writes p n cp cn":
-    "#281 -- the controlling pair is declared first and written third",
-  "terminal-order|source.dependent.vccs|the catalogue draws cp cn p n and the card writes p n cp cn":
-    "#281 -- the controlling pair is declared first and written third",
-
-  // A composite emits several cards, so there is no one positional list to agree with.
-  "terminal-order-unchecked|passive.transformer|a composite card declares no terminal list, so p1 n1 p2 n2 is checked by nothing":
-    "#282 -- a composite's terminal order is unchecked",
-  "terminal-order-unchecked|passive.mutual_inductor|a composite card declares no terminal list, so p1 n1 p2 n2 is checked by nothing":
-    "#282 -- a composite's terminal order is unchecked",
-  "terminal-order-unchecked|passive.inductor.coupled|a composite card declares no terminal list, so p1 n1 p2 n2 is checked by nothing":
-    "#282 -- a composite's terminal order is unchecked",
-
   // gsim-core#90, from the other side. The editor draws sig2phys's `out` as an electrical
   // terminal to be wired into a circuit; the engine compiles it as a signal the block drives.
   // That is exactly "a sig2phys output wired into a circuit node becomes a node nothing
@@ -201,20 +212,13 @@ export const KNOWN_DISAGREEMENTS = Object.freeze({
   "terminal-order|converter.sig2phys|the catalogue draws out and the card writes (none)":
     "gsim-core#90 -- the same port, counted from the other end",
 
-  // Fields a user fills in for nothing, which is the defect #110 names in those words.
-  // `IC` is on the owner's own list of defects from a real simulation.
-  "param-never-read|passive.capacitor|'IC' is offered and no card reads it":
-    "#283 -- an initial condition the card never carries",
-  "param-never-read|passive.inductor|'IC' is offered and no card reads it":
-    "#283 -- an initial condition the card never carries",
-  "param-never-read|control.integrator|'x0' is offered and no card reads it":
-    "#283 -- the integrator compiles to a pid card that reads nothing",
-  "param-never-read|control.integrator|'lo' is offered and no card reads it":
-    "#283 -- the integrator compiles to a pid card that reads nothing",
-  "param-never-read|control.integrator|'hi' is offered and no card reads it":
-    "#283 -- the integrator compiles to a pid card that reads nothing",
-  "param-never-read|control.pid|'form' is offered and no card reads it":
-    "#283 -- parallel or ideal form is chosen and then dropped",
+  // Eleven entries were struck here when gsim-core 0.10.0 repaired them -- #281 (a dependent
+  // source's terminals declared in the order its card writes them), #282 (a composite declares
+  // the terminals each of its cards writes, so the three whose order exchanges a transformer's
+  // windings are checked) and #283 (six parameters offered by an inspector and read by no
+  // card). The ratchet is what made striking them mandatory rather than optional: the
+  // generator fails on a known disagreement that has stopped disagreeing, so the table cannot
+  // become a list of things that used to be wrong.
 });
 
 /**
