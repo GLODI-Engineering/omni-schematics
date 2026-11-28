@@ -265,8 +265,11 @@ describe("each rule, watched failing", () => {
     // component the gate cannot check must not be indistinguishable from one that agrees.
     // This is the path that reported #282 in the first place, kept working.
     const caps = clone(capabilities) as Capabilities;
-    const emits = registryType(caps, "passive.transformer").emits;
-    delete emits.cards;
+    const type = registryType(caps, "passive.transformer");
+    // The key is *removed*, not set to undefined: an engine older than schema 4 never wrote it,
+    // and a manifest with `"cards": undefined` is not a manifest any engine produces.
+    const { cards: _older, ...withoutCards } = type.emits;
+    type.emits = withoutCards;
     const { findings } = agreementFindings(ENGINE_CATALOG, caps);
     expect(rulesFor(findings, "passive.transformer")).toContain("terminal-order-unchecked");
   });
