@@ -36,6 +36,8 @@ import { SYMBOL_SCALE, getMetadataPortCenters } from "./nodes/port-hit-test";
  */
 export const SUBCKT_INSTANCE_TYPE = "spice-subckt.instance";
 
+/** Width of the boundary strip drawn inside a definition's own body. */
+const BOUNDARY_WIDTH = 28;
 /** Body width for a plain (contentless) subcircuit box. */
 const PLAIN_WIDTH = 112;
 /** Body width when there is internal content to preview — wider, to show it. */
@@ -456,6 +458,85 @@ export function synthesizeSubcktMetadata(
 }
 
 /**
+ * The definition's own **boundary**, drawn as the edge of the sheet you are standing inside.
+ *
+ * Opening a composite used to draw this pseudo-block as a red "subcircuit: missing subcircuit"
+ * box: it carries `paradigm: "spice-subckt"`, so `resolveBlockMetadata` sent it down the
+ * *instance* path, found no `subckt_ref`, and fell through to the broken-reference fallback.
+ * The preview already skipped it (`previewPrimitives`); nothing drew it when the body was
+ * opened, because until #275 a body could not be opened.
+ *
+ * It is not a component and has no catalogue entry, so the symbol is synthesized here: a
+ * dashed outline — open, because it *is* an opening — carrying one port per declared port of
+ * the definition, in the same left/right/bottom split an instance of it uses, so a wire inside
+ * the body lands where a reader expects the corresponding terminal to be.
+ */
+export function synthesizeBoundaryMetadata(def: StructuredSubcktDef | null): BlockMetadata {
+  const ports = def?.ports ?? [];
+  const physical = ports.filter((port) => !isCausalDomain(port.kind));
+  const signal = ports.filter((port) => isCausalDomain(port.kind));
+
+  // A narrow strip, not a box. Every terminal faces **into** the body, stacked down one edge,
+  // which is how a connector is drawn and what a boundary is: the wires inside the definition
+  // all come from the same place. A box as wide as a component would also sit on top of the
+  // first device, which is what the first attempt at this did.
+  const width = BOUNDARY_WIDTH;
+  const height = Math.max(PLAIN_MIN_HEIGHT, physical.length * PORT_PITCH);
+  const faceRight = physical.map((port, index) => ({
+    id: port.id,
+    label: port.id,
+    kind: { domain: port.kind },
+    side: "right" as const,
+    offset: Math.round(((index + 0.5) * height) / Math.max(physical.length, 1)),
+  }));
+  const faceBottom = signal.map((port, index) => ({
+    id: port.id,
+    label: port.id,
+    kind: { domain: port.kind },
+    side: "bottom" as const,
+    offset: Math.round(((index + 0.5) * width) / Math.max(signal.length, 1)),
+  }));
+
+  return {
+    name: SUBCKT_BOUNDARY_TYPE,
+    type: SUBCKT_BOUNDARY_TYPE,
+    label: def?.name ?? "boundary",
+    version: 1,
+    category: "subsystems",
+    description: `The boundary of ${def?.name ?? "this subcircuit"} — its terminals, seen from inside`,
+    paradigm: "spice-subckt",
+    domain: "physical-electrical",
+    fidelities: [],
+    ports: { inputs: faceBottom, outputs: faceRight },
+    params: [],
+    symbol: {
+      bbox: [width, height],
+      shape: "primitives",
+      primitives: [
+        // Open on the left: this is where the sheet ends. Only the inward edge is drawn.
+        {
+          type: "polyline",
+          pts: [
+            [width, 0],
+            [0, 0],
+            [0, height],
+            [width, height],
+          ],
+          lw: 1.6,
+        },
+        { type: "text", x: width / 2, y: height / 2 + 4, text: "⎸", size: 11 },
+      ] as GsfPrimitive[],
+    },
+    behavior: {
+      causality: "acausal",
+      domain: "electrical",
+      state_count: 0,
+      equation_template: "",
+    },
+  };
+}
+
+/**
  * A `subckt_ref` that names no def in `model.subckt_defs`. Legitimate for an
  * external / netlist-only subcircuit, so it gets the same plain box — captioned
  * with the raw ref, since no name is available. Portless: the pin list lives on
@@ -496,10 +577,19 @@ export function synthesizeUnresolvedSubcktMetadata(ref: string): BlockMetadata {
  * block that renders but silently cannot be wired.
  */
 export function resolveBlockMetadata(
-  block: Pick<Block, "paradigm" | "type" | "subckt_ref">,
+  block: Pick<Block, "paradigm" | "type" | "subckt_ref"> & { id?: string },
   catalog: Record<string, BlockMetadata>,
   subcktDefs?: StructuredSubcktDef[] | null,
 ): BlockMetadata | null {
+  // The boundary first, because it shares the `spice-subckt` paradigm with an instance and
+  // would otherwise be sent down the instance path, find no `subckt_ref`, and draw as a broken
+  // reference -- which is what opening a composite showed until #275.
+  if (block.type === SUBCKT_BOUNDARY_TYPE) {
+    const owner =
+      (subcktDefs ?? []).find((def) => (def.blocks ?? []).some((child) => child.id === block.id)) ??
+      null;
+    return synthesizeBoundaryMetadata(owner);
+  }
   if (isSubcktInstance(block)) {
     const ref = block.subckt_ref;
     if (!ref) {

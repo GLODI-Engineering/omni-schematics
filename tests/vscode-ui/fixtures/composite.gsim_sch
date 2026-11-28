@@ -76,7 +76,68 @@
         "ic": {}
       }
     ],
-    "wires": [],
+    "wires": [
+      {
+        "id": "w1",
+        "from": {
+          "block": "Vin",
+          "port": "p"
+        },
+        "to": {
+          "block": "X1",
+          "port": "p"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w2",
+        "from": {
+          "block": "X1",
+          "port": "n"
+        },
+        "to": {
+          "block": "X2",
+          "port": "p"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w3",
+        "from": {
+          "block": "X2",
+          "port": "n"
+        },
+        "to": {
+          "block": "gnd",
+          "port": "p"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w4",
+        "from": {
+          "block": "Vin",
+          "port": "n"
+        },
+        "to": {
+          "block": "gnd",
+          "port": "p"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      }
+    ],
     "lines": [],
     "nets": [],
     "simulation": {},
@@ -115,14 +176,29 @@
         ],
         "blocks": [
           {
+            "id": "rreal",
+            "type": "spice-subckt.boundary",
+            "paradigm": "spice-subckt",
+            "domain": "mixed",
+            "fidelity": "n_a",
+            "position": [
+              40,
+              140
+            ],
+            "rotation": 0,
+            "mirror": "none",
+            "params": {},
+            "ic": {}
+          },
+          {
             "id": "R1",
             "type": "passive.resistor",
             "paradigm": "physical-network",
             "domain": "physical-electrical",
             "fidelity": "ideal",
             "position": [
-              120,
-              120
+              200,
+              140
             ],
             "rotation": 0,
             "mirror": "none",
@@ -138,8 +214,8 @@
             "domain": "physical-electrical",
             "fidelity": "ideal",
             "position": [
-              280,
-              120
+              360,
+              140
             ],
             "rotation": 0,
             "mirror": "none",
@@ -155,8 +231,8 @@
             "domain": "physical-electrical",
             "fidelity": "ideal",
             "position": [
-              200,
-              260
+              280,
+              300
             ],
             "rotation": 0,
             "mirror": "none",
@@ -170,12 +246,72 @@
           {
             "id": "iw1",
             "from": {
+              "block": "rreal",
+              "port": "p"
+            },
+            "to": {
+              "block": "R1",
+              "port": "p"
+            },
+            "waypoints": [],
+            "pinned": false,
+            "net": null,
+            "kind": "physical-electrical"
+          },
+          {
+            "id": "iw2",
+            "from": {
               "block": "R1",
               "port": "n"
             },
             "to": {
               "block": "L1",
               "port": "p"
+            },
+            "waypoints": [],
+            "pinned": false,
+            "net": null,
+            "kind": "physical-electrical"
+          },
+          {
+            "id": "iw3",
+            "from": {
+              "block": "L1",
+              "port": "n"
+            },
+            "to": {
+              "block": "rreal",
+              "port": "n"
+            },
+            "waypoints": [],
+            "pinned": false,
+            "net": null,
+            "kind": "physical-electrical"
+          },
+          {
+            "id": "iw4",
+            "from": {
+              "block": "C1",
+              "port": "p"
+            },
+            "to": {
+              "block": "rreal",
+              "port": "p"
+            },
+            "waypoints": [],
+            "pinned": false,
+            "net": null,
+            "kind": "physical-electrical"
+          },
+          {
+            "id": "iw5",
+            "from": {
+              "block": "C1",
+              "port": "n"
+            },
+            "to": {
+              "block": "rreal",
+              "port": "n"
             },
             "waypoints": [],
             "pinned": false,

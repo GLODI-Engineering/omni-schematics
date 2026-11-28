@@ -25,18 +25,25 @@
  */
 
 import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import Ajv from "ajv/dist/2020";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import type { Engine } from "@gensim/gsim-wasm/compile";
+import { compileSchematic, initEngine, resetEngineForTests } from "../engine/engine";
 
 import { deserialize } from "../file/deserializer";
 import { serialize } from "../file/serializer";
 import type { Block, Model, SubcktDef, Wire } from "../model/types";
 import { useGraphStore } from "../store/graph";
 import { defBodyAsModel, defFor, isOpenable, resolveModelAtPath } from "../store/model";
-import { resolveBlockMetadata, synthesizeSubcktMetadata } from "./subckt-metadata";
+import {
+  SUBCKT_BOUNDARY_TYPE,
+  resolveBlockMetadata,
+  synthesizeSubcktMetadata,
+} from "./subckt-metadata";
 
 const device = (id: string, type: string, params: Record<string, unknown>): Block => ({
   id,
@@ -330,6 +337,57 @@ describe("the promoted values are the instance's own", () => {
 });
 
 // ---------------------------------------------------------------------------------------------
+// The definition's own boundary is drawn as its edge, not as a broken reference
+// ---------------------------------------------------------------------------------------------
+
+describe("the boundary inside a definition", () => {
+  const boundary = (): Block => ({
+    id: "rreal",
+    type: SUBCKT_BOUNDARY_TYPE,
+    paradigm: "spice-subckt",
+    domain: "mixed",
+    fidelity: "n_a",
+    position: [0, 0],
+    rotation: 0,
+    mirror: "none",
+    params: {},
+    ic: {},
+  });
+
+  it("is not drawn as a broken subcircuit reference", () => {
+    // It carries `paradigm: "spice-subckt"` and no `subckt_ref`, so it used to take the
+    // instance path and fall through to the broken-reference fallback: opening a composite
+    // showed a red "subcircuit: missing subcircuit" box sitting in the user's own circuit.
+    const model = sheet();
+    const def = model.subckt_defs?.[0] as SubcktDef;
+    def.blocks = [boundary(), ...(def.blocks ?? [])];
+    const metadata = resolveBlockMetadata(def.blocks[0] as Block, {}, model.subckt_defs);
+    expect(metadata).not.toBeNull();
+    expect(metadata?.type).toBe(SUBCKT_BOUNDARY_TYPE);
+    expect(metadata?.label).toBe("RREAL");
+  });
+
+  it("carries one port per terminal the definition declares, so a wire lands on it", () => {
+    const model = sheet();
+    const def = model.subckt_defs?.[0] as SubcktDef;
+    def.blocks = [boundary(), ...(def.blocks ?? [])];
+    const metadata = resolveBlockMetadata(def.blocks[0] as Block, {}, model.subckt_defs);
+    const ids = [...(metadata?.ports?.inputs ?? []), ...(metadata?.ports?.outputs ?? [])].map(
+      (port) => port.id,
+    );
+    expect(ids.sort()).toEqual(["n", "p"]);
+  });
+
+  it("still draws when it belongs to no definition this model holds", () => {
+    // A body opened from a document whose definition has gone missing is a broken document,
+    // and it should read as an empty boundary rather than crash the canvas.
+    const metadata = resolveBlockMetadata(boundary(), {}, []);
+    expect(metadata?.type).toBe(SUBCKT_BOUNDARY_TYPE);
+    expect(metadata?.ports?.inputs ?? []).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
 // And it survives a save and a reopen
 // ---------------------------------------------------------------------------------------------
 
@@ -375,5 +433,47 @@ describe("a composite survives a save and a reopen", () => {
 
     document.model.subckt_defs[0].promoted = [{ name: "2R", block: "R1", param: "R" }];
     expect(validate(document)).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// And the engine in this editor compiles what the editor writes
+// ---------------------------------------------------------------------------------------------
+
+describe("a composite the editor holds reaches a netlist", () => {
+  const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
+  let engine: Engine;
+
+  beforeAll(async () => {
+    resetEngineForTests();
+    const bytes = readFileSync(
+      join(REPO_ROOT, "packages", "gsim-wasm", "pkg", "gsim_wasm_bg.wasm"),
+    );
+    engine = await initEngine(new Uint8Array(bytes));
+  }, 30_000);
+
+  it("emits a .subckt with the promoted formals and two instances that differ", () => {
+    // The whole loop, through the **committed bundle** rather than a crate built beside it: a
+    // document this editor writes, compiled by the engine this extension ships, into the
+    // netlist the solver binds. Opening and editing a composite would be of no use if what it
+    // produced did not compile, and nothing else here would notice.
+    const document = JSON.parse(
+      readFileSync(join(REPO_ROOT, "tests", "vscode-ui", "fixtures", "composite.gsim_sch"), "utf8"),
+    );
+    const { netlist, notes } = compileSchematic(engine, document);
+    expect(notes).toEqual([]);
+
+    // The definition's formals come from the promotions, defaulting to the inner devices' own
+    // values, and each inner device reads its formal.
+    expect(netlist).toContain(".subckt RREAL p n R=1000 L=1e-6 C=1e-12");
+    const body = netlist.split(".subckt RREAL")[1]?.split(".ends RREAL")[0] ?? "";
+    expect(body).toMatch(/^R1 p \S+ \{R\}$/m);
+    expect(body).toMatch(/^L1 \S+ n \{L\}$/m);
+    expect(body).toMatch(/^C1 p n \{C\}$/m);
+
+    // And the two instances carry their own values -- the property that makes one definition
+    // two components.
+    expect(netlist).toMatch(/^X1 \S+ \S+ RREAL R=100 L=0.001$/m);
+    expect(netlist).toMatch(/^X2 \S+ \S+ RREAL R=220$/m);
   });
 });
