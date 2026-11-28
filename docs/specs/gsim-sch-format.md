@@ -649,6 +649,67 @@ This makes the value of the parent's `Kp_outer` flow in as the child's `Kp` when
 
 The frontend renders a breadcrumb bar showing the current edit path (e.g. `RC Plant / Controller / PID Inner`). Each crumb is a click target that opens the corresponding nested model in the canvas. There is no implicit recompile when descending or ascending; the file is the single source of truth and is patched in place.
 
+### 11.7 Subcircuit definitions (`subckt_defs`) and composite components
+
+A **subsystem** (§11.1) is a grouping the editor draws and no engine simulates: `gsim-core` deliberately does not interpret `blocks[].subsystem`, so a sheet containing one is refused with `block '<id>' has type 'hierarchy.subsystem.virtual', which no netlist emitter knows`. A **subcircuit definition** is the hierarchy that compiles. It emits `.SUBCKT`/`X` cards, it is defined once and instantiated many times, and since gsim-core 0.10.0 it can offer its inner devices' values as parameters of its own — which is what makes it a *component* rather than a group of devices.
+
+A definition lives in the top-level `subckt_defs[]`, never on a block:
+
+```json
+"subckt_defs": [
+  {
+    "id": "rreal",
+    "name": "RREAL",
+    "ports": [
+      { "id": "p", "kind": "physical-electrical" },
+      { "id": "n", "kind": "physical-electrical" }
+    ],
+    "promoted": [
+      { "name": "R", "block": "R1", "param": "R" },
+      { "name": "L", "block": "L1", "param": "L" },
+      { "name": "C", "block": "C1", "param": "C" }
+    ],
+    "blocks": [ /* the body: ordinary blocks, plus one spice-subckt.boundary */ ],
+    "wires": [ /* the body's wires, including those to the boundary */ ],
+    "body": ""
+  }
+]
+```
+
+| field | type | required | meaning |
+|---|---|---|---|
+| `id` | string | yes | Document-internal identity, `^[A-Za-z][A-Za-z0-9_-]*$`. A block instantiates it through `subckt_ref`. |
+| `name` | string | yes | The `.SUBCKT` card's own name. May differ from `id`. |
+| `ports` | SubcktPort[] | yes | The terminals, **positional**: declaration order is the `.SUBCKT` pin order and therefore the order an `X` card's connections are read in. |
+| `params` | ParamEntry[] | no | Formal parameters with defaults, emitted after the ports on the `.SUBCKT` card. |
+| `promoted` | PromotedParam[] | no | Inner values offered as this definition's own parameters — see below. |
+| `blocks` / `wires` | Block[] / Wire[] | no | The `.gsim_sch`-native body. A definition with neither is an external subcircuit: legitimate, and not openable, because there is nothing to draw. |
+| `instances` | SubcktInstance[] | no | Definitions this one instantiates, for nesting. |
+| `body` | string | yes | Raw SPICE text, for a definition that has no structured body. Empty when `blocks`/`wires` carry it. |
+
+#### The boundary block
+
+A body contains one block of type `spice-subckt.boundary`, standing for the definition's own edge. Wires inside the body connect to it, and its ports are the definition's declared `ports`. It is not a component: it has no catalogue entry, emits no card, and is drawn as a terminal strip rather than as a part.
+
+#### Promotion
+
+Each `promoted[]` entry links **an outer name** to **one inner device's parameter**:
+
+```json
+{ "name": "R", "block": "R1", "param": "R" }
+```
+
+- `name` must be writable as a netlist parameter name (`^[A-Za-z_][A-Za-z0-9_]*$`), because the solver substitutes identifiers of that shape inside `{...}` and `'...'`;
+- **no default is stored.** The default is the inner device's own current value — the value a user sees when they open the composite. A second default kept here would be a different answer to the same question, and nothing would keep the two in step.
+
+At compile time `gsim-core` rewrites a promoted definition into an ordinary parameterised one: the formal is appended to `params` with the inner value as its default, and the inner device's parameter becomes `{<name>}`. Everything downstream — the `.SUBCKT` card's formal list, an instance's `name=value` tail, §5 substitution, and the solver's own binding — then applies unchanged.
+
+A promotion that cannot be honoured is **refused**, never dropped (`bad-promotion`): a block that is not in the body, a parameter the block does not have, two promotions claiming one outer name, a promotion colliding with a declared formal, two outer names driving one inner value, or a promotion over a value that is already a `{...}` expression. The reason is the one this format gives everywhere: a field a user sets that changes nothing is worse than a field that is not offered.
+
+#### What is per-instance, and what is not
+
+An instance's `params` are its own: two instances of one definition carry two sets of values, and that is the whole point of promotion. **The body is shared.** Editing inside one instance edits the definition, so every instance of it changes — which the editor says in the breadcrumb when more than one exists.
+
 ---
 
 ## 12. Annotations (`lines`)

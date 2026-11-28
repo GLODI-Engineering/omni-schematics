@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — Omni Schematics
+## 2026-11-28 — Omni Schematics (0.12.0)
 
 **The committed engine is rebuilt from
 [gsim-core 0.10.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.10.0),
@@ -10,10 +10,11 @@ repository's own catalogue gate found.**
 ### Install it
 
 1. The `.vsix` from this release.
-2. A `general-simulator` binary, **v0.11.0** —
+2. A `general-simulator` binary, **v0.11.0 or newer** (v0.12.0 is current) —
    [here](https://github.com/GLODI-Engineering/general-simulator/releases).
    This is not optional for a sheet that uses a parameterised subcircuit or a
-   composite: it is the release that *binds* the parameters the engine emits.
+   composite: 0.11.0 is the release that *binds* the parameters the engine
+   emits.
    An older solver parses the `.subckt` card's parameter list, binds nothing,
    and stops with `missing value for symbol`.
 3. `"omniSchematics.generalSimulatorPath": "/path/to/general-simulator"`
