@@ -18,6 +18,12 @@
  * six parameters are offered in an inspector and read by no card (#283) -- one of them a
  * capacitor's `IC`, which is on the owner's own list of defects from a real simulation.
  *
+ * All three are fixed, in gsim-core 0.10.0, and their eleven entries are struck from
+ * `KNOWN_DISAGREEMENTS`. What the gate still reports is gsim-core#90's pair. The rules
+ * themselves are what matter now: they are why the next drift of this kind is a failing test
+ * rather than a wrong circuit, so every one of them is still exercised below by breaking the
+ * input on purpose.
+ *
  * Every rule below is exercised by breaking the input on purpose. A rule nobody has watched
  * fail is a rule nobody knows works.
  */
@@ -73,7 +79,7 @@ type Capabilities = {
     node_ports: string[];
     output_ports: string[];
     dynamic_outputs: boolean;
-    emits: { card: string };
+    emits: { card: string; letters?: string[]; cards?: string[][] };
     params: { param: string; required?: boolean }[];
   }[];
 };
@@ -195,13 +201,77 @@ describe("each rule, watched failing", () => {
   });
 
   it("fails when a filed disagreement is fixed and left in the table", () => {
-    const caps = clone(capabilities) as Capabilities;
-    // Repair #281 on one of the two: declare the terminals in the order the catalogue draws.
-    registryType(caps, "source.dependent.vcvs").node_ports = ["cp", "cn", "p", "n"];
-    const { repaired, unexpected } = catalogueDisagreements(ENGINE_CATALOG, caps);
-    expect(repaired).toHaveLength(1);
-    expect(repaired[0]).toContain("source.dependent.vcvs");
+    // Repaired against the one disagreement the table still carries, gsim-core#90: draw
+    // `sig2phys`'s `out` as the signal the engine compiles it into. That repairs both of its
+    // entries at once -- the port drawn as a node the card does not write, and the same port
+    // counted from the other end -- which is the shape the table records.
+    //
+    // #281 was what this test used to repair, and it is now fixed for real, so repairing it
+    // here would assert nothing: the entry is gone from the table.
+    const catalog = clone(ENGINE_CATALOG);
+    const converter = component(catalog, "converter.sig2phys");
+    for (const port of converter.ports?.outputs ?? []) {
+      if (port.id === "out") port.kind = { domain: "signal", dims: "scalar" };
+    }
+    const { repaired, unexpected } = catalogueDisagreements(catalog, capabilities);
+    expect(repaired).toHaveLength(2);
+    expect(repaired.join("\n")).toContain("converter.sig2phys");
     expect(unexpected).toEqual([]);
+  });
+
+  it("does not compare a composite's terminals positionally, and that is deliberate", () => {
+    // The ideal transformer's `E` card writes `p2 n2 p1 n1`, because that is what an `E` card
+    // means (`Exxx n+ n- nc+ nc-`), while the component's pins are primary-then-secondary. A
+    // composite has no single positional card, so it has no positional terminal order, and a
+    // gate comparing one would report a disagreement that is not one. The engine declares the
+    // order each card writes; this compares the **set**.
+    const cards = registryType(capabilities as Capabilities, "passive.transformer").emits.cards;
+    expect(cards).toEqual([
+      ["p2", "n2", "p1", "n1"],
+      ["n1", "p1"],
+    ]);
+    const { findings } = agreementFindings(ENGINE_CATALOG, capabilities);
+    expect(rulesFor(findings, "passive.transformer")).toEqual([]);
+  });
+
+  it("names a composite pin that no card wires", () => {
+    // A terminal a user connects to nothing: the wire reaches the symbol and the netlist has
+    // no device on the other end of it. Silent, and it is how a transformer loses a winding.
+    const caps = clone(capabilities) as Capabilities;
+    const emits = registryType(caps, "passive.transformer").emits;
+    emits.cards = [
+      ["n2", "p1", "n1"],
+      ["n1", "p1"],
+    ];
+    const { findings } = agreementFindings(ENGINE_CATALOG, caps);
+    expect(rulesFor(findings, "passive.transformer")).toContain("composite-terminals");
+  });
+
+  it("names a composite port that no catalogue draws", () => {
+    // The other direction: a node appears in the netlist from nowhere, wired to a pin the
+    // symbol never offered.
+    const caps = clone(capabilities) as Capabilities;
+    const emits = registryType(caps, "passive.transformer").emits;
+    emits.cards = [
+      ["p2", "n2", "p1", "n1"],
+      ["n1", "p1", "p3"],
+    ];
+    const { findings } = agreementFindings(ENGINE_CATALOG, caps);
+    expect(rulesFor(findings, "passive.transformer")).toContain("composite-terminals");
+  });
+
+  it("still says a composite is unchecked when the engine declares nothing about it", () => {
+    // An engine older than schema 4 said nothing about a composite's terminals, and a
+    // component the gate cannot check must not be indistinguishable from one that agrees.
+    // This is the path that reported #282 in the first place, kept working.
+    const caps = clone(capabilities) as Capabilities;
+    const type = registryType(caps, "passive.transformer");
+    // The key is *removed*, not set to undefined: an engine older than schema 4 never wrote it,
+    // and a manifest with `"cards": undefined` is not a manifest any engine produces.
+    const { cards: _older, ...withoutCards } = type.emits;
+    type.emits = withoutCards;
+    const { findings } = agreementFindings(ENGINE_CATALOG, caps);
+    expect(rulesFor(findings, "passive.transformer")).toContain("terminal-order-unchecked");
   });
 
   it("says nothing about a component that compiles to nothing", () => {

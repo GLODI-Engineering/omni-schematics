@@ -3,51 +3,80 @@
 ## Unreleased — Omni Schematics
 
 **The committed engine is rebuilt from
-[gsim-core 0.9.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.9.0),
-so a parameterised subcircuit can reach a deck.**
+[gsim-core 0.10.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.10.0),
+which brings the composite component and repairs the three defects this
+repository's own catalogue gate found.**
 
 ### Install it
 
 1. The `.vsix` from this release.
 2. A `general-simulator` binary, **v0.11.0** —
    [here](https://github.com/GLODI-Engineering/general-simulator/releases).
-   This is not optional for a sheet that uses a parameterised subcircuit: it is
-   the release that *binds* the parameters the engine now emits. An older
-   solver parses the `.subckt` card's parameter list, binds nothing, and stops
-   with `missing value for symbol`.
+   This is not optional for a sheet that uses a parameterised subcircuit or a
+   composite: it is the release that *binds* the parameters the engine emits.
+   An older solver parses the `.subckt` card's parameter list, binds nothing,
+   and stops with `missing value for symbol`.
 3. `"omniSchematics.generalSimulatorPath": "/path/to/general-simulator"`
 
 ### What the new engine does
 
-**A parameterised `.subckt` emits its parameters.** The definition's declared
-parameters go on the `.subckt` card and each `X` card carries its own
-`name=value` tail, so one definition is a reusable component rather than a
-named group of statements. Before this, two instances of one definition
-compiled byte-identically — the values the document held were emitted nowhere,
-with no note. That is the mechanism a composite component is built out of: a
-real resistor is two terminals outside, three devices inside, three
-independently editable values on the outer block.
+**A composite component, with promoted parameters.** A subcircuit definition
+can declare that an inner device's value is a parameter of the outer
+component, under a name of its own — so a *real resistor* (a resistance in
+series with an inductance, a capacitance across the pair) is a component with
+three independently editable values, and two instances of it carry their own
+numbers all the way to the solver. The definition's defaults are the inner
+devices' own values, which is what a user sees when they open it.
 
-**A parameter reference inside a definition resolves.** A resistor inside a
-`.subckt` valued `{Rload}` used to reach the deck verbatim and fail in the
-solver as a symbol nothing declares, while the same reference one line outside
-the definition resolved to its number.
+**Three fields that did nothing now do what they say.** A capacitor's and an
+inductor's `IC` reach the card as `ic=`, and an integrator's initial state and
+clamps reach its block card. The clamps in particular were previously emitted
+as a fixed ±1e30 sentinel *whatever was typed into the inspector* — an
+integrator with clamps is how an anti-windup loop is built, so the value
+mattered and was dropped. A capacitor's dropped initial condition was on the
+owner's own list of defects from a real simulation.
 
-**A new refusal**, `undeclared-subckt-param`, for an instance parameter the
-definition does not declare. Dropping it would solve one circuit while the
-document describes another.
+**One field is gone, and a sheet that still sets it is refused.** A PID's
+`form` offered "parallel" or "ideal" — two different transfer functions —
+where the engine implements one. It is no longer offered, and a sheet saved
+with `form: "ideal"` now fails to compile with `retired-param` rather than
+silently simulating the other form. The feature is
+[gsim-core#127](https://github.com/GLODI-Engineering/gsim-core/issues/127).
 
-Nothing in this editor changed: there is still no sub-schematic UI, which is
-its own issue. What changed is that the engine inside the extension can now
-compile one.
+**A dependent source's terminals** are declared in the order its card writes
+them (`p n cp cn`, as SPICE's `E`/`G` grammar has it). The netlist is
+unchanged — the card writer looks terminals up by name — but an inspector that
+lists them, and any consumer that reads the list as positional, were being
+told an order the netlist does not use.
+
+### This repository's half
+
+The catalogue-agreement gate (gsim-core#110) found all three of those, and its
+`KNOWN_DISAGREEMENTS` table loses **eleven of its thirteen entries** —
+[#281](https://github.com/GLODI-Engineering/omni-schematics/issues/281),
+[#282](https://github.com/GLODI-Engineering/omni-schematics/issues/282) and
+[#283](https://github.com/GLODI-Engineering/omni-schematics/issues/283) are
+closed. What remains is gsim-core#90's pair.
+
+The gate also learned to check a **composite**. A composite emits several
+cards, so there is no single positional terminal list, and the registry
+declared nothing at all about one: the three components whose terminal order
+exchanges a transformer's windings were checked by nothing, which the gate
+reported about itself rather than passing quietly. The engine now declares the
+terminals *each* emitted card writes, and the gate compares them as a **set** —
+not an order, because the ideal transformer's `E` card really does write its
+secondary pair first and that is a fact about `E` rather than about the
+component's pins. What the set catches is a pin drawn and never wired, or a
+port wired and never drawn: a floating winding, and a node that appears in the
+netlist from nowhere.
 
 ### Verified
 
-`check-gsim-wasm-fresh` green against the 0.9.0 commit, 1,740 tests passing,
-and all five committed examples still compile through the bundle byte for byte
-— **the only change in any recorded netlist is the version comment**, in all
-five, so the new engine compiles every existing sheet to exactly what it did
-before.
+`check-gsim-wasm-fresh` green against the 0.10.0 commit, **1,997 tests
+passing**, and all five committed examples still compile through the bundle
+byte for byte — **the only change in any recorded netlist is the version
+comment**, in all five, so the new engine compiles every existing sheet to
+exactly what it did before.
 
 ## 2026-11-27 — Omni Schematics (0.11.0)
 
