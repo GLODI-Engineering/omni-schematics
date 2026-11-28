@@ -62,7 +62,8 @@ export function asDocumentText(input) {
  * WebAssembly module is the one thing that differs between the two, and a
  * module that fetches its own `.wasm` cannot serve both.
  *
- * Returns `{netlist, notes, provenance}` — the engine's own shape, unaltered.
+ * Returns `{netlist, notes, provenance, codeBuild}` — the engine's own shape,
+ * unaltered.
  * `notes` are decisions the compiler made *for* the user rather than errors:
  * the reference net it picked, and the DC references it added for nodes
  * nothing else ties down. That second kind has to reach the user, because the
@@ -80,5 +81,13 @@ export function compileDocument(engine, input, target = DEFAULT_TARGET) {
     netlist: result.netlist,
     notes: result.notes ?? [],
     provenance: result.provenance ?? null,
+    // The sheet's build, resolved by the same `compile()` call that produced the
+    // netlist and from the same read of the parameters -- which is the whole
+    // claim of `gsim-core`'s decision 0009: a `-D` and a netlist card carry the
+    // *same* number because one pass produced both. Dropping it here left the
+    // host with no way to build anything, so a C block's library was whatever
+    // happened to be on disk. `null` for every sheet that carries no plan,
+    // which is every document written before 0009.
+    codeBuild: result.code_build ?? null,
   };
 }

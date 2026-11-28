@@ -38,7 +38,7 @@ import { useGraphStore, useIpcStore, useUiStore } from "../store";
 import { useSimSettingsStore } from "../store/sim-settings";
 import { useToastStore } from "../store/toast";
 import { type AnalysisTiming, stepForDocument, timingForAnalysis } from "./analysis-defaults";
-import type { RunRequest, RunResult } from "./run-host";
+import type { CodeBuildPlan, RunRequest, RunResult } from "./run-host";
 import { cancelRun, requestRun } from "./run-host";
 import { type RunOutputSource, reportRunLine, reportRunOutput } from "./run-output";
 
@@ -68,7 +68,10 @@ import { type RunOutputSource, reportRunLine, reportRunOutput } from "./run-outp
  * Returns `null` when the document does not compile, having already reported
  * why. The caller stops.
  */
-async function netlistForRun(): Promise<string | null> {
+async function netlistForRun(): Promise<{
+  netlist: string;
+  codeBuild: CodeBuildPlan | null;
+} | null> {
   const model = useGraphStore.getState().document.model;
   const ipc = useIpcStore.getState();
 
@@ -88,7 +91,7 @@ async function netlistForRun(): Promise<string | null> {
   }
 
   try {
-    const { netlist, notes } = compileSchematic(engine, model);
+    const { netlist, notes, codeBuild } = compileSchematic(engine, model);
     publishCompilerNotes(notes);
     ipc.appendOutput("── Netlist ────────────────────────────────────────");
     for (const line of netlist.split("\n")) {
@@ -104,7 +107,7 @@ async function netlistForRun(): Promise<string | null> {
       },
       ...notes.map((text) => ({ source: "compile" as const, severity: "info" as const, text })),
     ]);
-    return netlist;
+    return { netlist, codeBuild: (codeBuild as CodeBuildPlan | null) ?? null };
   } catch (error) {
     // The engine's own message, which names the block and the port. Reported
     // as a compile failure rather than a solver one: nothing was solved.
@@ -380,6 +383,7 @@ export async function triggerRun(): Promise<void> {
   const settings = useSimSettingsStore.getState().settings;
   const ipc = useIpcStore.getState();
   let netlist: string;
+  let codeBuild: CodeBuildPlan | null = null;
   let analysis: string;
   // The window to run over. An imported deck has none of its own that this
   // engine reads, so it keeps the store's; a compiled document brings its own.
@@ -419,7 +423,8 @@ export async function triggerRun(): Promise<void> {
     if (compiled === null) {
       return;
     }
-    netlist = compiled;
+    netlist = compiled.netlist;
+    codeBuild = compiled.codeBuild;
     // The document's own `simulation` block, not the legacy sim-settings store.
     //
     // The Simulation panel writes analyses to the *document* (`model.simulation
@@ -466,6 +471,10 @@ export async function triggerRun(): Promise<void> {
     analysis: route.analysis,
     source: documentUri(),
     ...(codeBlocks.length > 0 ? { codeBlocks } : {}),
+    // The sheet's build, from the same compile that produced the netlist. The host builds it
+    // before the solver, so a C block's library is this circuit's rather than whatever is on
+    // disk (#261). `null` for an imported deck and for a sheet with no plan.
+    ...(codeBuild === null ? {} : { codeBuild }),
   });
 }
 
@@ -494,10 +503,12 @@ export async function triggerRunAnalysis(analysisId: string): Promise<void> {
   // `metadata.spice_netlist` still wins when it is there: a document carrying
   // one is an imported deck, and there is nothing for the engine to compile.
   const directNetlist = directNetlistFromMetadata();
-  const netlist = directNetlist ?? (await netlistForRun());
-  if (netlist === null) {
+  const compiled = directNetlist === null ? await netlistForRun() : null;
+  if (directNetlist === null && compiled === null) {
     return;
   }
+  const netlist = directNetlist ?? (compiled as { netlist: string }).netlist;
+  const codeBuild = compiled?.codeBuild ?? null;
 
   const analysis = namedAnalysis(analysisId);
   if (!analysis.ok) {
