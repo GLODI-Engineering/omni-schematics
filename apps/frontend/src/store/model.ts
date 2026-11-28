@@ -10,6 +10,7 @@ import type {
   Model,
   ModelDocument,
   PortKindDomain,
+  SubcktDef,
   SubsystemPort,
   Wire,
 } from "../model/types";
@@ -98,18 +99,131 @@ export function deriveBoundaryPorts(innerBlocks: Block[]): SubsystemPort[] {
 }
 
 /**
+ * A subcircuit definition's body, as a `Model` the canvas and the inspector can take.
+ *
+ * A `SubcktDef` is not a `Model`: it has `blocks` and `wires` and a formal parameter list, and
+ * no grid, annotations, nets or simulation settings. This is the adapter, and the fields it
+ * invents are deliberately empty rather than borrowed from the sheet — a definition has no
+ * analysis of its own, and showing the sheet's would say it did.
+ *
+ * `blocks` and `wires` are the **same array references** the definition holds, so an in-place
+ * edit lands on the document. A caller that *reassigns* either one is writing to a copy, which
+ * is what [`resolveModelTargetAtPath`]'s `commit` exists to fix — every mutation in this
+ * repository goes through `mutateModelAtPath`, and reassignment is the shape most of them use.
+ */
+export function defBodyAsModel(def: SubcktDef, grid: number): Model {
+  return {
+    id: def.id,
+    name: def.name,
+    grid,
+    params: def.params ?? [],
+    blocks: def.blocks ?? [],
+    wires: def.wires ?? [],
+    lines: [],
+    nets: [],
+    simulation: {},
+    metadata: {},
+  };
+}
+
+/** The definition a block instantiates, when it instantiates one. */
+export function defFor(rootModel: Model, block: Block): SubcktDef | null {
+  if (block.subckt_ref === undefined) return null;
+  return (rootModel.subckt_defs ?? []).find((def) => def.id === block.subckt_ref) ?? null;
+}
+
+/**
+ * Whether this block is something the canvas can open: a grouped subsystem, or a composite
+ * whose definition carries a structured body.
+ *
+ * A definition with only raw SPICE `body` text is **not** openable, and that is not a failure
+ * to apologise for: there are no blocks to draw and no wires to edit. It still renders as a
+ * part and still compiles.
+ */
+export function isOpenable(rootModel: Model, block: Block): boolean {
+  if (block.subsystem) return true;
+  const def = defFor(rootModel, block);
+  return def !== null && (def.blocks?.length ?? 0) > 0;
+}
+
+/**
  * Navigate to the Model at `pathStack` depth starting from `rootModel`.
  * An empty pathStack returns the root model.
- * Returns null if any id in the path does not resolve to a subsystem block.
+ * Returns null if any id in the path does not resolve to something openable.
+ *
+ * Two kinds of step resolve: a **subsystem** block, whose body is a `Model` held inline on the
+ * block, and a **composite** block, whose body is a `SubcktDef` in the root model's
+ * `subckt_defs` and reached through `subckt_ref`. The second is what makes a composite
+ * openable (#275) — the engine's half of it landed in gsim-core 0.10.0, where a definition can
+ * promote its inner devices' values as parameters of the outer component.
+ *
+ * A definition is looked up in **`rootModel`** rather than in the model being walked, because
+ * `subckt_defs` lives on the document and not on a body. That also means a definition
+ * instantiated from inside another definition resolves, which is how a composite built out of
+ * composites opens.
  */
 export function resolveModelAtPath(rootModel: Model, pathStack: string[]): Model | null {
   let current: Model = rootModel;
   for (const id of pathStack) {
     const block = current.blocks.find((b) => b.id === id);
-    if (!block || !block.subsystem) return null;
-    current = block.subsystem;
+    if (!block) return null;
+    if (block.subsystem) {
+      current = block.subsystem;
+      continue;
+    }
+    const def = defFor(rootModel, block);
+    if (def === null || (def.blocks?.length ?? 0) === 0) return null;
+    current = defBodyAsModel(def, rootModel.grid);
   }
   return current;
+}
+
+/**
+ * The model at `pathStack`, plus how to write an edit of it back into the document.
+ *
+ * A subsystem body *is* the object in the document, so an edit of it needs nothing further. A
+ * composite's body is an adapter over a `SubcktDef` ([`defBodyAsModel`]), so a caller that
+ * reassigns `blocks` or `wires` — which is how almost every mutation in this repository is
+ * written — would otherwise write to an object the document does not hold. `commit` copies the
+ * three fields a definition owns back onto it.
+ *
+ * Returning the write-back instead of hiding it behind a Proxy is deliberate: a Proxy would
+ * make this work invisibly, and the next person to add a field to `SubcktDef` would have no
+ * reason to think about whether an edit of it reaches the file.
+ */
+export function resolveModelTargetAtPath(
+  rootModel: Model,
+  pathStack: string[],
+): { model: Model; commit: () => void } | null {
+  if (pathStack.length === 0) return { model: rootModel, commit: () => {} };
+
+  let current: Model = rootModel;
+  let def: SubcktDef | null = null;
+  for (const id of pathStack) {
+    const block = current.blocks.find((b) => b.id === id);
+    if (!block) return null;
+    if (block.subsystem) {
+      current = block.subsystem;
+      def = null;
+      continue;
+    }
+    const found = defFor(rootModel, block);
+    if (found === null || (found.blocks?.length ?? 0) === 0) return null;
+    def = found;
+    current = defBodyAsModel(found, rootModel.grid);
+  }
+
+  if (def === null) return { model: current, commit: () => {} };
+  const target = def;
+  const view = current;
+  return {
+    model: view,
+    commit: () => {
+      target.blocks = view.blocks;
+      target.wires = view.wires;
+      target.params = view.params;
+    },
+  };
 }
 
 /**

@@ -18,7 +18,7 @@ import { type WireDraw, findWireNear, junctionSplice, wiresAttachedTo } from "./
 import { useGraphStore, useLibraryStore, useToastStore, useUiStore } from "../store";
 import { rerouteWiresForBlocks } from "../store/graph";
 import { useIpcStore } from "../store/ipc";
-import { resolveModelAtPath } from "../store/model";
+import { isOpenable, resolveModelAtPath } from "../store/model";
 import { useWaveformStore } from "../store/waveform";
 import { ProbeAssignModal, isProbeBlockType } from "../waveform/ProbeAssignModal";
 import { AnnotationLayer } from "./AnnotationLayer";
@@ -1097,7 +1097,12 @@ function CanvasSurface() {
         </svg>
       ) : null}
 
-      <Breadcrumb path={hierarchyPath} blocks={document.model.blocks} onNavigate={popHierarchyTo} />
+      <Breadcrumb
+        path={hierarchyPath}
+        blocks={document.model.blocks}
+        model={document.model}
+        onNavigate={popHierarchyTo}
+      />
       <ReactFlow
         fitView={false}
         minZoom={0.2}
@@ -1131,6 +1136,19 @@ function CanvasSurface() {
           event.stopPropagation();
           const block = blocks.find((candidate) => candidate.id === node.id);
           if (block?.subsystem) {
+            enterSubsystem(node.id);
+            return;
+          }
+          // A composite opens the same way, and that is the point: a resistor with its own
+          // series inductance is three devices behind one symbol, and the owner asked for the
+          // interior to be **one gesture away** (gsim-core#112, #275). Its body is a
+          // `SubcktDef` reached through `subckt_ref` rather than a model held on the block, so
+          // `resolveModelAtPath` is what knows the difference -- here there is one gesture.
+          //
+          // A definition with only raw SPICE text has nothing to draw, so it falls through to
+          // the parameter panel below: offering to open an empty sheet would be worse than not
+          // offering.
+          if (block && isOpenable(document.model, block)) {
             enterSubsystem(node.id);
             return;
           }

@@ -36,6 +36,8 @@ import { SYMBOL_SCALE, getMetadataPortCenters } from "./nodes/port-hit-test";
  */
 export const SUBCKT_INSTANCE_TYPE = "spice-subckt.instance";
 
+/** Width of the boundary strip drawn inside a definition's own body. */
+const BOUNDARY_WIDTH = 28;
 /** Body width for a plain (contentless) subcircuit box. */
 const PLAIN_WIDTH = 112;
 /** Body width when there is internal content to preview — wider, to show it. */
@@ -241,6 +243,19 @@ function signatureOf(def: StructuredSubcktDef): string {
           .map((p) => p.join(","))
           .join(";")}`,
     ),
+    "#",
+    // The promotion table, and the *current value* of every inner parameter it promotes.
+    //
+    // The value belongs in the signature because a promoted parameter's default is that inner
+    // value (see `promotedParams`): edit the resistance inside a composite, and the default
+    // offered on the outside has to change with it. Nothing else in this signature would move,
+    // so without this the inspector would go on offering the old number from a cached entry --
+    // which is exactly the kind of stale-by-one-edit defect this repository keeps finding.
+    ...(def.promoted ?? []).map((promotion) => {
+      const block = childBlocks(def).find((candidate) => candidate.id === promotion.block);
+      const value = block?.params?.[promotion.param];
+      return `${promotion.name}=${promotion.block}.${promotion.param}:${JSON.stringify(value ?? null)}`;
+    }),
   ].join("|");
 }
 
@@ -256,7 +271,9 @@ function baseMetadata(
   bbox: [number, number],
   ports: BlockMetadata["ports"],
   symbol: BlockMetadata["symbol"],
+  params: BlockMetadata["params"] = [],
 ): BlockMetadata {
+  const main = params?.[0]?.name;
   return {
     name: SUBCKT_INSTANCE_TYPE,
     type: SUBCKT_INSTANCE_TYPE,
@@ -268,7 +285,12 @@ function baseMetadata(
     domain: "physical-electrical",
     fidelities: [],
     ports,
-    params: [],
+    params,
+    // The first promoted value, so `Alt+Enter` ("set main parameter") lands on something.
+    // Without it that command reads `main_param`, finds nothing and silently does nothing --
+    // which on a real resistor means the one key for "edit the obvious value" is dead on the
+    // component the feature was built for.
+    ...(main === undefined ? {} : { main_param: main }),
     symbol: { ...symbol, bbox },
     behavior: {
       causality: "acausal",
@@ -277,6 +299,45 @@ function baseMetadata(
       equation_template: "",
     },
   };
+}
+
+/**
+ * A composite's **promoted** parameters, as inspector fields on the instance.
+ *
+ * This is what makes a composite a component rather than a group of devices: the definition
+ * says which inner values are visible from outside and under what names (gsim-core#112), and
+ * these are the fields a user types into. The value lands in the instance block's own `params`,
+ * which is exactly what the `X` card's `name=value` tail is emitted from — so two instances of
+ * one definition carry two different sets of numbers, which is the whole point.
+ *
+ * The **default is the inner device's own current value**, read here rather than stored on the
+ * promotion. That is the same rule the engine's `promotion` pass follows, and it has to be: a
+ * default kept in a second place would disagree with the one a user sees when they open the
+ * composite, and the engine's would win silently.
+ *
+ * The label names the device, because `R` on the outside of a real resistor is not
+ * self-explanatory and the one question a user will have is *which* R.
+ */
+function promotedParams(def: StructuredSubcktDef): BlockMetadata["params"] {
+  const promoted = def.promoted ?? [];
+  if (promoted.length === 0) return [];
+  const params: NonNullable<BlockMetadata["params"]> = [];
+  for (const promotion of promoted) {
+    const block = (def.blocks ?? []).find((candidate) => candidate.id === promotion.block);
+    // A promotion naming a block or a parameter that is not there is refused by the compiler,
+    // by name (`bad-promotion`). It is still offered here, with no default, rather than hidden:
+    // a field that vanishes from an inspector tells a user nothing about why their composite
+    // will not compile.
+    const current = block?.params?.[promotion.param];
+    params.push({
+      name: promotion.name,
+      label: `${promotion.name} (${promotion.block}.${promotion.param})`,
+      type: typeof current === "string" ? "string" : "number",
+      ...(current === undefined ? {} : { default: current as never }),
+      description: `Promoted from ${promotion.block}.${promotion.param} inside ${def.name}. Each instance of this component carries its own value.`,
+    });
+  }
+  return params;
 }
 
 /** The two centred captions of the plain box: "subcircuit" over the name. */
@@ -389,10 +450,90 @@ export function synthesizeSubcktMetadata(
       outputs: facePorts(physical.slice(leftCount), "right", height),
     },
     { bbox: [width, height], shape: "primitives", primitives },
+    promotedParams(def),
   );
 
   metadataCache.set(signature, metadata);
   return metadata;
+}
+
+/**
+ * The definition's own **boundary**, drawn as the edge of the sheet you are standing inside.
+ *
+ * Opening a composite used to draw this pseudo-block as a red "subcircuit: missing subcircuit"
+ * box: it carries `paradigm: "spice-subckt"`, so `resolveBlockMetadata` sent it down the
+ * *instance* path, found no `subckt_ref`, and fell through to the broken-reference fallback.
+ * The preview already skipped it (`previewPrimitives`); nothing drew it when the body was
+ * opened, because until #275 a body could not be opened.
+ *
+ * It is not a component and has no catalogue entry, so the symbol is synthesized here: a
+ * dashed outline — open, because it *is* an opening — carrying one port per declared port of
+ * the definition, in the same left/right/bottom split an instance of it uses, so a wire inside
+ * the body lands where a reader expects the corresponding terminal to be.
+ */
+export function synthesizeBoundaryMetadata(def: StructuredSubcktDef | null): BlockMetadata {
+  const ports = def?.ports ?? [];
+  const physical = ports.filter((port) => !isCausalDomain(port.kind));
+  const signal = ports.filter((port) => isCausalDomain(port.kind));
+
+  // A narrow strip, not a box. Every terminal faces **into** the body, stacked down one edge,
+  // which is how a connector is drawn and what a boundary is: the wires inside the definition
+  // all come from the same place. A box as wide as a component would also sit on top of the
+  // first device, which is what the first attempt at this did.
+  const width = BOUNDARY_WIDTH;
+  const height = Math.max(PLAIN_MIN_HEIGHT, physical.length * PORT_PITCH);
+  const faceRight = physical.map((port, index) => ({
+    id: port.id,
+    label: port.id,
+    kind: { domain: port.kind },
+    side: "right" as const,
+    offset: Math.round(((index + 0.5) * height) / Math.max(physical.length, 1)),
+  }));
+  const faceBottom = signal.map((port, index) => ({
+    id: port.id,
+    label: port.id,
+    kind: { domain: port.kind },
+    side: "bottom" as const,
+    offset: Math.round(((index + 0.5) * width) / Math.max(signal.length, 1)),
+  }));
+
+  return {
+    name: SUBCKT_BOUNDARY_TYPE,
+    type: SUBCKT_BOUNDARY_TYPE,
+    label: def?.name ?? "boundary",
+    version: 1,
+    category: "subsystems",
+    description: `The boundary of ${def?.name ?? "this subcircuit"} — its terminals, seen from inside`,
+    paradigm: "spice-subckt",
+    domain: "physical-electrical",
+    fidelities: [],
+    ports: { inputs: faceBottom, outputs: faceRight },
+    params: [],
+    symbol: {
+      bbox: [width, height],
+      shape: "primitives",
+      primitives: [
+        // Open on the left: this is where the sheet ends. Only the inward edge is drawn.
+        {
+          type: "polyline",
+          pts: [
+            [width, 0],
+            [0, 0],
+            [0, height],
+            [width, height],
+          ],
+          lw: 1.6,
+        },
+        { type: "text", x: width / 2, y: height / 2 + 4, text: "⎸", size: 11 },
+      ] as GsfPrimitive[],
+    },
+    behavior: {
+      causality: "acausal",
+      domain: "electrical",
+      state_count: 0,
+      equation_template: "",
+    },
+  };
 }
 
 /**
@@ -436,10 +577,19 @@ export function synthesizeUnresolvedSubcktMetadata(ref: string): BlockMetadata {
  * block that renders but silently cannot be wired.
  */
 export function resolveBlockMetadata(
-  block: Pick<Block, "paradigm" | "type" | "subckt_ref">,
+  block: Pick<Block, "paradigm" | "type" | "subckt_ref"> & { id?: string },
   catalog: Record<string, BlockMetadata>,
   subcktDefs?: StructuredSubcktDef[] | null,
 ): BlockMetadata | null {
+  // The boundary first, because it shares the `spice-subckt` paradigm with an instance and
+  // would otherwise be sent down the instance path, find no `subckt_ref`, and draw as a broken
+  // reference -- which is what opening a composite showed until #275.
+  if (block.type === SUBCKT_BOUNDARY_TYPE) {
+    const owner =
+      (subcktDefs ?? []).find((def) => (def.blocks ?? []).some((child) => child.id === block.id)) ??
+      null;
+    return synthesizeBoundaryMetadata(owner);
+  }
   if (isSubcktInstance(block)) {
     const ref = block.subckt_ref;
     if (!ref) {

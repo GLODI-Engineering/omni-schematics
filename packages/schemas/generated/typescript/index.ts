@@ -157,11 +157,38 @@ export interface SubcktInstance {
 }
 
 /** A reusable SPICE subcircuit definition, emitted once as .SUBCKT … .ENDS. */
+/**
+ * One promoted parameter of a composite component: an inner device's value,
+ * offered as a parameter of the outer component under a name of its own.
+ *
+ * The default is not stored here. It is the inner device's own current value,
+ * which is what a user sees when they open the composite -- a second default
+ * beside it would be two answers to "what is this resistor's resistance" that
+ * nothing keeps in step. gsim-core's promotion pass turns each of these into a
+ * formal parameter of the .subckt card at compile time; see gsim-core#112.
+ */
+export interface PromotedParam {
+  /** The outer parameter's name, as the .subckt card declares it. */
+  name: string;
+  /** The id of the block inside this definition's body whose parameter it drives. */
+  block: string;
+  /** That block's own parameter name. */
+  param: string;
+}
+
 export interface SubcktDef {
   id: string;
   name: string;
   ports: SubcktPort[];
   params?: ParamEntry[];
+  /**
+   * Inner values this definition offers as its own parameters -- what makes a
+   * composite a component rather than a group of devices. Kept separate from
+   * params, which is a formal with a default and nothing else: a promotion
+   * also names the device the value reaches, which is what lets the editor say
+   * which field drives which device when a user opens the composite.
+   */
+  promoted?: PromotedParam[];
   instances?: SubcktInstance[];
   body: string;
   /**

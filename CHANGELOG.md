@@ -49,6 +49,33 @@ unchanged — the card writer looks terminals up by name — but an inspector th
 lists them, and any consumer that reads the list as positional, were being
 told an order the netlist does not use.
 
+### A composite opens
+
+Double-click a composite and its interior opens as an editable sheet: a real
+resistor is three devices behind one symbol, and the interior is one gesture
+away. Each instance's **promoted values** are fields on the instance itself,
+labelled with the device each one drives (`R (R1.R)`), so two instances of one
+definition carry two different sets of numbers — which is what the owner asked
+for:
+
+> *"When you double click on them, they are not one component, but there are
+> many in them, and you can choose the value of any one of them
+> independently."*
+
+The breadcrumb reads `Root / X1 · RREAL` and says, when more than one instance
+shares the definition, that **an edit in there changes all of them**. The
+values are per-instance; the topology is not, and that is worth knowing on the
+way in rather than afterwards.
+
+Two defects were found while verifying this in a real VS Code window, and both
+are fixed here:
+
+- the **Property Inspector read the root sheet's blocks**, so selecting
+  anything inside *any* hierarchy — a grouped subsystem as much as a composite
+  — showed "No block selected";
+- **editing a value inside a composite did nothing**, silently: the write
+  landed on a copy of the definition's body rather than on the definition.
+
 ### This repository's half
 
 The catalogue-agreement gate (gsim-core#110) found all three of those, and its
@@ -72,8 +99,9 @@ netlist from nowhere.
 
 ### Verified
 
-`check-gsim-wasm-fresh` green against the 0.10.0 commit, **1,997 tests
-passing**, and all five committed examples still compile through the bundle
+`check-gsim-wasm-fresh` green against the 0.10.0 commit, **2,017 tests
+passing**, 8 of 8 steps of a new composite walkthrough in a real VS Code
+window, and all five committed examples still compile through the bundle
 byte for byte — **the only change in any recorded netlist is the version
 comment**, in all five, so the new engine compiles every existing sheet to
 exactly what it did before.
