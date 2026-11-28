@@ -241,6 +241,19 @@ function signatureOf(def: StructuredSubcktDef): string {
           .map((p) => p.join(","))
           .join(";")}`,
     ),
+    "#",
+    // The promotion table, and the *current value* of every inner parameter it promotes.
+    //
+    // The value belongs in the signature because a promoted parameter's default is that inner
+    // value (see `promotedParams`): edit the resistance inside a composite, and the default
+    // offered on the outside has to change with it. Nothing else in this signature would move,
+    // so without this the inspector would go on offering the old number from a cached entry --
+    // which is exactly the kind of stale-by-one-edit defect this repository keeps finding.
+    ...(def.promoted ?? []).map((promotion) => {
+      const block = childBlocks(def).find((candidate) => candidate.id === promotion.block);
+      const value = block?.params?.[promotion.param];
+      return `${promotion.name}=${promotion.block}.${promotion.param}:${JSON.stringify(value ?? null)}`;
+    }),
   ].join("|");
 }
 
@@ -256,7 +269,9 @@ function baseMetadata(
   bbox: [number, number],
   ports: BlockMetadata["ports"],
   symbol: BlockMetadata["symbol"],
+  params: BlockMetadata["params"] = [],
 ): BlockMetadata {
+  const main = params?.[0]?.name;
   return {
     name: SUBCKT_INSTANCE_TYPE,
     type: SUBCKT_INSTANCE_TYPE,
@@ -268,7 +283,12 @@ function baseMetadata(
     domain: "physical-electrical",
     fidelities: [],
     ports,
-    params: [],
+    params,
+    // The first promoted value, so `Alt+Enter` ("set main parameter") lands on something.
+    // Without it that command reads `main_param`, finds nothing and silently does nothing --
+    // which on a real resistor means the one key for "edit the obvious value" is dead on the
+    // component the feature was built for.
+    ...(main === undefined ? {} : { main_param: main }),
     symbol: { ...symbol, bbox },
     behavior: {
       causality: "acausal",
@@ -277,6 +297,45 @@ function baseMetadata(
       equation_template: "",
     },
   };
+}
+
+/**
+ * A composite's **promoted** parameters, as inspector fields on the instance.
+ *
+ * This is what makes a composite a component rather than a group of devices: the definition
+ * says which inner values are visible from outside and under what names (gsim-core#112), and
+ * these are the fields a user types into. The value lands in the instance block's own `params`,
+ * which is exactly what the `X` card's `name=value` tail is emitted from — so two instances of
+ * one definition carry two different sets of numbers, which is the whole point.
+ *
+ * The **default is the inner device's own current value**, read here rather than stored on the
+ * promotion. That is the same rule the engine's `promotion` pass follows, and it has to be: a
+ * default kept in a second place would disagree with the one a user sees when they open the
+ * composite, and the engine's would win silently.
+ *
+ * The label names the device, because `R` on the outside of a real resistor is not
+ * self-explanatory and the one question a user will have is *which* R.
+ */
+function promotedParams(def: StructuredSubcktDef): BlockMetadata["params"] {
+  const promoted = def.promoted ?? [];
+  if (promoted.length === 0) return [];
+  const params: NonNullable<BlockMetadata["params"]> = [];
+  for (const promotion of promoted) {
+    const block = (def.blocks ?? []).find((candidate) => candidate.id === promotion.block);
+    // A promotion naming a block or a parameter that is not there is refused by the compiler,
+    // by name (`bad-promotion`). It is still offered here, with no default, rather than hidden:
+    // a field that vanishes from an inspector tells a user nothing about why their composite
+    // will not compile.
+    const current = block?.params?.[promotion.param];
+    params.push({
+      name: promotion.name,
+      label: `${promotion.name} (${promotion.block}.${promotion.param})`,
+      type: typeof current === "string" ? "string" : "number",
+      ...(current === undefined ? {} : { default: current as never }),
+      description: `Promoted from ${promotion.block}.${promotion.param} inside ${def.name}. Each instance of this component carries its own value.`,
+    });
+  }
+  return params;
 }
 
 /** The two centred captions of the plain box: "subcircuit" over the name. */
@@ -389,6 +448,7 @@ export function synthesizeSubcktMetadata(
       outputs: facePorts(physical.slice(leftCount), "right", height),
     },
     { bbox: [width, height], shape: "primitives", primitives },
+    promotedParams(def),
   );
 
   metadataCache.set(signature, metadata);

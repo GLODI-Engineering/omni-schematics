@@ -17,6 +17,7 @@ export type {
   PortKindDomain,
   Rotation,
   Simulation,
+  PromotedParam,
   SubcktDef,
   SubcktInstance,
   SubcktPort,

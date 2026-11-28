@@ -49,12 +49,30 @@ export async function launchVSCode({ S, REPO, file, recordVideo, profile = "pw" 
         clicked = true;
         await win.waitForTimeout(1200);
       }
+      // The Copilot sign-in is drawn **inside a webview**, and its "Continue
+      // without Signing In" is a styled anchor rather than a button -- so the
+      // role query above never saw it, and a fresh profile sat behind that
+      // modal until the run gave up with "the canvas never rendered". Every
+      // frame is swept, by text, for the same handful of names.
+      for (const frame of win.frames()) {
+        const link = frame.getByText(name).first();
+        if (await link.count().catch(() => 0)) {
+          await link.click({ timeout: 4000 }).catch(() => {});
+          clicked = true;
+          await win.waitForTimeout(1200);
+        }
+      }
     }
     const open = await win
-      .locator(".monaco-dialog-box, .welcome-view-content")
+      .locator('.monaco-dialog-box, .welcome-view-content, [class*="onboarding"]')
       .count()
       .catch(() => 0);
-    if (!clicked && !open) break;
+    // Never give up before the fifth pass. The Copilot sign-in appears several
+    // seconds *after* the window does, and it is not a `.monaco-dialog-box`:
+    // the first quiet pass used to end the loop, the modal arrived a moment
+    // later, and the run then failed with "the canvas never rendered" -- a
+    // message about the editor, for a dialog from VS Code's own onboarding.
+    if (i >= 4 && !clicked && !open) break;
   }
   await win.waitForTimeout(2000);
   return { app, win };

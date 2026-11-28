@@ -35,7 +35,7 @@ import {
   diffHasChanges,
 } from "./graph-diff";
 import { useLibraryStore } from "./library";
-import { resolveModelAtPath, syncAncestorSubsystemPorts } from "./model";
+import { resolveModelAtPath, resolveModelTargetAtPath, syncAncestorSubsystemPorts } from "./model";
 import { useUiStore } from "./ui";
 
 function invariantInteger(value: number, label: string): void {
@@ -759,16 +759,22 @@ export const useGraphStore = create<GraphStoreState>((set, get) => ({
         // one parameter that has to be editable in there for a subsystem to
         // declare its own interface.
         const path = useUiStore.getState().hierarchyPath;
-        const active = resolveModelAtPath(document.model, path);
+        const resolved = resolveModelTargetAtPath(document.model, path);
+        const active = resolved?.model;
         // Falls back to the root sheet, so a caller that addresses a root
         // block by id while the user happens to be inside a body still works.
-        const target =
-          active?.blocks.some((block) => block.id === blockId) === true ? active : document.model;
+        const inside = active?.blocks.some((block) => block.id === blockId) === true;
+        const target = inside ? (active as typeof document.model) : document.model;
         target.blocks = target.blocks.map((block) =>
           block.id === blockId
             ? { ...block, params: { ...block.params, [key]: structuredClone(value) } }
             : block,
         );
+        // Inside a **composite** the model above is an adapter over a `SubcktDef`, and the
+        // line before this one *reassigns* `blocks` -- so without the write-back the edit
+        // would land on an object the document does not hold. Editing a value inside a
+        // composite did nothing at all until this line, and nothing said so.
+        if (inside) resolved?.commit();
         syncAncestorSubsystemPorts(document, target === document.model ? [] : path);
       }),
     );
@@ -810,11 +816,17 @@ export const useGraphStore = create<GraphStoreState>((set, get) => ({
   mutateModelAtPath: (path, mutate) => {
     set((state) =>
       withDocumentMutation(state, (document) => {
-        const model = resolveModelAtPath(document.model, path);
-        if (!model) {
+        // `resolveModelTargetAtPath`, not `resolveModelAtPath`: inside a **composite** the
+        // model is an adapter over a `SubcktDef`, and almost every mutation in this repository
+        // *reassigns* `model.blocks`. Without the write-back, an edit inside a composite would
+        // appear on screen for one render and be gone on the next -- see `store/model.ts`.
+        const target = resolveModelTargetAtPath(document.model, path);
+        if (!target) {
           return;
         }
+        const { model, commit } = target;
         mutate(model);
+        commit();
         // The single funnel for every edit inside a subsystem body, so a
         // parent-side block's ports follow what the body declares.
         syncAncestorSubsystemPorts(document, path);

@@ -4,7 +4,7 @@ import { canSwap } from "../library/fidelity-swap";
 import type { BlockMetadata, ParamValue } from "../model/types";
 import { scriptedSourceFor } from "../netlist/code-source";
 import { useGraphStore, useLibraryStore, useToastStore, useUiStore } from "../store";
-import { resolveModelParams } from "../store/model";
+import { resolveModelAtPath, resolveModelParams } from "../store/model";
 import { FidelitySwap } from "./FidelitySwap";
 import { ParamExpressionInput } from "./ParamExpressionInput";
 import { SourcePorts } from "./SourcePorts";
@@ -150,7 +150,15 @@ function renderEditor(
 
 export function Inspector() {
   const selection = useUiStore((state) => [...state.selection]);
-  const blocks = useGraphStore((state) => state.document.model.blocks);
+  // The blocks the user is **looking at**, not the root sheet's.
+  //
+  // This read the root sheet's blocks, so selecting anything inside a subsystem body or a
+  // composite showed "No block selected" -- the panel was empty for every block in every
+  // hierarchy, including the devices inside the composite this editor now opens (#275).
+  // `setParam` already wrote to the active model; only the read was addressing the wrong one.
+  const hierarchyPath = useUiStore((state) => state.hierarchyPath);
+  const rootModel = useGraphStore((state) => state.document.model);
+  const blocks = resolveModelAtPath(rootModel, hierarchyPath)?.blocks ?? rootModel.blocks;
   const grid = useGraphStore((state) => state.document.model.grid);
   const modelParams = useGraphStore((state) => state.document.model.params);
   const catalog = useLibraryStore((state) => state.catalog);
