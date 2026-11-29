@@ -716,3 +716,76 @@ describe("a wire keeps clear of terminals belonging to other nets", () => {
     }
   });
 });
+
+describe("a block's typed fields (#222)", () => {
+  const sheet = () => useGraphStore.getState().document.model;
+  /** Every mutation goes through `transact`, which the store requires and the undo stack needs. */
+  const setField = (field: "source" | "build", value: string) => {
+    const graph = useGraphStore.getState();
+    graph.transact(`set ${field}`, () => {
+      graph.setBlockField("CTRL", field, value);
+    });
+  };
+
+  beforeEach(() => {
+    useGraphStore.getState().loadDocument({
+      schema_version: 2,
+      model: {
+        id: "m",
+        name: "m",
+        grid: 10,
+        params: [],
+        blocks: [
+          {
+            id: "CTRL",
+            type: "extensibility.cscript",
+            paradigm: "signal-flow",
+            domain: "signal",
+            fidelity: "ideal",
+            position: [0, 0],
+            rotation: 0,
+            mirror: "none",
+            params: { lib: "build/ctrl.so" },
+            ic: {},
+          },
+        ],
+        wires: [],
+        lines: [],
+        nets: [],
+        simulation: {},
+        metadata: {},
+      },
+    } as never);
+  });
+
+  it("writes `source` beside `params`, not into it", () => {
+    // The difference that matters: a fidelity swap rewrites the parameter table, and the file
+    // a user edits must survive that.
+    setField("source", "firmware/control_law.c");
+    const block = sheet().blocks[0] as Record<string, unknown>;
+    expect(block.source).toBe("firmware/control_law.c");
+    expect((block.params as Record<string, unknown>).source).toBeUndefined();
+    expect((block.params as Record<string, unknown>).lib).toBe("build/ctrl.so");
+  });
+
+  it("removes the field for an empty value rather than storing one", () => {
+    // An absent `source` means "look by convention"; a present empty one would mean nothing,
+    // and the schema refuses it (`minLength: 1`).
+    setField("source", "firmware/control_law.c");
+    setField("source", "   ");
+    expect("source" in (sheet().blocks[0] as object)).toBe(false);
+  });
+
+  it("trims what it stores", () => {
+    setField("source", "  firmware/ctrl.c  ");
+    expect((sheet().blocks[0] as Record<string, unknown>).source).toBe("firmware/ctrl.c");
+  });
+
+  it("keeps `source` and `build` apart", () => {
+    setField("source", "firmware/ctrl.c");
+    setField("build", "ctrl");
+    const block = sheet().blocks[0] as Record<string, unknown>;
+    expect(block.source).toBe("firmware/ctrl.c");
+    expect(block.build).toBe("ctrl");
+  });
+});
