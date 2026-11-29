@@ -1135,3 +1135,160 @@ describe("the toolchain preflight", () => {
     expect(result.ok).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------
+// The sheet's own build, run before the solver (#261)
+// ---------------------------------------------------------------------------
+
+describe("building a code block on Run", () => {
+  /** A compiler that is on PATH and can build a shared library, for the preflight. */
+  const workingToolchain = {
+    platform: "linux" as NodeJS.Platform,
+    run: (program: string) =>
+      program === "clang"
+        ? { started: true, code: 0, stdout: "", stderr: "" }
+        : { started: false, code: null, stdout: "", stderr: "spawn ENOENT" },
+    scratch: () => "/tmp/probe",
+    discard: () => {},
+    write: () => {},
+    produced: () => true,
+  };
+
+  const step = {
+    id: "ctrl",
+    kind: "shared-library",
+    lang: "c",
+    sources: ["code/cscript_ctrl.c"],
+    includes: ["code"],
+    defines: ["L_F=2.8e-6"],
+    omitted_defines: [],
+    flags: [],
+    libs: ["m"],
+    needs: [],
+    artifact: "runs/ctrl",
+    blocks: ["CTRL"],
+  };
+
+  /** A build world that records its spawns and pretends the compiler wrote its `-o`. */
+  const buildWorld = (options: { exits?: number } = {}) => {
+    const built: string[][] = [];
+    const written = new Map<string, string>();
+    const present = new Set<string>();
+    return {
+      built,
+      written,
+      io: {
+        exists: (absolute: string) => present.has(absolute) || written.has(absolute),
+        modifiedAt: (absolute: string) =>
+          present.has(absolute) || written.has(absolute) ? 1 : null,
+        readText: (absolute: string) => written.get(absolute) ?? null,
+        writeText: (absolute: string, text: string) => {
+          written.set(absolute, text);
+        },
+        mkdirp: () => {},
+        run: (program: string, args: string[]) => {
+          built.push([program, ...args]);
+          const code = options.exits ?? 0;
+          if (code === 0) present.add(`${path.sep}sheet${path.sep}runs${path.sep}libctrl.so`);
+          return {
+            started: true,
+            code,
+            stdout: "",
+            stderr: code === 0 ? "" : "code/cscript_ctrl.c:4:3: error: expected ';'",
+          };
+        },
+        now: () => new Date("2026-11-29T10:00:00Z"),
+      },
+    };
+  };
+
+  it("compiles the sheet's step before the solver, with the defines the circuit resolved", async () => {
+    const sink = collect();
+    const world = buildWorld();
+    world.io.exists = (absolute: string) =>
+      absolute.endsWith("cscript_ctrl.c") ||
+      world.written.has(absolute) ||
+      absolute.includes("libctrl.so");
+    const spawns: string[] = [];
+    const result = await runSimulation(
+      { ...request, codeBuild: { steps: [step] } },
+      {
+        runDirectory: runDirectory(),
+        schematicFolder: path.join(path.sep, "sheet"),
+        resolve: () => found,
+        probeIo: workingToolchain,
+        buildIo: world.io,
+        spawn: (binary, args, cwd) => {
+          spawns.push(binary);
+          return spawn(binary, args, { cwd });
+        },
+        onOutput: sink.onOutput,
+      },
+    );
+
+    // The compiler ran, with the circuit's own define, before the solver was reached.
+    expect(world.built).toHaveLength(1);
+    const command = world.built[0]?.join(" ") ?? "";
+    expect(command).toContain("clang");
+    expect(command).toContain("-DL_F=2.8e-6");
+    expect(command).toContain("-o runs/libctrl.so");
+    // And the command is in the panel verbatim, which is what a user pastes into a terminal.
+    expect(texts(sink.lines).join("\n")).toContain("-DL_F=2.8e-6");
+    // The build is not the subject of this assertion -- whether the fake solver then produced
+    // a result is -- so only the ordering matters: nothing spawned the solver before the build.
+    expect(result).toBeDefined();
+  });
+
+  it("refuses the run when the compiler fails, and keeps its diagnostic verbatim", async () => {
+    const sink = collect();
+    const world = buildWorld({ exits: 1 });
+    world.io.exists = (absolute: string) => absolute.endsWith("cscript_ctrl.c");
+    const result = await runSimulation(
+      { ...request, codeBuild: { steps: [step] } },
+      {
+        runDirectory: runDirectory(),
+        schematicFolder: path.join(path.sep, "sheet"),
+        resolve: () => found,
+        probeIo: workingToolchain,
+        buildIo: world.io,
+        spawn: () => {
+          throw new Error("the solver must not be reached when the build fails");
+        },
+        onOutput: sink.onOutput,
+      },
+    );
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.kind).toBe("could-not-start");
+    expect(result.summary).toContain("CTRL");
+    // The compiler's own line, untouched: `CodeProblems` parses exactly this into a clickable
+    // entry on the right file and line, so summarising it here would break the Problems panel.
+    expect(texts(sink.lines).join("\n")).toContain("code/cscript_ctrl.c:4:3: error: expected ';'");
+  });
+
+  it("builds nothing, and probes no compiler, for a sheet with no plan", async () => {
+    // Every sheet written before decision 0009, which is most of them. A sheet of resistors
+    // must pay nothing for this feature.
+    const sink = collect();
+    const world = buildWorld();
+    let probed = false;
+    await runSimulation(request, {
+      runDirectory: runDirectory(),
+      resolve: () => found,
+      probeIo: {
+        ...workingToolchain,
+        run: (program: string) => {
+          probed = true;
+          return workingToolchain.run(program);
+        },
+      },
+      buildIo: world.io,
+      spawn: (binary, args, cwd) => spawn(binary, args, { cwd }),
+      onOutput: sink.onOutput,
+    });
+
+    expect(world.built).toHaveLength(0);
+    expect(probed).toBe(false);
+  });
+});

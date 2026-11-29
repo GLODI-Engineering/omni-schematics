@@ -357,6 +357,45 @@ export interface RunRequest {
    * which is the behaviour before this field existed.
    */
   codeBlocks?: RunCodeBlock[];
+  /**
+   * The sheet's build, as the **same** `compile()` call that produced the netlist resolved it.
+   *
+   * `gsim-core`'s decision 0009: a `-D` a code block is compiled with and the number on a
+   * netlist card come from one read of the parameters, which is the only arrangement under
+   * which they cannot disagree. The host builds these steps before the solver, so a C block's
+   * library is the one this circuit needs rather than whatever is on disk (#261).
+   *
+   * Absent for an imported `.cir` (no document to carry a plan) and for every sheet written
+   * before 0009, which is most of them: a host that gets none builds nothing, exactly as
+   * before this field existed.
+   */
+  codeBuild?: CodeBuildPlan;
+}
+
+/** One product of the sheet's build, as `gsim-core` resolved it. Paths are relative to the sheet. */
+export interface CodeBuildStep {
+  id: string;
+  kind: string;
+  lang: string;
+  sources: string[];
+  includes: string[];
+  /** Flagless `NAME=VALUE` tokens in 0009 §7's canonical order; the builder adds its own flag. */
+  defines: string[];
+  /** `optional` defines whose parameter was absent — left out on purpose, and recorded as such. */
+  omitted_defines: string[];
+  flags: string[];
+  libs: string[];
+  needs: string[];
+  /** The block's own `lib`: the one place a sheet names its artifact. */
+  artifact: string;
+  blocks: string[];
+  /** Present exactly when a bound define resolved to a value `-D` carries badly. */
+  header?: { path: string; defines: string[] };
+}
+
+/** The sheet's build, in dependency order: a step appears after everything it `needs`. */
+export interface CodeBuildPlan {
+  steps: CodeBuildStep[];
 }
 
 /** Why a run did not produce a result. Each needs a different thing of the user. */

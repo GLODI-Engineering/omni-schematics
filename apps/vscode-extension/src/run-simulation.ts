@@ -43,6 +43,7 @@ import type {
 } from "@gensim/webview-protocol";
 
 import { type StaleAction, checkCodeBlockFreshness } from "./code-block-staleness";
+import { type BuildIo, runCodeBuild } from "./code-build";
 import { type EventLog, emptyEventLog, parseEventLogText, worstSeverity } from "./event-log";
 import { buildManifest, serializeManifest } from "./result-manifest";
 import { workingDirectoryFor } from "./run-working-directory";
@@ -50,6 +51,7 @@ import { type SamplesIndex, readSamplesIndex } from "./samples-index";
 import { type ResolvedSolver, SolverNotFound } from "./solver-path";
 import { type SolverOutcome, describeOutcome, runTransient, transientArgs } from "./solver-run";
 import {
+  type CompilerReport,
   type ProbeIo,
   chooseCompiler,
   languagesNeeded,
@@ -136,6 +138,11 @@ export interface RunDependencies {
   onChild?: (child: ChildProcess) => void;
   /** Abandon the run after this long. `undefined` waits indefinitely. */
   timeoutMs?: number;
+  /**
+   * The outside world the build runs in (#261). Injected only so the builder's own branches are
+   * testable; defaults to real files and real spawns.
+   */
+  buildIo?: BuildIo;
   /** Injected in tests; defaults to the real container reader. */
   readIndex?: (file: string) => SamplesIndex;
   /** Injected in tests, so a whole document can be asserted. */
@@ -197,6 +204,45 @@ const forStream = (stream: "stdout" | "stderr", text: string): RunOutputLine =>
   line(stream === "stderr" ? "warning" : "info", text);
 
 /** A rule event as the Problems panel shows it. */
+/**
+ * The real world for the build, kept beside `nodeProbeIo` and for the same reason: every
+ * branch of `code-build.ts` is testable without a disk or a compiler.
+ *
+ * Spawned as an argv with no shell throughout — this project's own path has a space and an
+ * accent in it, and both survive exactly as long as nothing re-splits the command.
+ */
+function nodeBuildIo(): BuildIo {
+  return {
+    exists: (absolute) => fs.existsSync(absolute),
+    modifiedAt: (absolute) => {
+      try {
+        return fs.statSync(absolute).mtimeMs;
+      } catch {
+        return null;
+      }
+    },
+    readText: (absolute) => {
+      try {
+        return fs.readFileSync(absolute, "utf8");
+      } catch {
+        return null;
+      }
+    },
+    writeText: (absolute, text) => fs.writeFileSync(absolute, text),
+    mkdirp: (absolute) => fs.mkdirSync(absolute, { recursive: true }),
+    run: (program, args, cwd) => {
+      const result = cp.spawnSync(program, args, { cwd, encoding: "utf8" });
+      return {
+        started: result.error === undefined,
+        code: result.status,
+        stdout: result.stdout ?? "",
+        stderr: result.stderr ?? "",
+      };
+    },
+    now: () => new Date(),
+  };
+}
+
 export function summariseEvent(event: {
   rule: string;
   target: string;
@@ -390,12 +436,29 @@ export async function runSimulation(
     (finding) => finding.kind === "stale" || finding.kind === "no-artifact",
   );
   const probeIo = deps.probeIo ?? nodeProbeIo();
+  // The sheet's own build, as the same `compile()` that produced the netlist resolved it
+  // (#261). Empty for an imported deck and for every sheet written before decision 0009.
+  const buildSteps = request.codeBuild?.steps ?? [];
+  // Memoised, because the preflight and the build need the *same* answer: a library built by
+  // one compiler and checked against another is a library whose provenance nothing records,
+  // and probing twice could legitimately give two answers on a machine mid-install.
+  let compilerReport: CompilerReport | undefined;
+  const compilerOnce = (): CompilerReport => {
+    if (compilerReport === undefined) {
+      compilerReport = probeCompiler(probeIo, chooseCompiler({ setting: deps.compilerPath }));
+    }
+    return compilerReport;
+  };
   const shortfalls = preflight({
     languages: languagesNeeded(request.codeBlocks),
-    cNeedsBuilding: needsBuilding,
+    // A sheet that carries a build plan is a sheet that says it is built from source, so it
+    // needs a compiler even when every artifact happens to be current: the build record's
+    // comparison is against *this* machine's compiler, and there is no honest answer to
+    // "is this artifact the right one" without knowing what would have built it.
+    cNeedsBuilding: needsBuilding || buildSteps.length > 0,
     // The user's choice, not just a probe: `omniSchematics.compilerPath` was contributed and
     // read by nothing, so the setting existed in the manifest and changed no run.
-    compiler: () => probeCompiler(probeIo, chooseCompiler({ setting: deps.compilerPath })),
+    compiler: compilerOnce,
     engine: () => readEngineCapabilities(probeIo, solver.binary),
     octave: () => {
       // Spawned rather than looked for on `PATH`: a name on `PATH` that cannot execute is the
@@ -432,6 +495,51 @@ export async function runSimulation(
       }`,
       detail: blockingShortfalls.map((finding) => finding.message).join("\n\n"),
     };
+  }
+
+  // The build, after the preflight that proved a compiler exists and before the solver that
+  // loads what it produces (#261). Nothing here decides *what* to build: every source, include,
+  // define and library came from the same `compile()` call as the netlist, which is the whole
+  // claim of decision 0009 -- a `-D` and a netlist card carry the same number because one pass
+  // produced both.
+  if (buildSteps.length > 0) {
+    const report = compilerOnce();
+    if (report.usable === undefined) {
+      // The preflight above refuses this case; reaching it means the two disagreed, and
+      // starting a solver against libraries nobody built is the one outcome worse than saying
+      // so.
+      const detail = "no compiler is usable, so this sheet's code blocks cannot be built";
+      onOutput([line("error", detail)]);
+      return {
+        ok: false,
+        kind: "could-not-start",
+        summary: "Cannot build this sheet's code blocks",
+        detail,
+      };
+    }
+    const outcome = runCodeBuild(
+      buildSteps,
+      deps.buildIo ?? nodeBuildIo(),
+      {
+        // The schematic's own folder: every path a step carries is relative to the sheet, and
+        // it is also where the solver runs, so an artifact lands exactly where `lib=` resolves.
+        cwd: workingDirectory.cwd,
+        compiler: { program: report.usable, source: report.source },
+        platform: process.platform,
+      },
+      (severity, text) => onOutput([line(severity, text)]),
+    );
+    if (!outcome.ok) {
+      const detail = outcome.steps
+        .map((step) => ("detail" in step ? step.detail : `${step.step}: ok`))
+        .join("\n");
+      return {
+        ok: false,
+        kind: "could-not-start",
+        summary: outcome.summary ?? "A code block did not build",
+        detail,
+      };
+    }
   }
 
   const transient = {
