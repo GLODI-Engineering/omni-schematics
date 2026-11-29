@@ -330,7 +330,7 @@ export async function runSimulation(
       // places it looked and the `cargo` line that builds a binary, and it is
       // the whole value of the error: flattened to "not found" it tells the
       // user nothing they did not already know.
-      onOutput(error.message.split("\n").map((text) => line("error", text)));
+      onOutput(error.message.split("\n").map((text) => line("error", text, "editor")));
       return {
         ok: false,
         kind: "solver-not-found",
@@ -339,7 +339,7 @@ export async function runSimulation(
       };
     }
     const detail = error instanceof Error ? error.message : String(error);
-    onOutput([line("error", `could not resolve the solver: ${detail}`)]);
+    onOutput([line("error", `could not resolve the solver: ${detail}`, "editor")]);
     return { ok: false, kind: "could-not-start", summary: "Could not resolve the solver", detail };
   }
 
@@ -351,7 +351,10 @@ export async function runSimulation(
     runDirectory,
   });
   if (!workingDirectory.ok) {
-    onOutput([line("error", workingDirectory.summary), line("error", workingDirectory.detail)]);
+    onOutput([
+      line("error", workingDirectory.summary, "editor"),
+      line("error", workingDirectory.detail, "editor"),
+    ]);
     return {
       ok: false,
       kind: "could-not-start",
@@ -377,7 +380,9 @@ export async function runSimulation(
     );
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    onOutput([line("error", `could not write the run directory ${runDirectory}: ${detail}`)]);
+    onOutput([
+      line("error", `could not write the run directory ${runDirectory}: ${detail}`, "editor"),
+    ]);
     return {
       ok: false,
       kind: "could-not-start",
@@ -407,11 +412,11 @@ export async function runSimulation(
     deps.staleCodeBlock ?? "refuse",
   );
   for (const finding of freshness.advisory) {
-    onOutput([line("warning", finding.message)]);
+    onOutput([line("warning", finding.message, "editor")]);
   }
   if (freshness.blocking.length > 0) {
     for (const finding of freshness.blocking) {
-      onOutput([line("error", finding.message)]);
+      onOutput([line("error", finding.message, "editor")]);
     }
     const summary =
       freshness.blocking.length === 1
@@ -476,7 +481,7 @@ export async function runSimulation(
   });
   for (const shortfall of shortfalls.filter((finding) => !finding.blocking)) {
     for (const text of shortfall.message.split("\n")) {
-      onOutput([line("warning", text)]);
+      onOutput([line("warning", text, "editor")]);
     }
   }
   const blockingShortfalls = shortfalls.filter((finding) => finding.blocking);
@@ -527,7 +532,11 @@ export async function runSimulation(
         compiler: { program: report.usable, source: report.source },
         platform: process.platform,
       },
-      (severity, text) => onOutput([line(severity, text)]),
+      // Labelled `build`, not `solver`. The channel prints `[<source>]` before every line, and
+      // the whole reason that field exists is that a compiler's complaint and a solver's are
+      // different things to whoever has to fix them -- a `-Wunused-variable` attributed to the
+      // solver sends a user to read the wrong program.
+      (severity, text) => onOutput([line(severity, text, "build")]),
     );
     if (!outcome.ok) {
       const detail = outcome.steps

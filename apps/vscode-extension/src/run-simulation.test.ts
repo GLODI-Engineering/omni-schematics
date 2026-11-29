@@ -1292,3 +1292,109 @@ describe("building a code block on Run", () => {
     expect(probed).toBe(false);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Which stream a line came from
+// ---------------------------------------------------------------------------
+
+describe("the source a run's output lines carry", () => {
+  // `run-output.ts` prints `[<source>] ` before every line, and the reason that field exists is
+  // that a compiler's complaint and a solver's are different things to whoever has to fix them.
+  // Until this test, nothing asserted the label, and every editor-side line went out saying
+  // `[solver]` — so a message about a missing *solver binary* was attributed to the solver.
+  it("says `editor` for the editor's own report that it could not find the solver", async () => {
+    const sink = collect();
+    await runSimulation(request, {
+      runDirectory: runDirectory(),
+      resolve: () => {
+        throw new SolverNotFound(["PATH: no general-simulator"], "linux");
+      },
+      spawn: () => {
+        throw new Error("must not be reached");
+      },
+      onOutput: sink.onOutput,
+    });
+
+    expect(sink.lines.length).toBeGreaterThan(0);
+    const sources = new Set(sink.lines.map((entry) => entry.source));
+    expect(sources).toEqual(new Set(["editor"]));
+    expect(sources.has("solver")).toBe(false);
+  });
+
+  it("says `build` for what the compiler printed", async () => {
+    // The defect this pins: a compiler's `-Wunused-variable` went out labelled `[solver]`,
+    // which sends a user to read the wrong program.
+    const sink = collect();
+    const compiled: string[] = [];
+    const buildIo = {
+      exists: () => false,
+      modifiedAt: () => null,
+      readText: () => null,
+      writeText: () => {},
+      mkdirp: () => {},
+      run: (program: string, args: string[]) => {
+        compiled.push([program, ...args].join(" "));
+        return {
+          started: true,
+          code: 0,
+          stdout: "",
+          stderr: "ctrl.c:4:9: warning: unused variable 'spare'",
+        };
+      },
+      now: () => new Date(0),
+    };
+
+    await runSimulation(
+      {
+        ...request,
+        codeBuild: {
+          steps: [
+            {
+              id: "ctrl",
+              kind: "shared-library",
+              lang: "c",
+              sources: ["ctrl.c"],
+              artifact: "./ctrl",
+              includes: [],
+              defines: [],
+              omitted_defines: [],
+              flags: [],
+              libs: [],
+              needs: [],
+              blocks: ["CTRL"],
+            },
+          ],
+        },
+      } as never,
+      {
+        runDirectory: runDirectory(),
+        resolve: () => "/nowhere/general-simulator",
+        spawn: () => {
+          throw new Error("the solver must not be reached in this test");
+        },
+        buildIo,
+        compilerPath: "/usr/bin/cc",
+        onOutput: sink.onOutput,
+      } as never,
+    );
+
+    const fromBuild = sink.lines.filter((entry) => entry.source === "build");
+    if (fromBuild.length === 0) {
+      throw new Error(
+        `no build-sourced lines; emitted: ${JSON.stringify(sink.lines.map((l) => [l.source, l.text.slice(0, 60)]))}`,
+      );
+    }
+    // The command verbatim, which #253 asks for by name: for a compile with a dozen `-D`
+    // defines it is the single most useful line in the panel.
+    expect(
+      fromBuild.map((entry) => entry.text).join(" | "),
+      "the build said something other than the command",
+    ).toContain("ctrl.c");
+    // And nothing the compiler said is attributed to the solver.
+    expect(
+      sink.lines.some(
+        (entry) => entry.source === "solver" && entry.text.includes("unused variable"),
+      ),
+    ).toBe(false);
+  });
+});
