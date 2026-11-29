@@ -35,6 +35,7 @@ import { publishCompilerNotes } from "../problems/compiler-notes";
 import { publishRunEvents } from "../problems/run-events";
 import { plotRunContainer } from "../results/container-plot";
 import { useGraphStore, useIpcStore, useUiStore } from "../store";
+import { useFaultStore } from "../store/faults";
 import { useSimSettingsStore } from "../store/sim-settings";
 import { useToastStore } from "../store/toast";
 import { type AnalysisTiming, stepForDocument, timingForAnalysis } from "./analysis-defaults";
@@ -369,6 +370,9 @@ async function runOnHost(request: RunRequest): Promise<void> {
  * settings).
  */
 export async function triggerRun(): Promise<void> {
+  // The marks describe a run that is now over (#256). Cleared here rather than when the next
+  // result arrives, so the canvas does not keep claiming a fault while the fix is being run.
+  useFaultStore.getState().clearFaults();
   const importedNetlist = useIpcStore.getState().importedNetlist;
 
   // Checked before anything is started: there is no point spawning a solver to

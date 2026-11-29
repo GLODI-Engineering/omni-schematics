@@ -20,6 +20,7 @@ import { loadCatalogFromManifest } from "../library/catalog";
 import { insertCatalogBlock } from "../library/insert";
 import { ErrorBoundary } from "../shell/ErrorBoundary";
 import { useGraphStore, useIpcStore, useLibraryStore } from "../store";
+import { useFaultStore } from "../store/faults";
 import { mergeUserSymbols } from "../symbol-editor/save";
 import {
   currentDocumentText,
@@ -111,6 +112,12 @@ function boot(): void {
   onHostMessage((message) => {
     if (message.type === "gsim/userSymbols") {
       mergeUserSymbols(message.metadata);
+    }
+    // Which blocks the last run found fault with (#256), from the same failures the host put in
+    // the Problems panel. The list is complete each time, including empty: that is how a clean
+    // run clears the previous run's marks.
+    if (message.type === "gsim/codeBlockFaults") {
+      useFaultStore.getState().setFaults(message.blocks);
     }
   });
 

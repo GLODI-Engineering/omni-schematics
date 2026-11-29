@@ -1,7 +1,22 @@
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+
 import pkg from "/home/elvis/node_modules/playwright-core/index.js";
 const { _electron } = pkg;
 
 export async function launchVSCode({ S, REPO, file, recordVideo, profile = "pw" }) {
+  // The bundle the extension will actually serve, refreshed first.
+  //
+  // `webview-content.ts` probes `media/frontend` *before* `apps/frontend/dist`, and
+  // `media/frontend` is a git-ignored copy that only `bundle-webviews.mjs` writes. A probe that
+  // skips this measures whatever bundle was copied there last -- which cost six runs of a UI
+  // test reporting that a freshly built feature did not work, while the feature was fine and
+  // the window was showing the previous day's code. `check-webviews-fresh.mjs` guards the same
+  // trap at packaging time; this is the same guard for the window these tests drive.
+  execFileSync(process.execPath, [join(REPO, "scripts", "bundle-webviews.mjs")], {
+    stdio: "inherit",
+  });
+
   // Dropping these two is the whole trick: with WAYLAND_DISPLAY set, Electron
   // ignores DISPLAY and maps no window at all, so VS Code starts and shows nothing.
   const { WAYLAND_DISPLAY: _w, XDG_SESSION_TYPE: _x, ...rest } = process.env;
