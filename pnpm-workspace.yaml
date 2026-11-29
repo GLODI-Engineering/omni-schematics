@@ -5,5 +5,3 @@ packages:
   - "packages/waveform-wasm"
   - "packages/schemas"
   - "packages/webview-protocol"
-  - "tests/schemas"
-  - "tests/blocks"

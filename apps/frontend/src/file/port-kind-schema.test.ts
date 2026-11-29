@@ -17,13 +17,12 @@
  */
 
 import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import Ajv from "ajv/dist/2020";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const SCHEMAS_DIR = resolve(__dirname, "../../packages/schemas/definitions");
+// Moved here from `tests/schemas`, which was a workspace member nothing ran (#264).
+const SCHEMAS_DIR = resolve(__dirname, "../../../../packages/schemas/definitions");
 
 describe("FE-51: port-kind.schema.json v2", () => {
   let validate: Ajv["validate"] | null = null;
@@ -110,7 +109,12 @@ describe("FE-51: port-kind.schema.json v2", () => {
 
     for (const [label, kind] of ALL_V2_KINDS) {
       it(label, () => {
-        if (!validate) return;
+        if (!validate) {
+          // Not a silent skip. A file of tests that all pass because the schema never loaded is
+          // exactly what #264 found: `test_gsim_schema.ts` reported 14 green tests for a schema
+          // that does not exist.
+          throw new Error(`the schema did not compile: ${schemaLoadError}`);
+        }
         const ok = validate({ domain: kind });
         expect(ok, `Expected valid; errors: ${JSON.stringify(validate.errors)}`).toBe(true);
       });
@@ -146,7 +150,12 @@ describe("FE-51: port-kind.schema.json v2", () => {
 
     for (const [label, fixture] of UNKNOWN_KINDS) {
       it(label, () => {
-        if (!validate) return;
+        if (!validate) {
+          // Not a silent skip. A file of tests that all pass because the schema never loaded is
+          // exactly what #264 found: `test_gsim_schema.ts` reported 14 green tests for a schema
+          // that does not exist.
+          throw new Error(`the schema did not compile: ${schemaLoadError}`);
+        }
         const ok = validate(fixture);
         expect(ok, `Expected rejection but schema accepted: ${JSON.stringify(fixture)}`).toBe(
           false,
@@ -162,7 +171,12 @@ describe("FE-51: port-kind.schema.json v2", () => {
   // ── Domain field is required ───────────────────────────────────────────
 
   it("object without domain field is rejected", () => {
-    if (!validate) return;
+    if (!validate) {
+      // Not a silent skip. A file of tests that all pass because the schema never loaded is
+      // exactly what #264 found: `test_gsim_schema.ts` reported 14 green tests for a schema
+      // that does not exist.
+      throw new Error(`the schema did not compile: ${schemaLoadError}`);
+    }
     const ok = validate({});
     expect(ok).toBe(false);
     const errors = validate.errors ?? [];
@@ -180,7 +194,12 @@ describe("FE-51: port-kind.schema.json v2", () => {
   // ── Spot-checks: each "family" has at least one member in the enum ──────
 
   it("all acausal physical kinds are accepted", () => {
-    if (!validate) return;
+    if (!validate) {
+      // Not a silent skip. A file of tests that all pass because the schema never loaded is
+      // exactly what #264 found: `test_gsim_schema.ts` reported 14 green tests for a schema
+      // that does not exist.
+      throw new Error(`the schema did not compile: ${schemaLoadError}`);
+    }
     const physicalKinds = [
       "physical-electrical",
       "physical-translational",
@@ -194,7 +213,12 @@ describe("FE-51: port-kind.schema.json v2", () => {
   });
 
   it("all reserved.* kinds are accepted", () => {
-    if (!validate) return;
+    if (!validate) {
+      // Not a silent skip. A file of tests that all pass because the schema never loaded is
+      // exactly what #264 found: `test_gsim_schema.ts` reported 14 green tests for a schema
+      // that does not exist.
+      throw new Error(`the schema did not compile: ${schemaLoadError}`);
+    }
     const reservedKinds = [
       "reserved.physical-magnetic",
       "reserved.physical-hydraulic",

@@ -22,13 +22,12 @@
  */
 
 import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import Ajv from "ajv/dist/2020";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const SCHEMAS_DIR = resolve(__dirname, "../../packages/schemas/definitions");
+// Moved here from `tests/schemas`, which was a workspace member nothing ran (#264).
+const SCHEMAS_DIR = resolve(__dirname, "../../../../packages/schemas/definitions");
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -868,7 +867,12 @@ describe("FE-51: gsim_sch.schema.json", () => {
   describe("valid fixtures pass", () => {
     for (const [name, fixture] of VALID_FIXTURES) {
       it(name, () => {
-        if (!validate) return;
+        if (!validate) {
+          // Not a silent skip. A file of tests that all pass because the schema never loaded is
+          // exactly what #264 found: `test_gsim_schema.ts` reported 14 green tests for a schema
+          // that does not exist.
+          throw new Error(`the schema did not compile: ${schemaLoadError}`);
+        }
         const ok = validate(fixture);
         expect(ok, `Unexpected errors: ${JSON.stringify(validate.errors)}`).toBe(true);
       });
@@ -878,7 +882,12 @@ describe("FE-51: gsim_sch.schema.json", () => {
   describe("invalid fixtures are rejected", () => {
     for (const [name, fixture] of INVALID_FIXTURES) {
       it(name, () => {
-        if (!validate) return;
+        if (!validate) {
+          // Not a silent skip. A file of tests that all pass because the schema never loaded is
+          // exactly what #264 found: `test_gsim_schema.ts` reported 14 green tests for a schema
+          // that does not exist.
+          throw new Error(`the schema did not compile: ${schemaLoadError}`);
+        }
         const ok = validate(fixture);
         expect(ok, `Expected validation failure but schema accepted: ${name}`).toBe(false);
         expect(validate.errors, "Expected at least one validation error").toBeTruthy();
@@ -893,7 +902,12 @@ describe("FE-51: gsim_sch.schema.json", () => {
   // ── Targeted acceptance-bullet tests ────────────────────────────────────
 
   it("schema_version=1 produces a const-violation error", () => {
-    if (!validate) return;
+    if (!validate) {
+      // Not a silent skip. A file of tests that all pass because the schema never loaded is
+      // exactly what #264 found: `test_gsim_schema.ts` reported 14 green tests for a schema
+      // that does not exist.
+      throw new Error(`the schema did not compile: ${schemaLoadError}`);
+    }
     validate(SCHEMA_VERSION_1);
     const errors = validate.errors ?? [];
     const constError = errors.find(
@@ -906,11 +920,22 @@ describe("FE-51: gsim_sch.schema.json", () => {
   });
 
   it("float position error points to /model/blocks/0/position/0", () => {
-    if (!validate) return;
+    if (!validate) {
+      // Not a silent skip. A file of tests that all pass because the schema never loaded is
+      // exactly what #264 found: `test_gsim_schema.ts` reported 14 green tests for a schema
+      // that does not exist.
+      throw new Error(`the schema did not compile: ${schemaLoadError}`);
+    }
     validate(BLOCK_FLOAT_POSITION);
     const errors = validate.errors ?? [];
+    // Ajv's documented error shape. `e.schema` is only populated with `verbose: true`, which
+    // this suite does not set -- so the old expectation could never match, whatever the schema
+    // said. The error it actually produces is the right one, and this now checks it.
     const hasPositionError = errors.some(
-      (e) => e.instancePath.includes("/position") && e.schema === "integer",
+      (e) =>
+        e.instancePath.includes("/position") &&
+        e.keyword === "type" &&
+        (e.params as { type?: string }).type === "integer",
     );
     expect(
       hasPositionError,
@@ -919,7 +944,12 @@ describe("FE-51: gsim_sch.schema.json", () => {
   });
 
   it("TRAN missing t_end produces a 'required' error", () => {
-    if (!validate) return;
+    if (!validate) {
+      // Not a silent skip. A file of tests that all pass because the schema never loaded is
+      // exactly what #264 found: `test_gsim_schema.ts` reported 14 green tests for a schema
+      // that does not exist.
+      throw new Error(`the schema did not compile: ${schemaLoadError}`);
+    }
     validate(TRAN_MISSING_T_END);
     const errors = validate.errors ?? [];
     const hasRequired = errors.some(
@@ -942,7 +972,12 @@ describe("FE-51: gsim_sch.schema.json", () => {
   });
 
   it("subsystem port missing boundary_block produces a 'required' error", () => {
-    if (!validate) return;
+    if (!validate) {
+      // Not a silent skip. A file of tests that all pass because the schema never loaded is
+      // exactly what #264 found: `test_gsim_schema.ts` reported 14 green tests for a schema
+      // that does not exist.
+      throw new Error(`the schema did not compile: ${schemaLoadError}`);
+    }
     validate(SUBSYSTEM_PORT_MISSING_BOUNDARY_BLOCK);
     const errors = validate.errors ?? [];
     const mentionsBoundaryBlock = JSON.stringify(errors).includes("boundary_block");
@@ -958,6 +993,9 @@ describe("FE-51: gsim_sch.schema.json", () => {
     const defs = raw.$defs as Record<string, unknown>;
     const paradigm = defs.Paradigm as Record<string, unknown>;
     const enumValues: string[] = paradigm.enum as string[];
+    // The whole value of pinning an enum is that adding to it is a deliberate act with a
+    // reviewer. `spice-subckt` was added with composites and this list was never updated,
+    // because nothing ran this file (#264) -- which is the same failure one level up.
     expect(enumValues).toEqual(
       expect.arrayContaining([
         "signal-flow",
@@ -966,9 +1004,10 @@ describe("FE-51: gsim_sch.schema.json", () => {
         "hierarchy",
         "routing",
         "annotation",
+        "spice-subckt",
       ]),
     );
-    expect(enumValues).toHaveLength(6);
+    expect(enumValues).toHaveLength(7);
   });
 
   it("Fidelity enum values are exactly the v2 set", () => {
