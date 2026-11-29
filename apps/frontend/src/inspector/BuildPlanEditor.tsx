@@ -25,26 +25,19 @@
  */
 import { useState } from "react";
 
+import type { CodeBuild, CodeBuildStep, CodeDefine } from "../model/types";
 import { type OfferedDefine, definesOfferedBy, pairWithParams } from "../netlist/code-defines";
 
-export interface PlanDefine {
-  name: string;
-  from: string;
-}
-
-export interface PlanStep {
-  id: string;
-  sources: string[];
-  defines?: PlanDefine[];
-}
-
-export interface BuildPlan {
-  includes?: string[];
-  defines?: PlanDefine[];
-  libs?: string[];
-  flags?: string[];
-  steps: PlanStep[];
-}
+/**
+ * The document's own types, not a copy of them.
+ *
+ * §20 says exactly one of `from` and `literal` carries a define's value; a near-copy of that
+ * shape in this file is how the two come to disagree, which is precisely the drift
+ * `check-types-cover-schema.mjs` was written to stop.
+ */
+export type PlanDefine = CodeDefine;
+export type PlanStep = CodeBuildStep;
+export type BuildPlan = CodeBuild;
 
 export interface BuildPlanEditorProps {
   plan: BuildPlan | undefined;
@@ -73,9 +66,24 @@ const WHY =
 
 export function underivable(define: string, param: string): string {
   if (param === "") {
-    return `define '${define}' names no model parameter, so there is nothing to build it from. ${WHY}`;
+    return `define '${define}' names no model parameter and carries no literal, so there is nothing to build it from. ${WHY}`;
   }
   return `define '${define}' is built from model parameter '${param}', and that parameter is absent. ${WHY}`;
+}
+
+/**
+ * Both halves filled in is its own mistake, and not one the engine's sentence covers.
+ *
+ * §20 refuses it outright. Preferring one silently would be this editor choosing which number
+ * a block is compiled with, which is the decision the whole define mechanism exists to take
+ * away from guesswork.
+ */
+export function ambiguous(define: string): string {
+  return (
+    `define '${define}' carries both a model parameter and a literal, and exactly one may ` +
+    "carry the value. Clear whichever is not meant: a build cannot choose between them, and a " +
+    "block compiled with the wrong one would disagree with the circuit it is wired into"
+  );
 }
 
 const EMPTY: BuildPlan = { steps: [] };
@@ -94,8 +102,21 @@ export function BuildPlanEditor({ plan, params, readSource, onChange }: BuildPla
   const [readNote, setReadNote] = useState<string | null>(null);
 
   const known = new Set(params.map((param) => param.name));
-  /** A define is wrong exactly when its `from` names no parameter — including when it is empty. */
-  const badFrom = (define: PlanDefine) => define.from === "" || !known.has(define.from);
+  /**
+   * A define is wrong when it has no value to carry, or two.
+   *
+   * §20: exactly one of `from` and `literal`. A `from` naming a parameter the sheet does not
+   * have is the refusal decision 0009 is about; a define carrying **both** is refused too, and
+   * silently preferring one would be this editor choosing a number on the author's behalf.
+   */
+  const trouble = (define: PlanDefine): "missing" | "unbound" | "both" | null => {
+    const hasFrom = define.from !== undefined && define.from !== "";
+    const hasLiteral = define.literal !== undefined && define.literal !== "";
+    if (hasFrom && hasLiteral) return "both";
+    if (hasFrom) return known.has(define.from as string) ? null : "missing";
+    if (hasLiteral) return null;
+    return "unbound";
+  };
 
   const commit = (next: BuildPlan) => {
     // An empty plan is removed rather than stored: a document carrying `"code_build": {"steps":
@@ -229,12 +250,44 @@ export function BuildPlanEditor({ plan, params, readSource, onChange }: BuildPla
                     setStep(index, { ...step, defines });
                   }}
                 />
-                {badFrom(define) && (
+                <input
+                  type="text"
+                  aria-label={`Literal for ${define.name}`}
+                  placeholder="or a literal"
+                  defaultValue={define.literal === undefined ? "" : String(define.literal)}
+                  onBlur={(event) => {
+                    const written = event.target.value.trim();
+                    const defines = (step.defines ?? []).map((entry, at) => {
+                      if (at !== defineIndex) return entry;
+                      const { literal: _was, ...rest } = entry;
+                      // A number stays a number: §20 lets a literal be a number, a bool or a
+                      // string, and writing `2.0` as `"2.0"` would put quotes on a compile
+                      // line where the author wrote a quantity.
+                      const value =
+                        written === ""
+                          ? undefined
+                          : Number.isNaN(Number(written)) || written === ""
+                            ? written
+                            : Number(written);
+                      return value === undefined ? rest : { ...rest, literal: value };
+                    });
+                    setStep(index, { ...step, defines });
+                  }}
+                />
+                {trouble(define) === "both" && (
+                  <p
+                    className="inspector-note inspector-note--error"
+                    data-testid={`ambiguous-${define.name}`}
+                  >
+                    {ambiguous(define.name)}
+                  </p>
+                )}
+                {(trouble(define) === "missing" || trouble(define) === "unbound") && (
                   <p
                     className="inspector-note inspector-note--error"
                     data-testid={`underivable-${define.name}`}
                   >
-                    {underivable(define.name, define.from)}
+                    {underivable(define.name, define.from ?? "")}
                   </p>
                 )}
               </div>

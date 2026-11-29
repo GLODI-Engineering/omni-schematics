@@ -203,3 +203,85 @@ describe("reading defines from a source", () => {
     expect(screen.getByTestId("read-note").textContent).toContain("outside VS Code");
   });
 });
+
+// ---------------------------------------------------------------------------
+// A define may carry a literal instead of a parameter (§20)
+// ---------------------------------------------------------------------------
+
+describe("a define that carries a literal", () => {
+  it("is not called underivable, because it has its value", () => {
+    // Found by `check-types-cover-schema.mjs`: `CodeDefine.literal` was in the schema and
+    // missing from the generated type, so this editor treated every define as parameter-bound
+    // and would have marked a perfectly good one.
+    renderEditor({
+      steps: [
+        { id: "ctrl", sources: ["code/ctrl.c"], defines: [{ name: "F_SW", literal: 250000 }] },
+      ],
+    });
+    expect(screen.queryByTestId("underivable-F_SW")).toBeNull();
+  });
+
+  it("shows the literal where the author wrote it", () => {
+    renderEditor({
+      steps: [
+        { id: "ctrl", sources: ["code/ctrl.c"], defines: [{ name: "F_SW", literal: 250000 }] },
+      ],
+    });
+    expect((screen.getByLabelText("Literal for F_SW") as HTMLInputElement).value).toBe("250000");
+  });
+
+  it("keeps a number a number", () => {
+    // §20 lets a literal be a number, a bool or a string. Writing `2.0` as `"2.0"` would put
+    // quotes on a compile line where the author wrote a quantity.
+    const { onChange } = renderEditor({
+      steps: [{ id: "ctrl", sources: ["code/ctrl.c"], defines: [{ name: "F_SW" }] }],
+    });
+    fireEvent.blur(screen.getByLabelText("Literal for F_SW"), { target: { value: "250000" } });
+    const next = onChange.mock.calls[0]?.[0] as BuildPlan;
+    expect(next.steps[0]?.defines?.[0]?.literal).toBe(250000);
+  });
+
+  it("keeps a word a word", () => {
+    const { onChange } = renderEditor({
+      steps: [{ id: "ctrl", sources: ["code/ctrl.c"], defines: [{ name: "MODE" }] }],
+    });
+    fireEvent.blur(screen.getByLabelText("Literal for MODE"), { target: { value: "FAST" } });
+    const next = onChange.mock.calls[0]?.[0] as BuildPlan;
+    expect(next.steps[0]?.defines?.[0]?.literal).toBe("FAST");
+  });
+
+  it("is removed, not blanked, when the field is cleared", () => {
+    const { onChange } = renderEditor({
+      steps: [{ id: "ctrl", sources: ["code/ctrl.c"], defines: [{ name: "F_SW", literal: 1 }] }],
+    });
+    fireEvent.blur(screen.getByLabelText("Literal for F_SW"), { target: { value: "  " } });
+    const next = onChange.mock.calls[0]?.[0] as BuildPlan;
+    expect(next.steps[0]?.defines?.[0]).toEqual({ name: "F_SW" });
+  });
+
+  it("is refused alongside a parameter, rather than one being preferred silently", () => {
+    // §20 refuses both. Preferring one would be this editor choosing which number a block is
+    // compiled with — the decision the define mechanism exists to take away from guesswork.
+    renderEditor({
+      steps: [
+        {
+          id: "ctrl",
+          sources: ["code/ctrl.c"],
+          defines: [{ name: "K_GAIN", from: "k_gain", literal: 3 }],
+        },
+      ],
+    });
+    const note = screen.getByTestId("ambiguous-K_GAIN");
+    expect(note.textContent).toContain("exactly one may carry the value");
+    expect(screen.queryByTestId("underivable-K_GAIN")).toBeNull();
+  });
+
+  it("still marks a define that carries neither", () => {
+    renderEditor({
+      steps: [{ id: "ctrl", sources: ["code/ctrl.c"], defines: [{ name: "F_SW" }] }],
+    });
+    expect(screen.getByTestId("underivable-F_SW").textContent).toContain(
+      "names no model parameter and carries no literal",
+    );
+  });
+});

@@ -444,6 +444,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: codegen drift check
         run: pnpm -F @gensim/schemas codegen:check
+      # `codegen:check` compares the generated files with the template; it cannot see the
+      # template falling behind the schema, which is the failure that has actually happened --
+      # three fields in one week, each silent in the same way: the loader accepts a document
+      # carrying it and the editor's own types say it cannot exist.
+      - name: generated types carry every schema field
+        run: pnpm -F @gensim/schemas check:types-cover-schema
 
   # ---------------------------------------------------------------------------
   # Keymap drift check (FE-07): parses keyboard-map.md §1–§9 and asserts every
