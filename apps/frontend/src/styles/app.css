@@ -2075,6 +2075,16 @@ textarea:focus-visible {
   white-space: nowrap;
 }
 
+/* What an unset field will be worth (#291). Lighter and italic, so it reads as a statement
+ * about the field rather than as the field's own value -- the distinction the word itself
+ * makes, said twice. */
+.param-expression-input__inherited {
+  color: #94a3b8;
+  font-size: 11px;
+  font-style: italic;
+  white-space: nowrap;
+}
+
 .command-palette__input {
   width: 100%;
   border: 0;
