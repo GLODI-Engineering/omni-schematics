@@ -337,7 +337,9 @@ export const keyBindings: KeyBinding[] = [
   },
   {
     id: "simulate.build",
-    label: "Build for code generation",
+    // Renamed with #263: it used to write a placeholder line into the output panel, and now
+    // opens the build plan that line was standing in for.
+    label: "Open the Build Plan",
     chord: "Ctrl+B",
     contexts: ["global"],
   },

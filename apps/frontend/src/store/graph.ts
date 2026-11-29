@@ -20,6 +20,7 @@ import { type SwapResult, swap as swapFidelity } from "../library/fidelity-swap"
 import type {
   Annotation,
   Block,
+  CodeBuild,
   Mirror,
   ModelDocument,
   ParamValue,
@@ -513,6 +514,14 @@ export interface GraphStoreState {
    * all and the schema refuses it (`minLength: 1`).
    */
   setBlockField: (blockId: string, field: "source" | "build", value: string) => void;
+  /**
+   * The sheet's build plan (§20, #263), or `undefined` to remove it.
+   *
+   * Removed rather than stored empty: a document carrying `"code_build": {"steps": []}` claims
+   * to describe a build and describes none, while an absent section means exactly what §20 says
+   * it means — nothing builds this sheet's code blocks.
+   */
+  setCodeBuild: (plan: CodeBuild | undefined) => void;
   setModelParams: (
     params: Array<{ name: string; value: ParamValue; unit?: string; doc?: string }>,
   ) => void;
@@ -807,6 +816,21 @@ export const useGraphStore = create<GraphStoreState>((set, get) => ({
           return trimmed === "" ? rest : { ...rest, [field]: trimmed };
         });
         if (inside) resolved?.commit();
+      }),
+    );
+  },
+  setCodeBuild: (plan) => {
+    set((state) =>
+      withDocumentMutation(state, (document) => {
+        // On the root model only. §20 puts the build on the sheet rather than on a block
+        // because five blocks sharing two sources need one place to say so -- and a subsystem
+        // is flattened into this sheet's netlist, so its blocks are built by this plan too.
+        if (plan === undefined) {
+          const { code_build: _removed, ...rest } = document.model;
+          document.model = rest as typeof document.model;
+          return;
+        }
+        document.model.code_build = structuredClone(plan) as typeof document.model.code_build;
       }),
     );
   },

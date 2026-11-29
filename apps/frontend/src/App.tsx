@@ -931,9 +931,10 @@ function handleAction(actionId: string, event?: KeyboardEvent): void {
       globalThis.dispatchEvent(new CustomEvent("gensim:open-sim-settings"));
       break;
     case "simulate.build":
-      useIpcStore
-        .getState()
-        .appendOutput("Build requested (code generation pipeline placeholder).");
+      // Was a placeholder line in the output panel. It now opens the thing it was a placeholder
+      // for: §20's build plan (#263), which until this existed could only be written by
+      // hand-editing the `.gsim_sch` as JSON.
+      globalThis.dispatchEvent(new CustomEvent("gensim:open-build-plan"));
       break;
     case "simulate.refresh-model-refs":
       useToastStore.getState().pushToast("Model-reference blocks refreshed.");
