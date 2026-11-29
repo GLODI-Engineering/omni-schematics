@@ -98,10 +98,27 @@ function inWorkspace(uri: vscode.Uri): boolean {
   return false;
 }
 
-/** The resolved URI, or undefined when it would leave the workspace. */
+/** True when the URI is inside this folder — the same containment test, for one directory. */
+function inFolder(uri: vscode.Uri, folder: vscode.Uri): boolean {
+  const root = folder.fsPath.endsWith(path.sep) ? folder.fsPath : `${folder.fsPath}${path.sep}`;
+  return uri.fsPath === folder.fsPath || uri.fsPath.startsWith(root);
+}
+
+/**
+ * The resolved URI, or undefined when it may not be read.
+ *
+ * Inside an open folder, as before. **Or**, when this window has no folder open at all, inside
+ * `base` itself (#263): a user who double-clicks a `.gsim_sch` in a file manager gets exactly
+ * that window, and every read was refused — including a `ctrl.c` in the same directory as the
+ * sheet that names it. That directory is already where a relative `lib=` or `path=` resolves
+ * and where the solver is spawned, so reading inside it is no wider a door than a run already
+ * opens; `..` still cannot climb out, because the containment test is the same one.
+ */
 function resolveWithin(requested: string, base: vscode.Uri): vscode.Uri | undefined {
   const uri = resolveSource(requested, base);
-  return inWorkspace(uri) ? uri : undefined;
+  if (inWorkspace(uri)) return uri;
+  const noFolderOpen = (vscode.workspace.workspaceFolders ?? []).length === 0;
+  return noFolderOpen && inFolder(uri, base) ? uri : undefined;
 }
 
 async function fileExists(uri: vscode.Uri): Promise<boolean> {
@@ -303,7 +320,8 @@ export class GsimHost implements vscode.Disposable {
       this.broadcast({ type: "gsim/sourceContent", requestId, ...payload });
 
     const workspace = symbolWorkspace();
-    if (!workspace) {
+    const beside = folderOf(relativeTo);
+    if (!workspace && !beside) {
       reply({ error: "No workspace folder is open, so there is nothing to read from." });
       return;
     }
@@ -311,9 +329,14 @@ export class GsimHost implements vscode.Disposable {
     // Beside the schematic first, which is what a block parameter means, then
     // the workspace root, which is where this resolved before #212 and is what
     // any document written against the old behaviour relies on.
-    const bases = [folderOf(relativeTo), workspace].filter(
-      (base): base is vscode.Uri => base !== undefined,
-    );
+    //
+    // The schematic's own folder counts even with **no workspace open at all** (#263). A user
+    // who double-clicks a `.gsim_sch` in a file manager gets a window with no folder, and this
+    // used to refuse every read -- including a `ctrl.c` sitting in the same directory as the
+    // sheet naming it. That folder is already where a relative `lib=` or `path=` resolves and
+    // where the solver is spawned, so reading inside it is no wider a door than a run already
+    // opens, and `resolveWithin` still refuses anything that climbs out of it.
+    const bases = [beside, workspace].filter((base): base is vscode.Uri => base !== undefined);
     let lastError = "";
     for (const base of bases) {
       const target = resolveWithin(requested, base);

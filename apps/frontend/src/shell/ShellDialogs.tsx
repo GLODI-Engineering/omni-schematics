@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
+import { BuildPlanEditor } from "../inspector/BuildPlanEditor";
 import { ParamTable } from "../inspector/ParamTable";
+import { isVsCodeHost, requestSource } from "../ipc/vscode-host";
 import { SimSettingsPanel } from "../simulation/SimSettingsPanel";
 import { useGraphStore, useUiStore } from "../store";
 import { AboutDialog, KeyboardShortcutsDialog } from "./AboutDialog";
@@ -18,6 +20,7 @@ import { AboutDialog, KeyboardShortcutsDialog } from "./AboutDialog";
  * Opened by:
  * - `gensim:open-sim-settings`  — dispatched by the `simulate.config` action
  * - `gensim:open-model-params`  — the .PARAM table
+ * - `gensim:open-build-plan`    — §20's build plan (#263), which was hand-edited JSON
  * - `gensim:open-about`         — About General Simulator
  * - `gensim:open-shortcuts`     — Keyboard Shortcuts
  * - `Ctrl+Shift+R`              — simulation settings
@@ -30,10 +33,14 @@ import { AboutDialog, KeyboardShortcutsDialog } from "./AboutDialog";
 export function ShellDialogs() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [paramsOpen, setParamsOpen] = useState(false);
+  const [buildPlanOpen, setBuildPlanOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const modelParams = useGraphStore((state) => state.document.model.params);
+  // Subscribed, not read once: the editor writes through `setCodeBuild` and must then show
+  // what the document holds, including the step it has just added.
+  const codeBuild = useGraphStore((state) => state.document.model.code_build);
   const toggleDimLabels = useUiStore((state) => state.toggleDimLabels);
 
   useEffect(() => {
@@ -50,18 +57,21 @@ export function ShellDialogs() {
     };
     const openSettings = () => setSettingsOpen(true);
     const openParams = () => setParamsOpen(true);
+    const openBuildPlan = () => setBuildPlanOpen(true);
     const openAbout = () => setAboutOpen(true);
     const openShortcuts = () => setShortcutsOpen(true);
 
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("gensim:open-sim-settings", openSettings);
     window.addEventListener("gensim:open-model-params", openParams);
+    window.addEventListener("gensim:open-build-plan", openBuildPlan);
     window.addEventListener("gensim:open-about", openAbout);
     window.addEventListener("gensim:open-shortcuts", openShortcuts);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("gensim:open-sim-settings", openSettings);
       window.removeEventListener("gensim:open-model-params", openParams);
+      window.removeEventListener("gensim:open-build-plan", openBuildPlan);
       window.removeEventListener("gensim:open-about", openAbout);
       window.removeEventListener("gensim:open-shortcuts", openShortcuts);
     };
@@ -95,6 +105,38 @@ export function ShellDialogs() {
                   const graph = useGraphStore.getState();
                   graph.transact("update model params", () => {
                     graph.setModelParams(updated);
+                  });
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* The sheet's build plan (§20, #263). The same drawer idiom as .PARAM, because it is
+          the same kind of thing: something the sheet declares once and every block uses. */}
+      {buildPlanOpen ? (
+        <div className="params-drawer-backdrop" onMouseDown={() => setBuildPlanOpen(false)}>
+          <div className="params-drawer" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="params-drawer__header">
+              <strong>Build Plan (code blocks)</strong>
+              <button
+                type="button"
+                aria-label="Close build plan drawer"
+                onClick={() => setBuildPlanOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="params-drawer__body">
+              <BuildPlanEditor
+                plan={codeBuild}
+                params={modelParams.map((entry) => ({ name: entry.name }))}
+                readSource={isVsCodeHost() ? (path) => requestSource(path) : null}
+                onChange={(plan) => {
+                  const graph = useGraphStore.getState();
+                  graph.transact("edit build plan", () => {
+                    graph.setCodeBuild(plan);
                   });
                 }}
               />

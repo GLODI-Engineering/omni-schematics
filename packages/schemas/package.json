@@ -8,7 +8,8 @@
   "scripts": {
     "codegen": "node scripts/codegen.mjs",
     "codegen:check": "node scripts/codegen.mjs --check",
-    "gen:ts": "json2ts -i 'definitions/**/*.json' -o generated/typescript/"
+    "gen:ts": "json2ts -i 'definitions/**/*.json' -o generated/typescript/",
+    "check:types-cover-schema": "node scripts/check-types-cover-schema.mjs"
   },
   "devDependencies": {
     "json-schema-to-typescript": "^15.0.3"

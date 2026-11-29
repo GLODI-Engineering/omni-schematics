@@ -248,11 +248,25 @@ export interface Model {
   code_build?: CodeBuild;
 }
 
-/** One -D of a build, bound to a model parameter rather than written as a literal. */
+/**
+ * One -D on a compile line (spec 20).
+ *
+ * Exactly one of "from" and "literal" carries the value; neither, or both, is refused. They are
+ * spelled differently so a reader can see at a glance which constants the circuit owns: "from"
+ * names a model parameter -- the same table the netlist is generated from, which is the whole
+ * point -- while "literal" is a constant the author wrote out because it is not a circuit
+ * quantity.
+ */
 export interface CodeDefine {
   name: string;
-  from: string;
-  /** Absent on the author's side is a decision; absent on the document's side is a mistake. */
+  from?: string;
+  literal?: ParamValue;
+  /**
+   * The author declaring that this define may be absent, and the only way it may be.
+   *
+   * An absent parameter with no "optional" is refused; with it, the define is omitted and its
+   * name recorded, so a deliberate absence never looks like a missed one.
+   */
   optional?: boolean;
 }
 

@@ -29,7 +29,7 @@ no reload.
 | `Ctrl+0` | Zoom to 100% | Focus into the side bar |
 | `Ctrl+Alt+Left` | Align selection left | Move the editor into the previous group |
 | `Ctrl+Alt+Right` | Align selection right | Move the editor into the next group |
-| `Ctrl+B` | Build for code generation | Toggle sidebar visibility |
+| `Ctrl+B` | Open the Build Plan | Toggle sidebar visibility |
 | `Ctrl+E` | Open Configuration Parameters | Quick Open |
 | `Ctrl+K` | Refresh model-reference blocks | Waits for the second key of a chord |
 | `Ctrl+N` | New model | New untitled file |
