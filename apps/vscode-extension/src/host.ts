@@ -217,6 +217,21 @@ export class GsimHost implements vscode.Disposable {
         context: { workingDirectory: string; schematic?: vscode.Uri },
         lines: readonly string[],
       ): number;
+      /** Which blocks to mark on the canvas, from the same failures (#256). */
+      faultsIn(
+        lines: readonly string[],
+        codeBlocks?: readonly {
+          blockId: string;
+          artifact?: string;
+          sourceCandidates: readonly string[];
+        }[],
+      ): { id: string; severity: "error" | "warning" }[];
+      /** A compile refusal, which never reaches a run transcript (#260). */
+      reportCompileFailure(
+        context: { workingDirectory: string; schematic?: vscode.Uri },
+        message: string,
+        blocks?: readonly string[],
+      ): number;
     },
   ) {
     this.disposables.push(
@@ -686,6 +701,14 @@ export class GsimHost implements vscode.Disposable {
       transcript,
     );
 
+    // And the canvas (#256). The Problems panel says where the error is; this says which block,
+    // which is the question a user asks first. Always sent, including empty: an empty list is
+    // how the previous run's marks are cleared when this run is clean.
+    this.broadcast({
+      type: "gsim/codeBlockFaults",
+      blocks: this.problems?.faultsIn(transcript, request.codeBlocks ?? []) ?? [],
+    });
+
     if (result.ok) {
       this.lastRunResult = { requestId, result };
       // Only after a success (#186). Pruning first would let a run that then fails take the
@@ -878,6 +901,39 @@ export class GsimHost implements vscode.Disposable {
       // into a lifecycle log makes both harder to read.
       case "gsim/output":
         writeRunOutput(this.runOutput, message.lines);
+        return true;
+
+      // #260. The one code-block failure that produces no run: `compile()` refused, so there
+      // is no netlist, no `RunRequest` and no transcript for `report` to parse. A define whose
+      // model parameter is missing is exactly this case, and decision 0009 makes it a refusal
+      // on purpose -- a block compiled without that define would disagree with the circuit it
+      // is wired into, and the run would report a confident wrong answer.
+      case "gsim/compileFailed": {
+        const folder = folderOf(message.source);
+        const schematic =
+          message.source === undefined ? undefined : vscode.Uri.parse(message.source);
+        this.problems?.reportCompileFailure(
+          {
+            workingDirectory: folder?.fsPath ?? process.cwd(),
+            ...(schematic === undefined ? {} : { schematic }),
+          },
+          message.message,
+          message.blocks ?? [],
+        );
+        // The same event marks the canvas (#256), rather than a second one that could drift
+        // from it: a refusal the panel reports and the canvas does not is the drift this
+        // avoids.
+        this.broadcast({
+          type: "gsim/codeBlockFaults",
+          blocks: (message.blocks ?? []).map((id) => ({ id, severity: "error" as const })),
+        });
+        return true;
+      }
+
+      // #256. The mark says which block; the panel says what is wrong. One answer, not two --
+      // the webview must not grow its own copy of the Problems panel (Invariant 0).
+      case "gsim/showProblems":
+        void vscode.commands.executeCommand("workbench.actions.view.problems");
         return true;
 
       case "gsim/ready":

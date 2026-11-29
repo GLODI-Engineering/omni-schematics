@@ -3880,3 +3880,56 @@ textarea:focus-visible {
   opacity: 0.55;
   font-size: 0.85em;
 }
+/* A block the last run found fault with (#256).
+ *
+ * An outline around the symbol rather than a replacement for it: the block is still the block,
+ * and its ports must stay exactly where they were or the wires would appear to move when a run
+ * fails. `outline` is used for that reason -- it takes no space in the layout, so nothing on the
+ * canvas shifts.
+ *
+ * The colours come from VS Code's own theme tokens, so the mark matches the squiggle in the
+ * editor and the icon in the Problems panel it points at, in every theme including the
+ * high-contrast ones. */
+.canvas-node--faulted {
+  outline: 2px solid var(--vscode-editorError-foreground, #f14c4c);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.canvas-node--warned {
+  outline: 2px solid var(--vscode-editorWarning-foreground, #cca700);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* The badge that reveals the Problems panel. Positioned outside the symbol's top-right corner
+ * so it never covers a port or a value label. */
+.canvas-node__fault {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--vscode-editorError-foreground, #f14c4c);
+  color: var(--vscode-editor-background, #ffffff);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.canvas-node--warned .canvas-node__fault {
+  background: var(--vscode-editorWarning-foreground, #cca700);
+}
+
+.canvas-node__fault:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder, #0078d4);
+  outline-offset: 1px;
+}

@@ -1,6 +1,8 @@
 import { memo } from "react";
 import { Handle, type NodeProps, Position } from "reactflow";
 
+import { showProblems } from "../../shell/show-problems";
+import { useFaultStore } from "../../store/faults";
 import type { FlowBlockData } from "../derive-flow-state";
 import { isSubcktInstance } from "../subckt-metadata";
 import { BlockSymbol } from "./BlockSymbol";
@@ -9,6 +11,9 @@ import { resolveBlockBbox } from "./resolve-ports";
 
 function BlockNodeImpl({ data, selected }: NodeProps<FlowBlockData>) {
   const metadata = data.metadata;
+  // What the last run found fault with (#256). Subscribed per block and by id, so that a run
+  // that marks one block of forty re-renders one node.
+  const fault = useFaultStore((state) => state.faults[data.block.id]);
   if (data.block.type === "routing.junction") {
     return (
       <div className="canvas-node canvas-node--junction" data-block-id={data.block.id}>
@@ -111,12 +116,42 @@ function BlockNodeImpl({ data, selected }: NodeProps<FlowBlockData>) {
     };
   });
 
+  const classes = ["canvas-node"];
+  if (selected) {
+    classes.push("is-selected");
+  }
+  if (fault !== undefined) {
+    classes.push(fault === "warning" ? "canvas-node--warned" : "canvas-node--faulted");
+  }
+
   return (
     <div
-      className={selected ? "canvas-node is-selected" : "canvas-node"}
+      className={classes.join(" ")}
       data-block-type={data.block.type}
       data-block-id={data.block.id}
+      data-fault={fault}
     >
+      {fault !== undefined && (
+        // Which block, and nothing more: the message itself stays in the Problems panel, which
+        // this reveals. A panel of messages inside the canvas is what Invariant 0 prevents, and
+        // two places to read the same error is how they come to disagree.
+        <button
+          type="button"
+          className="canvas-node__fault"
+          title={
+            fault === "warning"
+              ? "This block produced a warning in the last run — click to show Problems"
+              : "This block failed in the last run — click to show Problems"
+          }
+          aria-label={`Show problems for ${data.block.id}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            showProblems();
+          }}
+        >
+          {fault === "warning" ? "!" : "\u00d7"}
+        </button>
+      )}
       <BlockSymbol
         metadata={metadata}
         rotation={data.block.rotation}

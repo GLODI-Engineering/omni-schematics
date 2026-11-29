@@ -185,3 +185,89 @@ describe("CodeProblems", () => {
     expect(source).not.toContain("executeCommand");
   });
 });
+
+// ---------------------------------------------------------------------------
+// A compile refusal, which produces no run and so no transcript (#260)
+// ---------------------------------------------------------------------------
+
+describe("a compile refusal", () => {
+  // The engine's own sentence, from `gsim-core`'s `CompileError::UnderivableDefine`. Decision
+  // 0009 makes this a refusal on purpose: a block compiled without the define would disagree
+  // with the circuit it is wired into, and the run would report a confident wrong answer.
+  const REFUSAL =
+    "underivable-define: define 'L_F' is built from model parameter 'L_f', and that parameter is not in this sheet. " +
+    "Refusing to build rather than guess: a block compiled without this define would disagree with the circuit it is " +
+    "wired into, and the run would report a confident wrong answer";
+
+  it("lands on the schematic, naming the define and the parameter it wanted", () => {
+    // Both names, because a refusal that does not say which parameter it wanted is a refusal
+    // the user cannot act on.
+    const vs = host();
+    const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+    const count = problems.reportCompileFailure(
+      { workingDirectory: "/project", schematic: SHEET as never },
+      REFUSAL,
+    );
+    expect(count).toBe(1);
+    const diagnostics = vs.collection.entries.get("file:///project/sheet.gsim_sch") as Diagnostic[];
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]?.message).toContain("L_F");
+    expect(diagnostics[0]?.message).toContain("L_f");
+    // `DiagnosticSeverity.Error` is 0 in VS Code's own enum, which the stub mirrors.
+    expect(diagnostics[0]?.severity).toBe(0);
+    expect(diagnostics[0]?.source).toBe("Omni Schematics");
+  });
+
+  it("names the blocks it affects when the document could say", () => {
+    const vs = host();
+    const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+    problems.reportCompileFailure(
+      { workingDirectory: "/project", schematic: SHEET as never },
+      REFUSAL,
+      ["CTRL", "MOD"],
+    );
+    const diagnostics = vs.collection.entries.get("file:///project/sheet.gsim_sch") as Diagnostic[];
+    expect(diagnostics[0]?.message).toContain("blocks CTRL, MOD");
+  });
+
+  it("replaces the last run's entries rather than adding to them", () => {
+    // A squiggle that survives a fix is worse than none: the user fixes the code, runs, sees
+    // the same error and concludes the fix did not work.
+    const vs = host();
+    const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+    problems.report(
+      { workingDirectory: "/project/case", schematic: SHEET as never },
+      OCTAVE_RUNTIME,
+    );
+    expect(vs.collection.entries.has("file:///project/case/dbl_bad.m")).toBe(true);
+
+    problems.reportCompileFailure(
+      { workingDirectory: "/project", schematic: SHEET as never },
+      REFUSAL,
+    );
+    expect(vs.collection.entries.has("file:///project/case/dbl_bad.m")).toBe(false);
+    expect(vs.collection.entries.has("file:///project/sheet.gsim_sch")).toBe(true);
+  });
+
+  it("is forgotten when the sheet is edited", () => {
+    const vs = host();
+    const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+    problems.reportCompileFailure(
+      { workingDirectory: "/project", schematic: SHEET as never },
+      REFUSAL,
+    );
+    expect(vs.collection.entries.has("file:///project/sheet.gsim_sch")).toBe(true);
+    vs.edit(SHEET);
+    expect(vs.collection.entries.has("file:///project/sheet.gsim_sch")).toBe(false);
+  });
+
+  it("says nothing at all for a sheet that was never saved", () => {
+    // Nowhere to attach it. The output channel has the message either way, and a diagnostic
+    // with no file is a diagnostic nobody can click.
+    const vs = host();
+    const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+    const count = problems.reportCompileFailure({ workingDirectory: "/project" }, REFUSAL);
+    expect(count).toBe(0);
+    expect(vs.collection.entries.size).toBe(0);
+  });
+});

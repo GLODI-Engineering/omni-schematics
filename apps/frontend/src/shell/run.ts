@@ -35,12 +35,19 @@ import { publishCompilerNotes } from "../problems/compiler-notes";
 import { publishRunEvents } from "../problems/run-events";
 import { plotRunContainer } from "../results/container-plot";
 import { useGraphStore, useIpcStore, useUiStore } from "../store";
+import { useFaultStore } from "../store/faults";
 import { useSimSettingsStore } from "../store/sim-settings";
 import { useToastStore } from "../store/toast";
 import { type AnalysisTiming, stepForDocument, timingForAnalysis } from "./analysis-defaults";
+import { type BuildPlanShape, blocksForRefusal } from "./compile-failure-blocks";
 import type { CodeBuildPlan, RunRequest, RunResult } from "./run-host";
 import { cancelRun, requestRun } from "./run-host";
-import { type RunOutputSource, reportRunLine, reportRunOutput } from "./run-output";
+import {
+  type RunOutputSource,
+  reportCompileFailure,
+  reportRunLine,
+  reportRunOutput,
+} from "./run-output";
 
 /**
  * Turn the sheet into netlist text, here, with the engine.
@@ -112,10 +119,17 @@ async function netlistForRun(): Promise<{
     // The engine's own message, which names the block and the port. Reported
     // as a compile failure rather than a solver one: nothing was solved.
     publishCompilerNotes([]);
-    reportRunFailure(
-      "The schematic did not compile",
-      error instanceof Error ? error.message : String(error),
-      "compile",
+    const said = error instanceof Error ? error.message : String(error);
+    reportRunFailure("The schematic did not compile", said, "compile");
+    // And into VS Code's own Problems panel, where every other code-block failure already
+    // lands (#237, #260). A refusal happens entirely in here -- `compile()` returns `Err` and
+    // no `RunRequest` is ever posted -- so the host sees nothing of it unless it is told, and
+    // a define whose parameter is missing would otherwise be a line in an output channel two
+    // panes from the sheet it is about.
+    reportCompileFailure(
+      said,
+      blocksForRefusal(said, model.code_build as BuildPlanShape | undefined, model.blocks),
+      documentUri(),
     );
     return null;
   }
@@ -359,6 +373,9 @@ async function runOnHost(request: RunRequest): Promise<void> {
  * settings).
  */
 export async function triggerRun(): Promise<void> {
+  // The marks describe a run that is now over (#256). Cleared here rather than when the next
+  // result arrives, so the canvas does not keep claiming a fault while the fix is being run.
+  useFaultStore.getState().clearFaults();
   const importedNetlist = useIpcStore.getState().importedNetlist;
 
   // Checked before anything is started: there is no point spawning a solver to

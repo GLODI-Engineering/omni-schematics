@@ -96,6 +96,34 @@ export type HostBoundMessage =
    */
   | { type: "gsim/output"; lines: RunOutputLine[] }
   /**
+   * The sheet did not compile, so there is no run (#260).
+   *
+   * A compile refusal is the one code-block failure that happens entirely in the webview —
+   * `gsim-core`'s own `compile()` returns `Err` and no `RunRequest` is ever posted — so the
+   * host never sees it on a run transcript and its Problems-panel machinery (#237) never hears
+   * about it. A define whose model parameter is missing is exactly this case, and decision
+   * 0009 makes it a refusal on purpose: a block compiled without that define would disagree
+   * with the circuit it is wired into, and the run would report a confident wrong answer.
+   *
+   * `blocks` is which drawn blocks the refusal is about when the document can say — a build
+   * step names them — so the message can name them too, and so #256 can mark them on the
+   * canvas from this same event rather than from a second one that could drift from it.
+   *
+   * `source` is the `.gsim_sch`'s URI, carried for the same reason `RunRequest.source` is: the
+   * host places the entry on the sheet, and a compile failure arrives with no request to take
+   * the document from. Absent for a sheet that has never been saved, which then has nowhere to
+   * put a squiggle and keeps the output channel only.
+   */
+  | { type: "gsim/compileFailed"; message: string; blocks?: string[]; source?: string }
+  /**
+   * Show the Problems panel, because the user clicked a block's fault mark (#256).
+   *
+   * The mark says *which block*; the panel says *what is wrong*. Clicking reveals the panel
+   * rather than opening anything itself, so there is one answer to "what is wrong here" and not
+   * two — the webview must not grow a second copy of the Problems panel (Invariant 0).
+   */
+  | { type: "gsim/showProblems" }
+  /**
    * Persist an authored component to `.gsim/symbols/<name>.gsim_sym` in the
    * workspace. Without this the symbol editor's output lived only in the
    * running catalog and was lost on reload.
@@ -524,6 +552,18 @@ export type WebviewBoundMessage =
    * path exists to end (#130, #147).
    */
   | { type: "gsim/runResult"; requestId: string; result: RunResult }
+  /**
+   * The blocks the last run found fault with, for the canvas to mark (#256).
+   *
+   * Sent whenever the host publishes to the `DiagnosticCollection` — from the **same failures**,
+   * never from a second scan of the transcript. Two readers of the same output eventually
+   * disagree, and then a block is marked with no entry to explain it, or an entry names a file
+   * no block admits to.
+   *
+   * An empty list is meaningful and is sent: it is how the marks from the previous run are
+   * cleared when this one succeeds.
+   */
+  | { type: "gsim/codeBlockFaults"; blocks: { id: string; severity: "error" | "warning" }[] }
   /** The workspace's user components changed — merge them into the catalog. */
   | { type: "gsim/userSymbols"; metadata: unknown[] }
   /** A component was written to disk; carries the file it landed in. */

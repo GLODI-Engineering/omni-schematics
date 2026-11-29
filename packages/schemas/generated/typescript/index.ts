@@ -221,6 +221,45 @@ export interface Model {
   ports?: SubsystemPort[];
   parent_param_aliases?: ParamAlias[];
   subckt_defs?: SubcktDef[];
+  /**
+   * How this sheet's code blocks are built (spec 20, gsim-core decision 0009).
+   *
+   * On the model rather than on a block: five blocks sharing two sources need one place to say
+   * so, and a step whose product no block claims belongs to no block at all. The compiler
+   * resolves it in the same pass that writes the netlist, which is what makes a block's
+   * constants and its circuit the same numbers.
+   */
+  code_build?: CodeBuild;
+}
+
+/** One -D of a build, bound to a model parameter rather than written as a literal. */
+export interface CodeDefine {
+  name: string;
+  from: string;
+  /** Absent on the author's side is a decision; absent on the document's side is a mistake. */
+  optional?: boolean;
+}
+
+/** One product of a build: a shared library, its sources, and how it is compiled. */
+export interface CodeBuildStep {
+  id: string;
+  kind?: string;
+  lang?: string;
+  sources: string[];
+  includes?: string[];
+  defines?: CodeDefine[];
+  flags?: string[];
+  libs?: string[];
+  needs?: string[];
+}
+
+/** The sheet's build: what every step gets, and the steps themselves. */
+export interface CodeBuild {
+  includes?: string[];
+  defines?: CodeDefine[];
+  flags?: string[];
+  libs?: string[];
+  steps: CodeBuildStep[];
 }
 
 export interface ModelDocument {
