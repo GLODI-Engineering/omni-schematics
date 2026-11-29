@@ -26,6 +26,8 @@ export interface BlockLike {
   id: string;
   type: string;
   params?: Record<string, unknown>;
+  /** The file the user edits, when the document says so (§20, #222). */
+  source?: string;
   subsystem?: { blocks?: BlockLike[] } | null;
 }
 
@@ -49,6 +51,11 @@ export function runCodeBlocksFor(blocks: readonly BlockLike[] | undefined): RunC
           id: block.id,
           type: block.type,
           params: block.params ?? {},
+          // #222: with this the host is told the file rather than a list of guesses, so the
+          // staleness check compares the library against the source the document names.
+          ...(typeof block.source === "string" && block.source !== ""
+            ? { source: block.source }
+            : {}),
         } satisfies ScriptedBlock);
         if (source) {
           const artifact = text(block.params?.lib);

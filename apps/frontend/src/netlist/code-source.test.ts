@@ -218,3 +218,65 @@ describe("sourceStub", () => {
     expect(stub).toContain("function [y1] = ctrl(u1)");
   });
 });
+
+// ---------------------------------------------------------------------------
+// A source the document states, rather than one this editor guesses (#222)
+// ---------------------------------------------------------------------------
+
+describe("a block that says where its source is", () => {
+  it("is taken at its word, and nothing is inferred", () => {
+    // The whole point of §20's `source` field: a `cscript` block's `lib` names the compiled
+    // artifact, so without this the source can only be found by convention — and a build that
+    // guesses which `.c` is as wrong as one that guesses the defines.
+    const source = scriptedSourceFor({
+      id: "CTRL",
+      type: "extensibility.cscript",
+      params: { lib: "build/ctrl.so" },
+      source: "firmware/control_law.c",
+    });
+    expect(source?.candidates).toEqual(["firmware/control_law.c"]);
+    expect(source?.create).toBe("firmware/control_law.c");
+    expect(source?.inferred).toBe(false);
+  });
+
+  it("overrides the convention rather than being added to it", () => {
+    // Not "try the stated one first, then guess": a document that names its source has
+    // answered the question, and a second candidate is a second answer.
+    const source = scriptedSourceFor({
+      id: "CTRL",
+      type: "extensibility.cscript",
+      params: { lib: "build/ctrl.so" },
+      source: "firmware/control_law.c",
+    });
+    expect(source?.candidates).toHaveLength(1);
+  });
+
+  it("still falls back to the convention when the field is absent or blank", () => {
+    const absent = scriptedSourceFor({
+      id: "CTRL",
+      type: "extensibility.cscript",
+      params: { lib: "build/ctrl.so" },
+    });
+    expect(absent?.inferred).toBe(true);
+    expect((absent?.candidates.length ?? 0) > 1).toBe(true);
+
+    const blank = scriptedSourceFor({
+      id: "CTRL",
+      type: "extensibility.cscript",
+      params: { lib: "build/ctrl.so" },
+      source: "   ",
+    });
+    expect(blank?.inferred).toBe(true);
+  });
+
+  it("answers for a python block too, where the mistake has the same shape", () => {
+    const source = scriptedSourceFor({
+      id: "PY1",
+      type: "extensibility.pyblock",
+      params: { path: "old/ctrl.py" },
+      source: "new/ctrl.py",
+    });
+    expect(source?.candidates).toEqual(["new/ctrl.py"]);
+    expect(source?.inferred).toBe(false);
+  });
+});

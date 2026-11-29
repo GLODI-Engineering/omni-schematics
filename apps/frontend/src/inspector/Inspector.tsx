@@ -5,6 +5,7 @@ import type { BlockMetadata, ParamValue } from "../model/types";
 import { scriptedSourceFor } from "../netlist/code-source";
 import { useGraphStore, useLibraryStore, useToastStore, useUiStore } from "../store";
 import { resolveModelAtPath, resolveModelParams } from "../store/model";
+import { CodeBlockSource } from "./CodeBlockSource";
 import { FidelitySwap } from "./FidelitySwap";
 import { ParamExpressionInput } from "./ParamExpressionInput";
 import { SourcePorts } from "./SourcePorts";
@@ -303,19 +304,44 @@ export function Inspector() {
                     .filter(Boolean)
                 : [];
           const fn = block.params.function;
+          const plan = useGraphStore.getState().document.model.code_build;
+          const steps = (plan?.steps ?? []).map((step) => ({
+            id: step.id,
+            summary: (step.sources ?? []).join(", "),
+          }));
           return (
-            <SourcePorts
-              blockType={block.type}
-              block={block}
-              source={source}
-              {...(typeof fn === "string" && fn !== "" ? { functionName: fn } : {})}
-              currentInputs={asList(block.params.input_names)}
-              currentOutputs={asList(block.params.output_names)}
-              onAdopt={(ports) => {
-                if (ports.inputs) commitParam([block.id], "input_names", ports.inputs);
-                if (ports.outputs) commitParam([block.id], "output_names", ports.outputs);
-              }}
-            />
+            <>
+              {/* Where the source is, and which step builds the library (#222). Above the port
+                  reading, because the file is what that reading reads. */}
+              <CodeBlockSource
+                blockId={block.id}
+                blockType={block.type}
+                {...(typeof block.params.lib === "string" ? { lib: block.params.lib } : {})}
+                source={block.source}
+                build={block.build}
+                conventionCandidates={source.candidates}
+                inferred={source.inferred}
+                steps={steps}
+                onCommit={(field, value) => {
+                  const graph = useGraphStore.getState();
+                  graph.transact(`set ${field}`, () => {
+                    graph.setBlockField(block.id, field, value);
+                  });
+                }}
+              />
+              <SourcePorts
+                blockType={block.type}
+                block={block}
+                source={source}
+                {...(typeof fn === "string" && fn !== "" ? { functionName: fn } : {})}
+                currentInputs={asList(block.params.input_names)}
+                currentOutputs={asList(block.params.output_names)}
+                onAdopt={(ports) => {
+                  if (ports.inputs) commitParam([block.id], "input_names", ports.inputs);
+                  if (ports.outputs) commitParam([block.id], "output_names", ports.outputs);
+                }}
+              />
+            </>
           );
         })()}
       </div>

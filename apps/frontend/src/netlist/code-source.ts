@@ -41,6 +41,14 @@ export interface ScriptedBlock {
   id: string;
   type: string;
   params: Record<string, unknown>;
+  /**
+   * The file the user edits, when the document says so (§20, #222).
+   *
+   * A typed field on `Block` rather than a parameter, for the reason `ratings` is one: it is
+   * not a model parameter, and a fidelity change must not delete it. When it is present every
+   * convention below is skipped — the document has answered the question.
+   */
+  source?: string;
 }
 
 export interface ScriptedSource {
@@ -126,6 +134,15 @@ function cscriptCandidates(lib: string, blockId: string): string[] {
 export function scriptedSourceFor(block: ScriptedBlock): ScriptedSource | null {
   const language = languageOf(block.type);
   if (!language) return null;
+
+  // What the document states, before anything this editor would guess (#222). One candidate,
+  // and `inferred` false: there is nothing to infer, so nothing to warn about and nothing for a
+  // build to get wrong. This is checked for every scripted type, not only `cscript`, because a
+  // `pyblock` whose `path` is wrong is the same mistake with a different spelling.
+  const stated = text(block.source);
+  if (stated !== "") {
+    return { language, candidates: [stated], create: stated, inferred: false };
+  }
 
   if (block.type === "extensibility.cscript") {
     const candidates = cscriptCandidates(text(block.params.lib), block.id);

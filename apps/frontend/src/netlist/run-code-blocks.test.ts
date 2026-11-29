@@ -94,3 +94,31 @@ describe("runCodeBlocksFor", () => {
     expect(runCodeBlocksFor([])).toEqual([]);
   });
 });
+
+describe("a block whose source the document states (#222)", () => {
+  it("is sent as the one source, and not as a convention", () => {
+    // The host's staleness check compares the library against these; sending four guesses
+    // where the document named one file means comparing against whichever guess happens to
+    // exist, which is how a stale library passes unnoticed.
+    const blocks = runCodeBlocksFor([
+      {
+        id: "CTRL",
+        type: "extensibility.cscript",
+        params: { lib: "build/ctrl.so" },
+        source: "firmware/control_law.c",
+      },
+    ]);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]?.sourceCandidates).toEqual(["firmware/control_law.c"]);
+    expect(blocks[0]?.inferredSource).toBe(false);
+    expect(blocks[0]?.artifact).toBe("build/ctrl.so");
+  });
+
+  it("still sends the convention, flagged, when the document says nothing", () => {
+    const blocks = runCodeBlocksFor([
+      { id: "CTRL", type: "extensibility.cscript", params: { lib: "build/ctrl.so" } },
+    ]);
+    expect(blocks[0]?.inferredSource).toBe(true);
+    expect((blocks[0]?.sourceCandidates.length ?? 0) > 1).toBe(true);
+  });
+});

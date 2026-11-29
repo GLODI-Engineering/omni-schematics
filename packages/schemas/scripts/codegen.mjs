@@ -97,6 +97,22 @@ export interface Block {
    */
   subckt_ref?: string;
   subsystem?: Model | null;
+  /**
+   * The file the user edits to change this block's behaviour (spec 20, #222).
+   *
+   * For an extensibility.cscript block this is the thing its lib parameter does NOT name:
+   * lib names the compiled artifact, so without this field a source can only be found by
+   * this editor's own convention -- and a build that guesses which .c is as wrong as one
+   * that guesses the defines.
+   */
+  source?: string;
+  /**
+   * The id of the step in model.code_build.steps that produces this block's artifact.
+   *
+   * Permitted only on an extensibility.cscript block, since it is the only type whose
+   * parameter names something that has to be built first.
+   */
+  build?: string;
 }
 
 export interface WireEndpoint {

@@ -503,6 +503,16 @@ export interface GraphStoreState {
   updateAnnotation: (id: string, patch: Partial<Annotation>) => void;
   moveAnnotation: (id: string, delta: [number, number]) => void;
   setParam: (blockId: string, key: string, value: ParamValue) => void;
+  /**
+   * Set one of a block's **typed** fields — `source` or `build` (§20, #222).
+   *
+   * Not `setParam`, and the difference matters: these are siblings of `params`, not entries in
+   * it, for the same reason `ratings` is one. A fidelity swap rewrites the parameter table, and
+   * the file a user edits must survive that. An empty string removes the field, because an
+   * absent `source` means "look by convention" while a present empty one would mean nothing at
+   * all and the schema refuses it (`minLength: 1`).
+   */
+  setBlockField: (blockId: string, field: "source" | "build", value: string) => void;
   setModelParams: (
     params: Array<{ name: string; value: ParamValue; unit?: string; doc?: string }>,
   ) => void;
@@ -776,6 +786,27 @@ export const useGraphStore = create<GraphStoreState>((set, get) => ({
         // composite did nothing at all until this line, and nothing said so.
         if (inside) resolved?.commit();
         syncAncestorSubsystemPorts(document, target === document.model ? [] : path);
+      }),
+    );
+  },
+  setBlockField: (blockId, field, value) => {
+    set((state) =>
+      withDocumentMutation(state, (document) => {
+        // The same hierarchy walk `setParam` does, and for the same reason: an edit lands
+        // where the user is looking, and inside a composite the model above is an adapter
+        // whose `blocks` reassignment has to be written back.
+        const path = useUiStore.getState().hierarchyPath;
+        const resolved = resolveModelTargetAtPath(document.model, path);
+        const active = resolved?.model;
+        const inside = active?.blocks.some((block) => block.id === blockId) === true;
+        const target = inside ? (active as typeof document.model) : document.model;
+        const trimmed = value.trim();
+        target.blocks = target.blocks.map((block) => {
+          if (block.id !== blockId) return block;
+          const { [field]: _dropped, ...rest } = block;
+          return trimmed === "" ? rest : { ...rest, [field]: trimmed };
+        });
+        if (inside) resolved?.commit();
       }),
     );
   },
