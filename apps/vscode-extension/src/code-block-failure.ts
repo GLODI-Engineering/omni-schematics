@@ -106,6 +106,22 @@ const PYTHON_FRAME = /File "(?<file>[^"]+)", line (?<line>\d+)(?:, in (?<frame>\
 const OCTAVE_FILE = /Octave raised in (?<file>.+?): /;
 const OCTAVE_POSITION = /near line (?<line>\d+)(?:, column (?<column>\d+))?/;
 
+/**
+ * `… syntax error near line 3, column 10 in file /…/dbl2.m`
+ *
+ * The other word order, and the one that matters most (#311). Octave writes `raised in <path>:`
+ * when a *running* function fails and `in file <path>` when the file does not **parse** — and a
+ * file that does not parse makes `octave-cli` exit, so the failure arrives as
+ * `Octave(ProcessExited)` with Octave's own stderr quoted inside it. `OCTAVE_FILE` matches
+ * neither the order nor the phrase, so the commonest mistake anyone makes while writing Octave
+ * handed over a complete position and had all of it dropped.
+ *
+ * Anchored to the end, because the path is the last thing Octave writes on that line. Applied
+ * only to an `Octave(...)` variant, so that `in file` occurring in some other engine error's
+ * prose can never be read as a path.
+ */
+const OCTAVE_FILE_SUFFIX = /\bin file (?<file>.+)$/;
+
 /** `ctrl.c:7:14: error: …` and `ctrl.c:7: error: …` — gcc and clang. */
 const GCC_DIAGNOSTIC =
   /^(?<file>[^\s:][^:]*):(?<line>\d+)(?::(?<column>\d+))?:\s*(?:fatal\s+)?(?<severity>error|warning|note):\s*(?<message>.*)$/;
@@ -156,7 +172,10 @@ export function readSolverFailures(lines: readonly string[]): CodeBlockFailure[]
       };
       // Octave puts everything on the one line: the file after `raised in`, the position in
       // the sentence Octave itself wrote.
-      const octaveFile = OCTAVE_FILE.exec(message)?.groups?.file;
+      const isOctave = (engine.groups.variant ?? "").startsWith("Octave");
+      const octaveFile =
+        OCTAVE_FILE.exec(message)?.groups?.file ??
+        (isOctave ? OCTAVE_FILE_SUFFIX.exec(message)?.groups?.file?.trim() : undefined);
       const octavePosition = OCTAVE_POSITION.exec(message)?.groups;
       if (octaveFile !== undefined && octavePosition?.line !== undefined) {
         current.location = {

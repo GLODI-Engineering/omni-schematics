@@ -34,7 +34,17 @@ if (!SOLVER || !existsSync(SOLVER)) {
 }
 
 mkdirSync(join(OUT, "shots"), { recursive: true });
-mkdirSync(join(S, "ws"), { recursive: true });
+/**
+ * Its own workspace, because this scenario's premise is an artifact that is **absent**.
+ *
+ * It used to share `$S/ws` with `code-block-journey.mjs`, whose premise is an artifact it
+ * builds. So running the journey first left `libgain.so` beside this sheet, the block loaded,
+ * the run succeeded and this scenario reported that a failing block is not marked -- a failure
+ * about the other scenario's leftovers, phrased as a claim about the editor. Two scenarios whose
+ * preconditions contradict each other cannot share a directory.
+ */
+const WS = join(S, "ws-fault");
+mkdirSync(WS, { recursive: true });
 mkdirSync(join(S, "udd-fault", "User"), { recursive: true });
 writeFileSync(
   join(S, "udd-fault", "User", "settings.json"),
@@ -55,7 +65,7 @@ writeFileSync(
   ),
 );
 
-const doc = join(S, "ws", "code-block-fault.gsim_sch");
+const doc = join(WS, "code-block-fault.gsim_sch");
 copyFileSync(join(HERE, "fixtures", "code-block-fault.gsim_sch"), doc);
 
 const steps = [];

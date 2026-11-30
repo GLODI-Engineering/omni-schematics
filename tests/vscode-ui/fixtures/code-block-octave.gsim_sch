@@ -1,0 +1,209 @@
+{
+  "schema_version": 2,
+  "model": {
+    "id": "octave-fault",
+    "name": "An Octave block whose file does not parse",
+    "grid": 10,
+    "params": [],
+    "blocks": [
+      {
+        "id": "V1",
+        "type": "source.voltage.dc",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          100,
+          200
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "V": 10
+        },
+        "ic": {}
+      },
+      {
+        "id": "R1",
+        "type": "passive.resistor",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          240,
+          160
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "R": 1000
+        },
+        "ic": {}
+      },
+      {
+        "id": "C1",
+        "type": "passive.capacitor",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          380,
+          200
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "C": 1e-06
+        },
+        "ic": {}
+      },
+      {
+        "id": "GND",
+        "type": "routing.ground",
+        "paradigm": "routing",
+        "domain": "physical-electrical",
+        "fidelity": "n_a",
+        "position": [
+          240,
+          320
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {}
+      },
+      {
+        "id": "OCT",
+        "type": "extensibility.octfunc",
+        "paradigm": "signal-flow",
+        "domain": "signal",
+        "fidelity": "ideal",
+        "position": [
+          240,
+          60
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "ic": {},
+        "params": {
+          "path": "./dbl2.m",
+          "function": "dbl2",
+          "input_names": [
+            "u"
+          ],
+          "output_names": [
+            "y"
+          ]
+        },
+        "source": "dbl2.m"
+      },
+      {
+        "id": "SRC",
+        "type": "source.const",
+        "paradigm": "signal-flow",
+        "domain": "signal",
+        "fidelity": "ideal",
+        "position": [
+          100,
+          60
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "value": 2
+        },
+        "ic": {}
+      }
+    ],
+    "wires": [
+      {
+        "id": "w1",
+        "from": {
+          "block": "V1",
+          "port": "p"
+        },
+        "to": {
+          "block": "R1",
+          "port": "p"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w2",
+        "from": {
+          "block": "R1",
+          "port": "n"
+        },
+        "to": {
+          "block": "C1",
+          "port": "p"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": "OUT",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w3",
+        "from": {
+          "block": "C1",
+          "port": "n"
+        },
+        "to": {
+          "block": "GND",
+          "port": "p"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w4",
+        "from": {
+          "block": "V1",
+          "port": "n"
+        },
+        "to": {
+          "block": "GND",
+          "port": "p"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "s1",
+        "from": {
+          "block": "SRC",
+          "port": "out"
+        },
+        "to": {
+          "block": "OCT",
+          "port": "in0"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "signal"
+      }
+    ],
+    "lines": [],
+    "nets": [],
+    "simulation": {
+      "analyses": [
+        {
+          "id": "tran",
+          "type": "TRAN",
+          "t_end": 0.005,
+          "t_step": 1e-05
+        }
+      ]
+    },
+    "metadata": {}
+  }
+}
