@@ -54,11 +54,41 @@ document really changed rather than that a click was dispatched:
 | two ports can be wired | the edge count rises by one |
 | the sheet survives a save | the **file on disk** holds both blocks and the wire |
 
-## Two traps, written down because they cost hours
+**`code-block-journey.mjs`** is #239's own closing condition: a C block whose source is
+edited between two Runs, and a **result that reflects the edit**. Every piece of that epic is
+unit-tested and `code-build-real.test.ts` even builds a real shared library with a real
+compiler, but none of that answers the question the epic asks — whether pressing Run gives you
+a number computed by the code you just wrote rather than by the library still on disk, which is
+the silent wrong answer #235 was filed for.
+
+| step | what is actually checked |
+|---|---|
+| the sheet opens | the cscript block and the passives render |
+| the first Run builds | an artifact exists where none did |
+| the first result | the number is `SRC * K_GAIN`, so the sheet's parameter reached the compiler as a `-D` |
+| the source is edited | the `.c` on disk now computes twice as much |
+| the second Run rebuilds | the artifact is newer than the edit |
+| the second result | the number doubled, so the **edited** source ran |
+
+The numbers are read by running the solver on the netlist the editor itself wrote, in the
+directory the editor itself built into — so `lib=./gain` resolves to the editor's own artifact,
+and the scenario stays independent of the samples container's binary format while still
+measuring the editor's product.
+
+## Three traps, written down because they cost hours
 
 **This machine runs Wayland.** `WAYLAND_DISPLAY` is set, so Electron ignores `DISPLAY`
 and maps no window at all — VS Code starts, logs happily and shows nothing. You must
 unset `WAYLAND_DISPLAY` *and* pass `--ozone-platform=x11`. `vscode.mjs` does both.
+
+**A fresh webview bundle is not a fresh extension host.** `launchVSCode` rebuilt
+`media/frontend` and nothing else, while `--extensionDevelopmentPath` loads
+`apps/vscode-extension/out`, which only `tsc` writes. So a scenario could drive a window whose
+webviews were current and whose **host was yesterday's** — which is how the #239 acceptance
+scenario came to report that pressing Run never built a C block, hours after the build was
+wired. A day-old host is harder to spot than a day-old bundle, because the canvas looks right.
+`vscode.mjs` now builds both, and refuses to launch at all when another VS Code still holds the
+profile, since attaching to someone else's window is the same failure wearing a different coat.
 
 **Coordinates from inside the webview are not window coordinates.** The editor renders
 in a nested iframe, so `getBoundingClientRect()` inside it is relative to that frame.
