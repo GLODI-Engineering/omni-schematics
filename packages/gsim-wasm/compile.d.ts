@@ -45,12 +45,39 @@ export interface CodeBuild {
   steps: CodeBuildStep[];
 }
 
+/**
+ * One parameter, as `gsim-core` resolved it.
+ *
+ * A `number` is a resolution: the engine evaluated the §5.2 form the document carried --
+ * `7` for `"{3 + 4}"`, `2000` for `"{Rload * 2}"`, `1000` for the bare identifier `"Rload"`.
+ *
+ * A `string` is **not** a resolution, and is two different things. It is the value itself when
+ * the parameter is an enum (`sig2phys`'s `domain` is `"voltage"`). It is the text carried
+ * through untouched when the engine did not recognise an expression at all: a half-typed
+ * `"{3 +"` compiles and comes back verbatim rather than being refused, where `"{obj.attr}"`
+ * is refused outright. So a caller that needs a number must test for one.
+ */
+export type ResolvedParamValue = number | string;
+
 export interface CompileResult {
   netlist: string;
   notes: string[];
   provenance: CompileProvenance | null;
   /** The sheet's build, or `null` when it carries no plan. */
   codeBuild: CodeBuild | null;
+  /** The sheet's resolved parameter table — `model.params`, each entry evaluated. */
+  params: Record<string, ResolvedParamValue>;
+  /**
+   * What each drawn block's parameters resolved to, by block id then parameter name, with
+   * defaults filled in — so a block that sets nothing still appears with the catalogue's
+   * values. The engine's answer to "what did `rload.R` become", which no front end could read
+   * before #309 (gsim-core#106).
+   *
+   * It answers for a document that **compiled**. It is therefore not a substitute for
+   * resolving a value the user is still typing: one undrawn wire, or one bad parameter on
+   * another block, and there is no reply at all.
+   */
+  blockParams: Record<string, Record<string, ResolvedParamValue>>;
 }
 
 export declare function asDocumentText(input: string | object): string;
