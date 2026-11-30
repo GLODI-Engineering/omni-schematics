@@ -1,5 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -178,11 +186,28 @@ const gainFrom = (dir) => {
  * Every platform's spelling, because `#125` made `lib=` a stem the engine resolves to this
  * platform's own library names rather than a literal filename.
  */
+const ARTIFACT_NAMES = ["libgain.so", "gain.so", "libgain.dylib", "gain.dylib", "gain.dll"];
+
 const artifact = () => {
-  const names = ["libgain.so", "gain.so", "libgain.dylib", "gain.dylib", "gain.dll"];
-  for (const n of names) if (existsSync(join(WS, n))) return join(WS, n);
+  for (const n of ARTIFACT_NAMES) if (existsSync(join(WS, n))) return join(WS, n);
   return null;
 };
+
+/**
+ * The library this scenario is about to build, removed before it builds it.
+ *
+ * Without this the scenario passes exactly once per machine: "no artifact exists before the
+ * first Run" is a true statement about a clean `/tmp` and a false one about any directory this
+ * scenario has already run in, so the second run reports a failure that says nothing about the
+ * editor. A scenario that is not re-runnable is a scenario nobody runs twice, which is most of
+ * the value of having it.
+ *
+ * The build record goes too: it is what the next step reads to prove the build happened, and a
+ * record left behind from an earlier run would prove the wrong one.
+ */
+for (const n of [...ARTIFACT_NAMES, ...ARTIFACT_NAMES.map((n) => `${n}.gsim-build.json`)]) {
+  rmSync(join(WS, n), { force: true });
+}
 
 const { app, win } = await launchVSCode({ S, REPO, file: doc, profile: "journey" });
 await win.waitForTimeout(6000);

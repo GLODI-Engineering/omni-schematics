@@ -75,6 +75,35 @@ directory the editor itself built into — so `lib=./gain` resolves to the edito
 and the scenario stays independent of the samples container's binary format while still
 measuring the editor's product.
 
+**`code-block-languages.mjs`** does for Octave and Python what the two above do for C: #239's
+done-when asks that "introducing an error in each of the three puts a clickable Problems entry
+on the right file and line", and until this scenario only C was ever driven. The other two had
+unit tests written against strings composed by hand, which is exactly how #311 survived — the
+parser handled the shape `octave-cli` produces when a function *runs* and not the one it
+produces when the file does not *parse*, which is the commonest mistake anyone makes writing
+Octave. The parser had a test; the test had the wrong string.
+
+| step | what is actually checked |
+|---|---|
+| the sheet opens | the `octfunc` / `pyfunc` block and the passives render |
+| Run reaches the solver | the run really happened |
+| the Problems panel | the **file group** names `dbl2.m` / `ctrl.py` — the diagnostic's URI, not a path quoted inside a message |
+| clicking the entry | VS Code's status bar reads `Ln 3, Col 10` for Octave and `Ln 3` for Python |
+| the block is marked | the badge is on the code block and on no other |
+
+Both of the discriminating assertions were wrong first, and both wrongly **passed**. Searching
+the marker row for the line number matched the engine's own prose (`near line 3, column 10`,
+`File "./ctrl.py", line 3`) and so passed with the diagnostic attached to line 1; grouping was
+read from any row mentioning the file, and the message quotes the path. Hence the caret and the
+file-group row. Checked by neutralising #311's fix and watching both Octave steps fail, which
+they do — grouping the entry under `code-block-octave.gsim_sch` and leaving no caret at all.
+
+It needs a solver whose `--capabilities` reports **`python=yes`**. The downloadable release
+reports `python=no`, and a sheet with a Python block is then refused *before* the run by the
+toolchain probe (#238) — correct behaviour, and a different test. Build one with
+`cargo build --release -p general-simulator-cli --features python`. Octave needs `octave-cli`
+on the `PATH`.
+
 **`code-block-reports.mjs`** is the one that proves a block can **report** at all (#304).
 `gsim_watch` and `gsim_event` are reachable only through `gsim_cscript.h`, which ships beside
 the solver binary — a sheet cannot name it, because a step's `includes` are relative to the

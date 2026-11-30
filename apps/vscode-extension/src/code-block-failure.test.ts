@@ -90,6 +90,26 @@ describe("readSolverFailures", () => {
     });
   });
 
+  it("reads a syntax error's position, where Octave writes the path last (#311)", () => {
+    // The literal line a real `octave-cli` produced for `y = u +* 3;` on line 3, through the
+    // 0.14.0 solver -- not a string written from the regex. A file that does not parse makes
+    // `octave-cli` exit, so this arrives as `ProcessExited` with Octave's stderr quoted inside
+    // it, and Octave's word order is the other one: `near line N, column M in file <path>`.
+    const [failure] = readSolverFailures([
+      "error: Octave(ProcessExited): the octave-cli process exited unexpectedly; stderr: error: syntax error near line 3, column 10 in file /tmp/p/dbl2.m",
+    ]);
+    expect(failure?.location).toEqual({ file: "/tmp/p/dbl2.m", line: 3, column: 10 });
+  });
+
+  it("does not read `in file` out of a non-Octave engine error", () => {
+    // The suffix form is only consulted for an `Octave(...)` variant, so prose elsewhere that
+    // happens to contain the words cannot be turned into a path.
+    const [failure] = readSolverFailures([
+      "error: CScript(Load): block `G1` could not be loaded; nothing in file ./gain.so exports an output near line 2",
+    ]);
+    expect(failure?.location).toBeUndefined();
+  });
+
   it("reads an Octave path with a drive letter in it", () => {
     // The lazy match stops at the first `": "`, and a Windows drive colon is never followed by
     // a space -- so it cannot end the match early. Asserted rather than reasoned about.
