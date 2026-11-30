@@ -227,7 +227,8 @@ export function catalog() {
  *
  * **Shared JSON contract** (identical to `gsim-py`'s `compile`): returns
  * `{"netlist": "<text>", "notes": [...], "provenance": {"elements": [...], "nets": [...]},
- * "code_build": {"steps": [...]} | null, "params": {"<name>": <resolved value>}}`;
+ * "code_build": {"steps": [...]} | null, "params": {"<name>": <resolved value>},
+ * "block_params": {"<block id>": {"<name>": <resolved value>}}}`;
  * throws a real JS `Error` carrying the compiler's own message on failure. See
  * `gsim_core::compile::provenance` for the provenance shape and why it is carried rather than
  * re-derived on the JS side.
