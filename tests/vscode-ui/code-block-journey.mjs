@@ -282,8 +282,13 @@ const pressRun = async () => {
   const said = await canvas
     .evaluate(() => (document.body.innerText || "").replace(/\s+/g, " ").slice(0, 600))
     .catch(() => "(the webview would not report its text)");
+  // The editor's own words first: a failure here is nearly always something it already said
+  // -- a compiler diagnostic, a refused toolchain -- and the step's detail is truncated, so a
+  // toolbar inventory in front of it buys nothing and costs the useful part.
   throw new Error(
-    `no completed run directory in two minutes. The toolbar offered: ${labels}. The editor says: ${said}`,
+    `no completed run directory in two minutes. The editor says: ${said} (toolbar: ${
+      labels.split(" | ").length
+    } buttons)`,
   );
 };
 

@@ -318,10 +318,57 @@ describe("preflight", () => {
       languages: ["c", "python", "octave"],
       cNeedsBuilding: true,
       compiler: noCompiler,
-      engine: () => ({ tooOldToAsk: false, python: false }),
+      // Reports an include directory, so the #304 advisory does not fire: this test is about
+      // one finding per language, and a second C finding would make it about something else.
+      engine: () => ({ tooOldToAsk: false, python: false, cscriptInclude: "/engine/include" }),
       octave: () => ({ started: false }),
     });
     expect(findings.map((finding) => finding.language)).toEqual(["c", "python", "octave"]);
+  });
+
+  it("says so when the engine does not report where its C header lives", () => {
+    // #304. The header ships beside the solver, a sheet may not name an absolute path, and
+    // nothing else can find it -- so an engine that does not say where it is makes
+    // `gsim_watch`/`gsim_event` uncompilable. The compiler's own message for that sends the
+    // reader looking for a missing file in their project instead of for a newer engine.
+    const findings = preflight({
+      languages: ["c"],
+      cNeedsBuilding: true,
+      compiler: goodCompiler,
+      engine: () => ({ tooOldToAsk: false, python: true }),
+      octave: () => ({ started: false }),
+    });
+
+    const advisory = findings.find((finding) => finding.language === "c" && !finding.blocking);
+    expect(advisory, `expected a C advisory in ${JSON.stringify(findings)}`).toBeDefined();
+    expect(advisory?.message).toContain("cscript_include");
+    expect(advisory?.message).toContain("gsim_event");
+  });
+
+  it("stays quiet about the header when the engine reports one", () => {
+    // The control. Without it the test above passes against an implementation that warns on
+    // every run with a C block, which would be noise rather than a finding.
+    const findings = preflight({
+      languages: ["c"],
+      cNeedsBuilding: true,
+      compiler: goodCompiler,
+      engine: () => ({ tooOldToAsk: false, python: true, cscriptInclude: "/engine/include" }),
+      octave: () => ({ started: false }),
+    });
+    expect(findings.filter((finding) => finding.language === "c")).toEqual([]);
+  });
+
+  it("does not mention the header when nothing needs building", () => {
+    // A sheet whose artifacts are all current compiles nothing, so there is no compile line to
+    // add an `-I` to and nothing to warn about.
+    const findings = preflight({
+      languages: ["c"],
+      cNeedsBuilding: false,
+      compiler: goodCompiler,
+      engine: () => ({ tooOldToAsk: false, python: true }),
+      octave: () => ({ started: false }),
+    });
+    expect(findings.filter((finding) => finding.language === "c")).toEqual([]);
   });
 
   it("mentions no interpreter of its own anywhere, which is the one thing it must not grow", () => {
