@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
  * | the sheet opens | both instances render as blocks |
  * | the inspector offers the promoted values | three fields, each naming the device it drives |
  * | the two instances disagree | X1 reads 100, X2 reads 220, from the same definition |
+ * | an unset value says what it inherits | X1 sets no `C`, so the field shows the definition's |
  * | double-click opens the interior | the canvas swaps to the definition's three devices |
  * | the breadcrumb says where you are | it names the definition and warns that it is shared |
  * | an inner value can be edited | the number changes inside |
@@ -132,6 +133,40 @@ await step("selecting an instance offers its three promoted values", async () =>
   }
   await shot("02-inspector");
   return `${names.join(", ")} — R reads "${rRow.text.slice(0, 40)}"`;
+});
+
+await step("an unset promoted value shows what it inherits (#291)", async () => {
+  // X1 sets R and L and leaves C alone, so C is the definition's own 1 pF -- the number that
+  // used to be invisible here, sending a user into the composite to answer "what is this
+  // capacitance, then?".
+  const shown = await canvas.evaluate(() => {
+    const row = document.querySelector('[data-param-name="C"]');
+    if (!row) return null;
+    const input = row.querySelector("input");
+    return {
+      typed: input?.value ?? "",
+      placeholder: input?.getAttribute("placeholder") ?? "",
+      text: (row.textContent || "").replace(/\s+/g, " ").trim(),
+    };
+  });
+  // The field itself, not the window: the Property Inspector lives in the secondary side bar
+  // and a full-window capture frames the library instead, which shows nothing about this.
+  await canvas
+    .locator('[data-param-name="C"]')
+    .first()
+    .screenshot({ path: join(OUT, "shots", "02b-inherited.png") })
+    .catch(async () => {
+      await shot("02b-inherited");
+    });
+  if (shown === null) throw new Error("the inspector has no C field at all");
+  if (shown.typed !== "") throw new Error(`C is typed as '${shown.typed}', so it is not inherited`);
+  if (!shown.text.includes("inherited")) {
+    throw new Error(`the field does not say the value is inherited: ${shown.text}`);
+  }
+  if (!shown.placeholder.includes("1e-12")) {
+    throw new Error(`the box does not show the definition's value: '${shown.placeholder}'`);
+  }
+  return `C: ${shown.text}`;
 });
 
 await step("the two instances carry different values from one definition", async () => {

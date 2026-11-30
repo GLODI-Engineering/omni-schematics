@@ -11,6 +11,20 @@ interface Props {
   ariaLabel?: string;
   value?: string | number;
   params?: Record<string, number>;
+  /**
+   * What this field will be worth if nothing is typed into it (#291).
+   *
+   * A composite's promoted parameter is the case this exists for. An instance that does not set
+   * one inherits the definition's own value — the number the inner device carries — and an
+   * empty box with no hint hides exactly the thing the outer block exists to show. The user
+   * has to open the composite to answer "what is this capacitance, then?".
+   *
+   * Shown in two ways on purpose. The **placeholder** fills the box so it does not read as
+   * "unset, and nobody knows"; the **word** beside it says `inherited`, because a placeholder
+   * alone is indistinguishable from a typed value at a glance, and a user who believes this
+   * instance sets a value it does not set will go looking for the wrong thing when it changes.
+   */
+  inherited?: string | number;
   onChange?: (v: string | number) => void;
 }
 
@@ -66,10 +80,22 @@ function parseCommit(raw: string): string | number | null {
  *
  * The resolved numeric value is shown to the right of the input when available.
  */
-export function ParamExpressionInput({ id, ariaLabel, value, params = {}, onChange }: Props) {
+export function ParamExpressionInput({
+  id,
+  ariaLabel,
+  value,
+  params = {},
+  inherited,
+  onChange,
+}: Props) {
   const [draft, setDraft] = useState(value !== undefined ? String(value) : "");
 
   const resolved = resolveDisplay(draft, params);
+  // Only while the box is genuinely empty. A typed value is this instance's own, whatever it
+  // happens to equal -- including when it equals the inherited one, since the two differ when
+  // the definition changes underneath.
+  const showingInherited = draft.trim().length === 0 && inherited !== undefined;
+  const inheritedValue = showingInherited ? resolveDisplay(String(inherited), params) : null;
 
   const commit = () => {
     if (draft.length === 0 || !onChange) return;
@@ -86,6 +112,7 @@ export function ParamExpressionInput({ id, ariaLabel, value, params = {}, onChan
         aria-label={ariaLabel}
         type="text"
         value={draft}
+        placeholder={showingInherited ? String(inherited) : undefined}
         onChange={(e) => setDraft(e.currentTarget.value)}
         onBlur={commit}
         onKeyDown={(e) => {
@@ -96,6 +123,11 @@ export function ParamExpressionInput({ id, ariaLabel, value, params = {}, onChan
         }}
       />
       {resolved !== null && <span className="param-expression-input__resolved">{resolved}</span>}
+      {showingInherited && (
+        <span className="param-expression-input__inherited" data-testid="inherited-value">
+          inherited{inheritedValue !== null ? `: ${inheritedValue}` : ""}
+        </span>
+      )}
     </span>
   );
 }

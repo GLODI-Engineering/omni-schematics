@@ -66,6 +66,14 @@ function renderEditor(
           <ParamExpressionInput
             value={exprValue}
             params={resolvedParams}
+            // What the block gets when it sets nothing (#291). For a composite's promoted
+            // parameter this is the inner device's own value, which `promotedParams` already
+            // put in `default` — and which was invisible until now, so a user had to open the
+            // composite to read it.
+            {...(exprValue === undefined &&
+            (typeof param.default === "number" || typeof param.default === "string")
+              ? { inherited: param.default }
+              : {})}
             onChange={(next) => {
               const committed: ParamValue =
                 typeof next === "number" && param.type === "integer" ? Math.round(next) : next;
