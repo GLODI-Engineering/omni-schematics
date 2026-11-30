@@ -113,6 +113,48 @@ distinguishes the cases.
 
 ---
 
+## 4. The extension host never runs Python {#host-no-python}
+
+**Rule.** Nothing under `apps/vscode-extension/src/` or `packages/` may spawn a
+Python interpreter — no `spawn("python")`, no `execFile("python3")`, and in
+particular no spawn of the `omniSchematics.pythonPath` setting's value.
+
+**Why.** A Python *block* is executed by the solver, in the solver's process,
+with the interpreter the solver was linked against. The editor needs no Python
+of its own, and said so in 0.9.0 when the Python sidecar was removed: the
+install is the `.vsix` plus a solver binary, and nothing else. That is the
+property a user feels — the extension works on a machine with no Python at all
+— and it is the kind of property that erodes one convenience at a time, because
+spawning an interpreter is always the shortest path to whatever is needed next.
+
+`omniSchematics.pythonPath` is the trap worth naming. It exists, and it looks
+exactly like an interpreter to spawn. It is not: it contributes *module
+directories* to the environment the solver is given, so the solver's embedded
+interpreter can find a block's imports. Its own documentation says it cannot
+choose an interpreter. A host that spawned it would be reintroducing the sidecar
+through its own setting.
+
+**Why a check and not a note.** #239's done-when ends with "nothing in any of
+the above reintroduces a Python dependency into the extension host", followed by
+"that last one is not decoration". It was decoration: the rule was written in
+three file headers and guarded by nothing. A rule of the form "nothing ever
+reintroduces X" is exactly what an invariant is for.
+
+**Check.** `scripts/check-invariants.sh` greps `apps/vscode-extension/src` and
+`packages` for a `spawn`/`exec`/`execFile` family call whose command is a
+Python executable name or `pythonPath`, and fails on any match. Strings that
+merely *mention* Python are untouched, which they must be: `toolchain-probe.ts`
+asks the solver whether *it* can run Python and prints build instructions when
+it cannot, and that is the opposite of a violation.
+
+**If the check fails.** Ask what the host needs the interpreter for. If it is to
+run a block, that belongs to the solver. If it is to find out whether Python is
+available, ask the solver — `general-simulator --capabilities` reports
+`python=yes` or `python=no`, which is what the preflight already does. If it is
+genuinely something else, it needs a decision record, not a grep exemption.
+
+---
+
 ## Adding a new invariant
 
 When you find yourself writing "remember to do X" in a code review, that's
