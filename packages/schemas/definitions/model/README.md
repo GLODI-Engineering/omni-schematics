@@ -40,3 +40,16 @@ Rules:
 - Writers must emit canonical key ordering so save/load round-trips are byte-stable.
 
 The frontend and backend should treat these schemas as the single source of truth for persisted model structure.
+
+
+## Where a test for one of these schemas goes
+
+**`apps/frontend/src/file/`**, with the rest of the document tests — because that suite is the
+one the root `test` script and CI actually run.
+
+There used to be a `tests/schemas` workspace member with its own `vitest` and its own `test`
+script, and nothing invoked either. By the time anyone looked it had thirteen failing tests, and
+one whole file reported fourteen green tests for a schema that **does not exist**: every
+assertion in it was guarded by `if (!validate) return;`, so a schema that failed to load made
+the file pass. A contributor adding a test there in good faith added a test nobody ran. Its
+contents were moved here and the member was removed (#264).

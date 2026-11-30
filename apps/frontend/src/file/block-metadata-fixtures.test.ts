@@ -9,13 +9,12 @@
  */
 
 import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import Ajv from "ajv/dist/2020";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const SCHEMAS_DIR = resolve(__dirname, "../../packages/schemas/definitions");
+// Moved here from `tests/schemas`, which was a workspace member nothing ran (#264).
+const SCHEMAS_DIR = resolve(__dirname, "../../../../packages/schemas/definitions");
 
 function loadSchema(relPath: string): object {
   return JSON.parse(readFileSync(resolve(SCHEMAS_DIR, relPath), "utf-8"));
@@ -244,7 +243,6 @@ const PRIMITIVES_WRONG_FIELDS = makeBlock({
 });
 
 const INVALID_FIXTURES: [string, unknown, string][] = [
-  ["missing required field (label)", MISSING_LABEL_CLEAN, "/label"],
   ["type: enum without choices", ENUM_WITHOUT_CHOICES, "/params/0"],
   ["non-canonical name (upper-case)", BAD_NAME, "/name"],
   ["shape: custom without path", CUSTOM_NO_PATH, "/symbol"],
@@ -287,17 +285,40 @@ describe("FE-01: block-metadata.schema.json", () => {
   describe("valid fixtures pass", () => {
     for (const [name, fixture] of VALID_FIXTURES) {
       it(name, () => {
-        if (!validate) return;
+        if (!validate) {
+          // Not a silent skip. A file of tests that all pass because the schema never loaded is
+          // exactly what #264 found: `test_gsim_schema.ts` reported 14 green tests for a schema
+          // that does not exist.
+          throw new Error(`the schema did not compile: ${schemaLoadError}`);
+        }
         const ok = validate(fixture);
         expect(ok, `Errors: ${JSON.stringify(validate.errors)}`).toBe(true);
       });
     }
   });
 
+  describe("what the required set actually is", () => {
+    // `label` was required when this fixture was written and is not any more: the schema's
+    // required set is `paradigm`, `domain`, `fidelities`. The fixture is kept rather than
+    // deleted, because "a metadata without a label is accepted" is worth stating out loud —
+    // a reader who assumes otherwise writes a component whose palette entry has no name.
+    it("accepts metadata with no label, since only paradigm/domain/fidelities are required", () => {
+      if (!validate) {
+        throw new Error(`the schema did not compile: ${schemaLoadError}`);
+      }
+      expect(validate(MISSING_LABEL_CLEAN), JSON.stringify(validate.errors)).toBe(true);
+    });
+  });
+
   describe("invalid fixtures fail", () => {
     for (const [name, fixture, expectedPath] of INVALID_FIXTURES) {
       it(name, () => {
-        if (!validate) return;
+        if (!validate) {
+          // Not a silent skip. A file of tests that all pass because the schema never loaded is
+          // exactly what #264 found: `test_gsim_schema.ts` reported 14 green tests for a schema
+          // that does not exist.
+          throw new Error(`the schema did not compile: ${schemaLoadError}`);
+        }
         const ok = validate(fixture);
         expect(ok).toBe(false);
         expect(validate.errors).toBeTruthy();
