@@ -82,6 +82,27 @@ check "no-hook-bypass" \
         scripts .github/workflows
 
 # -----------------------------------------------------------------------------
+# 4. The extension host never runs Python.
+#    A Python block is the solver's to execute, in the solver's process, with
+#    the interpreter the solver was linked against. The sidecar went in 0.9.0
+#    and the editor needs no Python of its own -- #239's done-when ends with
+#    that, and until now nothing enforced it.
+#
+#    Deliberately matches the *command* of a spawn, not the word "python":
+#    `toolchain-probe.ts` asks the solver whether it can run Python and prints
+#    build instructions when it cannot, which is the opposite of a violation.
+#    `pythonPath` is named because the setting exists and looks exactly like an
+#    interpreter to spawn -- it contributes module directories for the solver.
+#    See: docs/agent-rules/architecture-invariants.md#host-no-python
+# -----------------------------------------------------------------------------
+check "host-no-python" \
+    "the extension host must not spawn a Python interpreter" \
+    grep -rEn \
+        --include='*.ts' --include='*.tsx' --include='*.js' --include='*.mjs' \
+        '(spawn|spawnSync|exec|execSync|execFile|execFileSync)\([[:space:]]*("|'"'"'|`)?(python3?|py)("|'"'"'|`)?[,)]|(spawn|spawnSync|exec|execSync|execFile|execFileSync)\([[:space:]]*pythonPath' \
+        apps/vscode-extension/src packages
+
+# -----------------------------------------------------------------------------
 
 printf "\n"
 if [ "$violations" -gt 0 ]; then

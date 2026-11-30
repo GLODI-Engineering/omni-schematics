@@ -104,6 +104,34 @@ toolchain probe (#238) — correct behaviour, and a different test. Build one wi
 `cargo build --release -p general-simulator-cli --features python`. Octave needs `octave-cli`
 on the `PATH`.
 
+**`code-block-refusal.mjs`** is #239's last bullet: "on a machine missing the compiler, the
+Python-capable engine or Octave, the run is refused with a sentence naming what to install".
+`toolchain-probe.ts` implements it and its unit tests assert the findings, but a refusal that
+never fires looks exactly like one that does until somebody installs nothing.
+
+The case is not contrived — **the published release cannot run a Python block.** It is built
+without the optional `python` feature on purpose, because linking one specific libpython into
+the download would make it worse for everyone who never writes a Python block. So `SOLVER` here
+is that same published binary, and the scenario refuses to run against anything whose
+`--capabilities` does not say `python=no`.
+
+| step | what is actually checked |
+|---|---|
+| the engine is the one that cannot | `--capabilities` really reports `python=no` |
+| the sheet opens | the `pyfunc` block and the passives render |
+| Run is refused, in words | the text names the `--features python` build command |
+| the solver produced nothing | no `result.gsim_sim_result`, no `run.gsim_samples` |
+
+Two things this scenario got wrong first, both worth keeping written down. It asserted that **no
+run directory appeared**, and failed against a refusal that was working perfectly: a refused run
+still creates the directory and writes `netlist.cir`, because the preflight cannot know which
+languages a sheet uses until the sheet is compiled. And it briefly asserted that
+`PythonSupportNotCompiledIn` was absent from the window, which was **inert** — the canvas
+frame's `innerText` never carries it, so the check could not fail and only looked like
+protection. The discriminating step is the one about the words: downgrade the python shortfall
+to `blocking: false` and it fails, while "the solver produced nothing" still passes, because a
+run that starts and fails writes no result either.
+
 **`code-block-reports.mjs`** is the one that proves a block can **report** at all (#304).
 `gsim_watch` and `gsim_event` are reachable only through `gsim_cscript.h`, which ships beside
 the solver binary — a sheet cannot name it, because a step's `includes` are relative to the
