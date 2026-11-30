@@ -52,12 +52,12 @@ import { type ResolvedSolver, SolverNotFound } from "./solver-path";
 import { type SolverOutcome, describeOutcome, runTransient, transientArgs } from "./solver-run";
 import {
   type CompilerReport,
+  type EngineCapabilities,
   type ProbeIo,
   chooseCompiler,
   languagesNeeded,
   preflight,
   probeCompiler,
-  type EngineCapabilities,
   readEngineCapabilities,
 } from "./toolchain-probe";
 
