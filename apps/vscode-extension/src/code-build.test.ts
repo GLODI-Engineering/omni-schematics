@@ -175,6 +175,37 @@ describe("the command line", () => {
     expect(isMsvc("/usr/bin/clang")).toBe(false);
   });
 
+  it("carries the engine's own include directory, so a block can use gsim_cscript.h", () => {
+    // #304. `gsim_watch` and `gsim_event` are reachable only through that header, which ships
+    // beside the solver binary -- so a sheet cannot name it (its `includes` are relative to the
+    // schematic and the schema refuses an absolute path) and nothing else could add it.
+    const { args } = compileArgv(step(), { ...OPTIONS, engineInclude: "/opt/gsim/include" });
+    expect(args).toContain("-I/opt/gsim/include");
+    // Before the sheet's own, so a sheet that ships its own copy of the header shadows the
+    // engine's rather than the other way round.
+    expect(args.indexOf("-I/opt/gsim/include")).toBeLessThan(args.indexOf("-Icode"));
+  });
+
+  it("adds no include when the engine reports none, rather than an empty -I", () => {
+    // The control, and the thing that would actually break a build: `-I` with nothing after it
+    // swallows the next argument. An engine older than the `cscript_include` key must leave
+    // the line exactly as it was.
+    const { args } = compileArgv(step(), OPTIONS);
+    expect(args.filter((arg) => arg.startsWith("-I"))).toEqual(["-Icode"]);
+    expect(args).not.toContain("-I");
+  });
+
+  it("speaks MSVC for the engine's include too", () => {
+    const { args } = compileArgv(step(), {
+      ...OPTIONS,
+      platform: "win32",
+      compiler: { program: "cl.exe", source: "setting" },
+      engineInclude: "C:\\gsim\\include",
+    });
+    expect(args).toContain("/IC:\\gsim\\include");
+    expect(args.some((arg) => arg.startsWith("-I"))).toBe(false);
+  });
+
   it("puts the sheet's own flags after the ones it chose, so a sheet can override them", () => {
     const { args } = compileArgv(step({ flags: ["-O0", "-g"] }), OPTIONS);
     expect(args.indexOf("-O0")).toBeGreaterThan(args.indexOf("-O2"));

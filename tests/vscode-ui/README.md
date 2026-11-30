@@ -75,6 +75,20 @@ directory the editor itself built into — so `lib=./gain` resolves to the edito
 and the scenario stays independent of the samples container's binary format while still
 measuring the editor's product.
 
+**`code-block-reports.mjs`** is the one that proves a block can **report** at all (#304).
+`gsim_watch` and `gsim_event` are reachable only through `gsim_cscript.h`, which ships beside
+the solver binary — a sheet cannot name it, because a step's `includes` are relative to the
+schematic and the schema refuses an absolute path. So until the editor put the engine's own
+advertised `cscript_include` on the compile line, a feature the engine ships and announces in
+`--capabilities` could not be used by any block this editor builds.
+
+The fixture calls **both** functions, so both halves of the header must compile and link. The
+watch is then measured the way a user would use one — by bounding it with a real `kind=rule`
+card, a bound of 3 failing and a bound of 5 passing, which brackets it at `SRC(2) * K_GAIN(2)`
+without the test caring how the number is printed. A published watch is deliberately **not** a
+CSV column: the header is settled from the netlist's blocks before the run, and a watched name
+only exists once the block has published it.
+
 ## Three traps, written down because they cost hours
 
 **This machine runs Wayland.** `WAYLAND_DISPLAY` is set, so Electron ignores `DISPLAY`

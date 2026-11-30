@@ -52,6 +52,7 @@ import { type ResolvedSolver, SolverNotFound } from "./solver-path";
 import { type SolverOutcome, describeOutcome, runTransient, transientArgs } from "./solver-run";
 import {
   type CompilerReport,
+  type EngineCapabilities,
   type ProbeIo,
   chooseCompiler,
   languagesNeeded,
@@ -454,6 +455,25 @@ export async function runSimulation(
     }
     return compilerReport;
   };
+  // The engine's own answer, memoised for the same reason the compiler's is: the preflight and
+  // the build must agree about which engine they are talking about, and `--capabilities` is a
+  // process spawn, not a lookup.
+  let engineCapabilities: EngineCapabilities | undefined;
+  const engineOnce = (): EngineCapabilities => {
+    if (engineCapabilities === undefined) {
+      try {
+        engineCapabilities = readEngineCapabilities(probeIo, solver.binary);
+      } catch {
+        // A probe that cannot even be spawned is not a reason to fail a run that was otherwise
+        // ready to go: what it buys is an extra `-I` and a Python warning, and a sheet whose
+        // blocks only compute needs neither. Reported as "too old to ask", which makes the
+        // #304 advisory fire -- so a block that *does* need the header is told why it could
+        // not be found, rather than left with the compiler's "No such file or directory".
+        engineCapabilities = { tooOldToAsk: true };
+      }
+    }
+    return engineCapabilities;
+  };
   const shortfalls = preflight({
     languages: languagesNeeded(request.codeBlocks),
     // A sheet that carries a build plan is a sheet that says it is built from source, so it
@@ -464,7 +484,7 @@ export async function runSimulation(
     // The user's choice, not just a probe: `omniSchematics.compilerPath` was contributed and
     // read by nothing, so the setting existed in the manifest and changed no run.
     compiler: compilerOnce,
-    engine: () => readEngineCapabilities(probeIo, solver.binary),
+    engine: engineOnce,
     octave: () => {
       // Spawned rather than looked for on `PATH`: a name on `PATH` that cannot execute is the
       // same failure as one that is not there, and the engine will spawn it too.
@@ -531,6 +551,12 @@ export async function runSimulation(
         cwd: workingDirectory.cwd,
         compiler: { program: report.usable, source: report.source },
         platform: process.platform,
+        // Where the engine keeps `gsim_cscript.h` (#304). Without it a block that calls
+        // `gsim_watch` or `gsim_event` cannot compile at all, because the header ships beside
+        // the solver and a sheet is not allowed to name an absolute path.
+        ...(engineOnce().cscriptInclude === undefined
+          ? {}
+          : { engineInclude: engineOnce().cscriptInclude }),
       },
       // Labelled `build`, not `solver`. The channel prints `[<source>]` before every line, and
       // the whole reason that field exists is that a compiler's complaint and a solver's are

@@ -102,6 +102,15 @@ export interface BuildOptions {
   cwd: string;
   compiler: BuildCompiler;
   platform: NodeJS.Platform;
+  /**
+   * Where the engine keeps `gsim_cscript.h`, from its own `--capabilities` (#304).
+   *
+   * Every step gets it, not only the ones that look like they need it: an unused `-I` costs
+   * nothing, and deciding which sources need it means parsing C to find out. Absent when the
+   * engine reports none, which is an engine older than the key -- a block that only computes
+   * builds either way, and one that calls `gsim_watch` or `gsim_event` cannot build without it.
+   */
+  engineInclude?: string;
 }
 
 export type StepOutcome =
@@ -186,6 +195,9 @@ export function compileArgv(
       args: [
         "/nologo",
         "/LD",
+        // The engine's own include directory first, so a sheet that declares a directory of
+        // its own shadows it rather than being shadowed by it.
+        ...(options.engineInclude === undefined ? [] : [`/I${options.engineInclude}`]),
         ...step.includes.map((directory) => `/I${directory}`),
         ...step.defines.map((define) => `/D${define}`),
         // Forced onto the compile line rather than `#include`d by the source: the header is a
@@ -206,6 +218,8 @@ export function compileArgv(
       // elsewhere, which is the same class of mistake as a wrong ABI declaration.
       "-fPIC",
       "-O2",
+      // See the MSVC branch above: the engine's own, first.
+      ...(options.engineInclude === undefined ? [] : [`-I${options.engineInclude}`]),
       ...step.includes.map((directory) => `-I${directory}`),
       ...step.defines.map((define) => `-D${define}`),
       ...(step.header === undefined ? [] : ["-include", step.header.path]),

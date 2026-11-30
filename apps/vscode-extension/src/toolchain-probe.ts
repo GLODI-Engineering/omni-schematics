@@ -249,6 +249,19 @@ export interface EngineCapabilities {
    */
   python?: boolean;
   version?: string;
+  /**
+   * Where the engine keeps `gsim_cscript.h`, from its `cscript_include` key (#304).
+   *
+   * The header ships beside the solver binary, not in the project, so this is the only way to
+   * find it. A sheet cannot name it: a build step's `includes` are relative to the schematic
+   * and the schema refuses an absolute path, which is correct -- a sheet carrying
+   * `/home/someone/...` is not portable.
+   *
+   * `undefined` when the engine does not report one, which means an engine older than the key.
+   * A C block that only computes never needs it; one that calls `gsim_watch` or `gsim_event`
+   * cannot compile without it.
+   */
+  cscriptInclude?: string;
   /** True when the binary did not recognise `--capabilities` at all. */
   tooOldToAsk: boolean;
 }
@@ -286,13 +299,26 @@ export function readEngineCapabilities(
     return {
       tooOldToAsk: true,
       ...(fields.has("version") ? { version: fields.get("version") } : {}),
+      ...includeFrom(fields),
     };
   }
   return {
     tooOldToAsk: false,
     python: python === "yes",
     ...(fields.has("version") ? { version: fields.get("version") } : {}),
+    ...includeFrom(fields),
   };
+}
+
+/**
+ * `cscript_include`, when the engine reports a non-empty one.
+ *
+ * An empty value is treated as absent rather than as a directory named "": putting `-I` with
+ * nothing after it on a compile line is a worse failure than not adding one at all.
+ */
+function includeFrom(fields: Map<string, string>): { cscriptInclude?: string } {
+  const directory = fields.get("cscript_include")?.trim();
+  return directory === undefined || directory === "" ? {} : { cscriptInclude: directory };
 }
 
 export interface PreflightInput {
@@ -352,6 +378,25 @@ export function preflight(input: PreflightInput): PreflightFinding[] {
           "— and make sure it is on the PATH this editor was started with. On Windows, cl.exe " +
           "needs a Visual Studio developer environment that an ordinary editor process does " +
           "not inherit, so a cl.exe that is 'found' is not necessarily one that can link.",
+      });
+    }
+
+    // An engine that reports no `cscript_include` (#304). Advisory, not blocking: a block that
+    // only computes declares its own entry points and builds perfectly well without the
+    // header. But one that calls `gsim_watch` or `gsim_event` cannot, and the compiler's own
+    // message for that -- `gsim_cscript.h: No such file or directory` -- sends whoever reads it
+    // looking for a missing file in their project rather than for a newer engine.
+    if (input.cNeedsBuilding && input.engine().cscriptInclude === undefined) {
+      findings.push({
+        language: "c",
+        blocking: false,
+        message:
+          "This engine does not say where its C header lives (no `cscript_include` in " +
+          "--capabilities), so nothing can be added to the compile line for it. A block that " +
+          "only computes is unaffected. One that calls `gsim_watch` or `gsim_event` needs " +
+          '`#include "gsim_cscript.h"` and will fail to compile with "No such file or ' +
+          'directory" — the file is not missing from the sheet, the engine is older than the ' +
+          "key that locates it.",
       });
     }
   }
