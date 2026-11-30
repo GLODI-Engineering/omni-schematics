@@ -1,5 +1,89 @@
 # Changelog
 
+## 2026-11-30 — Omni Schematics (0.13.0)
+
+**Pressing Run on a sheet with a code block now builds it and runs it, or says exactly
+why it cannot.** That was issue #239, and this release is the whole of it bar one
+half of one piece.
+
+The committed engine is rebuilt from
+[gsim-core 0.11.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.11.0).
+
+### Install it
+
+1. The `.vsix` from this release.
+2. A `general-simulator` binary, **v0.13.0 or newer** —
+   [here](https://github.com/GLODI-Engineering/general-simulator/releases).
+   Older solvers still run ordinary sheets, but three things in this release need
+   0.13.0: an `octfunc` block is now held to the file its netlist names, a C block can
+   publish a value a rule can watch, and `--capabilities` is where the editor asks what
+   the binary can do.
+3. `"omniSchematics.generalSimulatorPath": "/path/to/general-simulator"`
+
+### Run builds your C blocks
+
+A sheet can now say how its code blocks are built, and pressing Run builds them before
+the solver starts. The defines a block is compiled with come from **the same parameter
+table the netlist is generated from**, so a block's constants and the circuit it is
+wired into cannot disagree — and a define whose parameter is missing is **refused**
+rather than guessed at, because a block compiled without it would produce a plausible
+wrong answer rather than an error.
+
+A build leaves a record beside its artifact, so the next Run knows whether anything
+changed. Nothing is rebuilt that does not need to be: the Output panel says `up to
+date`, or names the define that moved — *"built with 'K_GAIN=3' and the circuit now
+says 'K_GAIN=5'"*.
+
+### A build plan is written in the editor
+
+**Ctrl+B** opens it. Include directories, libraries, flags, and the steps that produce
+each library, with its sources. **"Read defines from source"** offers the macros a `.c`
+guards — `#ifndef K_GAIN` with a default is a tunable; a bare `#define` is the file's
+own decision and is left alone — and pairs each with a model parameter of the same
+name, ignoring case, since C macros shout and circuit parameters do not.
+
+A define that is bound to nothing is marked **while you type**, in the engine's own
+words. The refusal you would have met at Run arrives at authoring time instead.
+
+### When a code block fails, the sheet says which one
+
+A compiler error, a Python traceback, a missing library or a compile refusal becomes a
+clickable entry in VS Code's Problems panel — and **the block it belongs to is outlined
+on the canvas**, with a badge that opens the panel. Four `cscript` blocks and one stale
+library no longer means reading four files to find out which.
+
+### A block says where its source is
+
+A C Script block names a compiled library, so until now the editor had to *guess* which
+`.c` it came from and told you it was guessing. The sheet can now state it, and the
+guessing stops. There is a build-step picker beside it, and a note when a `lib=` carries
+a platform suffix — `build/ctrl.so` does not open on a machine that builds `.dylib`, and
+the engine resolves a stem on either.
+
+### Initial conditions reach the run
+
+A node initial condition set in the Simulation editor was saved, shown back to you, and
+**dropped**: the run started from rest and reported success. It now reaches the deck.
+Measured on an RC that starts at 7 V: **7.0297 V at the first step, against 0.0990 V
+without it.**
+
+### Smaller, and worth knowing
+
+- An unset promoted value on a composite shows **what it inherits** rather than an empty
+  box, marked as inherited rather than typed.
+- The build's own output is labelled `[build]`, not `[solver]` — a compiler's complaint
+  and a solver's are different things to whoever has to fix them.
+- 86 schema tests that existed but were never run now run, with three stale expectations
+  fixed and one whole file deleted: it had been reporting fourteen green tests for a
+  schema that does not exist.
+
+### Not in this release
+
+`gsim_event` — a C block reporting into the same log a rule writes to. The ABI for it is
+settled and shipped (the header declares it and checks for the engine's null pointer), so
+a source that calls it builds and runs today and simply says nothing. And the Marketplace
+listing, which is waiting on an account matter rather than on anything technical.
+
 ## 2026-11-28 — Omni Schematics (0.12.0)
 
 **The committed engine is rebuilt from
