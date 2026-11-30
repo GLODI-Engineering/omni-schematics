@@ -62,8 +62,8 @@ export function asDocumentText(input) {
  * WebAssembly module is the one thing that differs between the two, and a
  * module that fetches its own `.wasm` cannot serve both.
  *
- * Returns `{netlist, notes, provenance, codeBuild}` — the engine's own shape,
- * unaltered.
+ * Returns `{netlist, notes, provenance, codeBuild, params, blockParams}` — the
+ * engine's own shape, unaltered.
  * `notes` are decisions the compiler made *for* the user rather than errors:
  * the reference net it picked, and the DC references it added for nodes
  * nothing else ties down. That second kind has to reach the user, because the
@@ -89,5 +89,16 @@ export function compileDocument(engine, input, target = DEFAULT_TARGET) {
     // happened to be on disk. `null` for every sheet that carries no plan,
     // which is every document written before 0009.
     codeBuild: result.code_build ?? null,
+    // What the parameters resolved to, which until #309 this route dropped -- so
+    // `gsim-core`'s answer to "what did `rload.R` become" existed in the reply and
+    // nowhere a caller could read it, and the editor went on evaluating §5.2 itself
+    // (gsim-core#106). Carried as the engine sends them, including the shape of the
+    // values: a *number* when the engine resolved one, and a *string* either when the
+    // parameter is an enum (`{"domain": "voltage"}`) or when the text was carried
+    // through unresolved -- a half-typed `"{3 +"` comes back verbatim rather than
+    // refused. A caller wanting a resolved number must therefore check that it got
+    // one; it cannot assume.
+    params: result.params ?? {},
+    blockParams: result.block_params ?? {},
   };
 }

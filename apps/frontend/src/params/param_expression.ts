@@ -1,23 +1,32 @@
 /**
- * The §5.2 param-expression evaluator — `{Rload * 2}` — and why it is here.
+ * The §5.2 param-expression evaluator — `{Rload * 2}` — and why it is still here.
  *
- * ## It is not a second copy of the engine's evaluator
+ * ## The engine implements this grammar now, and that is not yet enough
  *
- * #174 expected it to be one, and it is not. `gsim-core` has an expression
- * grammar, `${{ }}`, and it belongs to the *symbol* format (GSF v2): it sizes a
- * component's geometry, and `evaluateComponent` is its door. The grammar below
- * is the *document* format's §5.2 — a block or model parameter whose value is
- * written `"{Rload * 2}"` — and the engine does not implement it. Its own
- * `document/model.rs` says the syntax "is not evaluated by this crate in
- * Phase 1", `docs/decisions/002` §Finding 4.3 records it as absent, and the
- * behaviour is observable: give the engine a resistor with `R: "{3 + 4}"` and
- * `compile` emits
+ * It did not when this module was written. #174 expected a second copy of the engine's
+ * evaluator and found none: `gsim-core`'s `${{ }}` belongs to the *symbol* format and sizes a
+ * component's geometry, while the grammar below is the *document* format's §5.2, which
+ * `document/model.rs` said was "not evaluated by this crate in Phase 1". Giving the engine a
+ * resistor with `R: "{3 + 4}"` emitted `rload n_cout_p 0 {3 + 4}` — the text, verbatim.
  *
- *     rload n_cout_p 0 {3 + 4}
+ * `gsim-core` 0.12.0 changed that. `compile()` resolves a block parameter and reports what it
+ * resolved to, and since #309 `packages/gsim-wasm/compile.js` carries it through as
+ * `blockParams`. So there *is* something to delegate to, and the two implementations are held
+ * to each other in `params/engine-agreement.test.ts`: twenty-two expressions, a sheet-parameter
+ * reference, a bare identifier and a dependency chain all agree, and the three forms §5.2
+ * forbids are refused by both.
  *
- * — the text, verbatim, into the netlist. There is nothing to delegate to.
- * Deleting this module would not move the work into the engine; it would
- * remove the only thing that does it. See GLODI-Engineering/omni-schematics#199.
+ * What is missing is not the grammar, it is the *question*. `blockParams` is a product of a
+ * successful whole-document compile. The readout below answers while the user is typing, on a
+ * sheet that is usually half-drawn — and the same test records what that costs: one undrawn
+ * wire, or one bad parameter on another block, and the compile throws and every readout on the
+ * panel blanks. A half-typed `{3 +` is carried through verbatim rather than refused, so even a
+ * successful reply is not always an answer.
+ *
+ * So this module stays until the engine can resolve one parameter string against one parameter
+ * map without being asked about the rest of the sheet. `gsim-core#106` is open for exactly
+ * that, and the three cases under "why block_params cannot serve the readout yet" are the ones
+ * that go red when it lands.
  *
  * ## What it is actually for, and why that is not the compile path
  *
@@ -32,8 +41,7 @@
  * exactly as the user wrote it, which is why this module cannot drift the
  * netlist the way #143 and #153 did: it has no say in one. Its only duty is to
  * agree with what the compiler will eventually make of the same string — and
- * once the engine implements §5.2, that agreement becomes testable and this
- * module becomes deletable.
+ * that agreement is now measured rather than asserted.
  *
  * ## Why it parses rather than evaluating
  *
