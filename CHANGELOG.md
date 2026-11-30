@@ -1,5 +1,66 @@
 # Changelog
 
+## 2026-12-01 — Omni Schematics (0.14.0)
+
+**A C block can report, an Octave mistake takes you to the line you made it on, and #239
+is closed on evidence.**
+
+The committed engine is rebuilt from
+[gsim-core 0.12.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.12.0),
+up from the 0.11.0 bundle 0.13.0 shipped.
+
+### Install it
+
+1. The `.vsix` from this release.
+2. A `general-simulator` binary, **v0.14.0 or newer** —
+   [here](https://github.com/GLODI-Engineering/general-simulator/releases).
+   0.13.0 still runs everything in this release; 0.14.0 adds two things worth having
+   beside it — a `cscript` block's `gsim_event` reaches the same log a rule writes to,
+   so an error a block reports fails the run, and a run names the artifact each block
+   loaded, with the build record it was compiled from.
+3. `"omniSchematics.generalSimulatorPath": "/path/to/general-simulator"`
+
+### A C block can call the engine's own header
+
+`gsim_watch` and `gsim_event` are declared in `gsim_cscript.h`, which ships beside the
+solver binary — and a sheet cannot name that path, because a build step's includes are
+relative to the schematic and the format refuses an absolute one. So a feature the
+engine shipped and announced could not be used by any block this editor built. The
+engine's own advertised include directory is now on the compile line, and both
+functions work from a block you wrote in the editor.
+
+### An Octave error takes you to the line, not to the schematic
+
+Octave says `raised in <file>: … near line 3, column 7` when a function *runs* and
+`near line 3, column 10 in file <file>` when the file does not *parse*. Only the first
+was understood, so the commonest mistake anyone makes writing Octave — a syntax error —
+handed over the file, the line and the column and had all three discarded. Clicking the
+Problems entry showed you the schematic you were already looking at. Both word orders
+now land on the line.
+
+### What a parameter resolved to can be read rather than recomputed
+
+`gsim-core` 0.12.0 reports the resolved value of every block parameter, and the
+editor's route to the compiler was dropping it — so the answer arrived and nowhere
+could read it. It comes through now, and the editor's own expression evaluator is held
+to the engine's by a test over twenty-two expressions, a parameter reference, a bare
+identifier and an out-of-order dependency chain, each evaluated by both and compared to
+the other.
+
+### #239, closed on evidence
+
+Every part of "pressing Run on a sheet with a code block builds it and runs it, or says
+exactly why it cannot" is now driven in a real VS Code window rather than argued from
+unit tests: the C rebuild reaching the result, an error in each of C, Python and Octave
+reaching a clickable entry on the right file and line, a machine that cannot run a sheet
+being told what to install, and an editor that spawns no Python of its own.
+
+That last one is why the install above is two items and not three. The editor needs no
+Python: a Python *block* is run by the solver, in the solver's process. It is now an
+architectural invariant rather than a comment.
+
+---
+
 ## 2026-11-30 — Omni Schematics (0.13.0)
 
 **Pressing Run on a sheet with a code block now builds it and runs it, or says exactly
