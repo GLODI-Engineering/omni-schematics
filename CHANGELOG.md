@@ -1,5 +1,46 @@
 # Changelog
 
+## 2026-12-01 — Omni Schematics (0.14.2)
+
+**A dark VS Code no longer opens a light canvas by default.**
+
+The webview reads VS Code's own theme from the `vscode-dark` / `vscode-light` class the editor
+puts on its body, and sets `data-theme` from it. Then, on every boot, the app read an empty
+`localStorage` key and wrote `light` straight over that answer — a fresh install has never had
+that key written, so "nothing stored" was being treated as "the user picked light".
+
+Now there are two sources with one default: **VS Code's theme is the default**, and the in-app
+choice is an override that only applies when somebody actually made it.
+
+Measured in a real VS Code window running *Default Dark Modern*, because nothing else can see
+this — in a browser there is no `vscode-dark` class at all, so the old `light` default was
+indistinguishable from a correct answer. With the fix removed, the same check reports
+`data-theme is "light" while the workbench is dark`.
+
+**This does not yet make the canvas dark.** `app.css` holds **407 hardcoded hex colours**
+against 75 uses of VS Code's own theme variables, so a dark editor still draws a mostly light
+sheet. What changes here is that the app stops *contradicting* the editor — which is the
+prerequisite for converting those colours, and the reason the fix is worth shipping before any of
+them are.
+
+### Nothing else moved
+
+Both WebAssembly bundles are byte-for-byte what 0.14.1 shipped — the engine is still
+[gsim-core 0.12.1](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.12.1) and the
+decimator still `gs-waveform-store` 0.1.1. No netlist, no component card and no catalogue entry
+is different from 0.14.1's.
+
+### Install it
+
+1. The `.vsix` from this release.
+2. A `general-simulator` binary, **v0.14.0 or newer** —
+   [here](https://github.com/GLODI-Engineering/general-simulator/releases). The solver is now at
+   0.15.0, and taking it is optional: it adds an `OctaveSession::spawn_in` for library callers and
+   stops `pwl-devices` re-exporting `lcp-solver`, neither of which this editor calls. 0.14.0
+   remains exactly as capable for running sheets.
+3. `"omniSchematics.generalSimulatorPath": "/path/to/general-simulator"`
+
+
 ## 2026-12-01 — Omni Schematics (0.14.1)
 
 **A licence-compliance release. Nothing in the editor changed; what changed is that the
