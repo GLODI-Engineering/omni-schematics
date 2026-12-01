@@ -16,6 +16,7 @@ pnpm build && pnpm bundle:webviews        # the extension is loaded from source
 Xvfb :99 -screen 0 1600x1000x24 &         # any virtual display will do
 S=/tmp/gsim-ui REPO="$PWD" node tests/vscode-ui/sweep.mjs
 S=/tmp/gsim-ui REPO="$PWD" node tests/vscode-ui/journey.mjs
+S=/tmp/gsim-ui REPO="$PWD" node tests/vscode-ui/theme.mjs
 ```
 
 `REPO` must point at a **built** checkout: VS Code loads the extension from
@@ -131,6 +132,26 @@ frame's `innerText` never carries it, so the check could not fail and only looke
 protection. The discriminating step is the one about the words: downgrade the python shortfall
 to `blocking: false` and it fails, while "the solver produced nothing" still passes, because a
 run that starts and fails writes no result either.
+
+**`theme.mjs`** is the only test that can see #221 at all. It runs VS Code with
+`workbench.colorTheme: "Default Dark Modern"` and reads **both** answers out of the live
+webview — the `vscode-dark` class VS Code put on the body, and the `data-theme` the app wrote
+on `<html>` — then insists they agree. In a browser there is no such class, so
+`followVsCodeTheme` says nothing and the old `light` default is indistinguishable from a
+correct answer; the defect was precisely the disagreement, `bodyClass: "vscode-dark"` with
+`dataTheme: "light"`.
+
+It asserts the attribute and deliberately **not** the pixels: `app.css` still carries hundreds
+of hardcoded colours, so a dark workbench still draws a mostly light sheet whatever
+`data-theme` says. That conversion is #210's work, and asserting on colour here would fail for
+a reason this test is not about.
+
+Its first two steps exist to stop the third passing for the wrong reason — that the workbench
+really is dark, and that nothing has stored a theme choice. Checked by neutralising the fix:
+with the pre-#221 boot restored it reports 2/4, naming `data-theme is "light" while the
+workbench is dark`. The fourth step covers the other half of the rule, that a choice which
+*was* recorded still outranks the workbench; it writes the key directly, because
+`view.toggle-theme` is handled but unreachable (#322), so there is no gesture to drive.
 
 **`code-block-reports.mjs`** is the one that proves a block can **report** at all (#304).
 `gsim_watch` and `gsim_event` are reachable only through `gsim_cscript.h`, which ships beside

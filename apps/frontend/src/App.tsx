@@ -47,6 +47,7 @@ import {
 import { handleHostFileAction } from "./file/host-file-actions";
 import { recordRecentNetlist } from "./file/recent-netlists";
 import { getWebviewInit } from "./ipc/vscode-host";
+import { themeChosenByUser } from "./ipc/vscode-theme";
 import { BottomPanel } from "./shell/BottomPanel";
 import { listEditorTabs } from "./shell/EditorTabRegistry";
 import { ErrorBoundary } from "./shell/ErrorBoundary";
@@ -1280,8 +1281,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const persistedTheme = globalThis.localStorage?.getItem(THEME_STORAGE_KEY);
-    applyTheme(persistedTheme === "dark" ? "dark" : "light");
+    // Only re-apply a theme the user actually chose. `followVsCodeTheme` has already
+    // set `data-theme` from the workbench by the time this runs, and applying a default
+    // here would overwrite it -- which is exactly what #221 was.
+    const chosen = themeChosenByUser(globalThis.localStorage?.getItem(THEME_STORAGE_KEY));
+    if (chosen) applyTheme(chosen);
 
     setStorageAdapter(selectAdapter());
     if (Object.keys(useLibraryStore.getState().catalog).length === 0) {
