@@ -37,7 +37,7 @@ performs — the same function, not an agreeing copy of it.
 | --- | --- |
 | `pkg/` | `wasm-pack --target web --release` output. **Generated and committed.** |
 | `provenance.json` | the engine commit, crate version, exported names and a SHA-256 of every file in `pkg/`. Generated. |
-| `compile.js` | the one route from a document to a netlist, shared by the webview, the gates and the release workflow. |
+| `compile.js` | the one route from a document to a netlist, shared by the webview, the gates and the release workflow. Also `resolveParams`, which is the other question a front end asks the engine about §5.2 — one parameter table and some written values, with no document — and which is here for the same reason: a copy per caller is how the routes come to differ. |
 | `node.js` | the loader for a Node process: reads the `.wasm` and hands over the bytes. |
 
 `compile.js` is plain JavaScript on purpose. Three callers have to take the
