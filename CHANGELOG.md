@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026-12-01 — Omni Schematics (0.14.1)
+
+**A licence-compliance release. Nothing in the editor changed; what changed is that the
+packages this project publishes now contain the terms they are offered under.**
+
+`cargo package` never collects files from above a crate's own directory, so every repository
+in this stack had a `LICENSE` that reached GitHub and never a single `.crate`. Fourteen of the
+seventeen crates this organisation publishes were affected, `gs-waveform-store` among them.
+They all carry their licence now.
+
+The committed engine is rebuilt from
+[gsim-core 0.12.1](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.12.1),
+which is the same release for the same reason.
+
+**Three bytes of the 1,936,963-byte engine bundle changed**, and all three are the `'0'` of
+`0.12.0` becoming the `'1'` of `0.12.1` — the version string the compiler stamps into a netlist
+header. `cmp -l` over the old and new bundles reports exactly three differing offsets. The
+compiler is otherwise byte-identical, so every netlist this release emits is the one 0.14.0
+emitted, and the five `expected-netlists` moved only on their header line.
+
+### Install it
+
+1. The `.vsix` from this release.
+2. A `general-simulator` binary, **v0.14.0 or newer** —
+   [here](https://github.com/GLODI-Engineering/general-simulator/releases).
+   0.14.1 is also a licence-only release, so 0.14.0 remains exactly as capable; take the newer
+   one if you vendor the crates.
+3. `"omniSchematics.generalSimulatorPath": "/path/to/general-simulator"`
+
+### For anyone depending on the decimator crate
+
+`gs-waveform-store` goes to **0.1.1**, and the only change is that the AGPL text is now inside
+the package. The WebAssembly bundle the viewer loads is byte-identical to 0.1.0's — unlike the
+engine, this crate does not compile its own version into anything.
+
+
 ## 2026-12-01 — Omni Schematics (0.14.0)
 
 **A C block can report, an Octave mistake takes you to the line you made it on, and #239
