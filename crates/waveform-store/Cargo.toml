@@ -4,6 +4,16 @@ version = "0.1.0"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 description = "Reads a .gsim_sim_result and serves decimated windows of its signals. One implementation, compiled natively for the server and to WebAssembly for the viewer, so both decimate the same way."
+repository = "https://github.com/GLODI-Engineering/omni-schematics"
+documentation = "https://docs.rs/gs-waveform-store"
+readme = "README.md"
+keywords = ["waveform", "decimation", "simulation", "webassembly", "oscilloscope"]
+categories = ["science", "simulation", "visualization", "wasm"]
+# `src/bin/scale.rs` is a scale study -- it answers what a readable picture of a
+# gigabyte run costs -- and cargo would auto-discover it as a bin, so a published
+# package would put a binary named `scale` on anyone's PATH who ran
+# `cargo install gs-waveform-store`. It stays in the repo and out of the package.
+exclude = ["src/bin"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]
