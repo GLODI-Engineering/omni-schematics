@@ -117,6 +117,21 @@ export const keyBindings: KeyBinding[] = [
   { id: "view.zoom-out", label: "Zoom out", chord: "Ctrl+-", contexts: ["canvas"] },
   { id: "view.zoom-out-space", label: "Zoom out", chord: "Space+-", contexts: ["canvas"] },
   { id: "view.pan-page", label: "Pan by page", chord: "Shift+Space+Arrow", contexts: ["canvas"] },
+  {
+    // Palette-only, like `canvas.tool-wire` and the probe actions: reachable by name, with no
+    // keystroke claimed. A theme override is a once-in-a-while choice, and a chord here would
+    // compete with the workbench's own for no gain.
+    //
+    // It is listed at all because `App.tsx` has handled `view.toggle-theme` since the toggle was
+    // written while nothing dispatched it -- the palette is fed from this table
+    // (`palette/registry-bridge.ts`), so an id absent here is an id no user can reach, and this
+    // one was absent (#322). Which also meant the override half of #221's precedence rule could
+    // never be exercised: nothing could write the stored choice that boot reads.
+    id: "view.toggle-theme",
+    label: "Toggle canvas theme (light/dark)",
+    chord: "",
+    contexts: ["global"],
+  },
   { id: "nav.enter", label: "Enter selected subsystem", chord: "Enter", contexts: ["selection"] },
   { id: "nav.leave", label: "Leave to parent", chord: "Esc", contexts: ["canvas"] },
   { id: "nav.back", label: "Navigation history back", chord: "Ctrl+[", contexts: ["global"] },
