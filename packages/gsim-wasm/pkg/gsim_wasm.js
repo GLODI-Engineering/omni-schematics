@@ -609,6 +609,64 @@ export function removeBlock(model_json, block_id) {
 }
 
 /**
+ * What a draft's parameters resolve to: `declarations_json` is a model's `params` array and
+ * `values_json` a JSON object of written values — one block's parameters, say — resolved
+ * against it. Returns `{"params": {...}, "values": {...}}`, each entry one of
+ * `{"resolved": v}`, `{"asWritten": true}` or `{"refused": "<message>"}`. See
+ * [`gsim_core::params::readout`].
+ *
+ * # Why a front end needs this and not only [`compile()`]
+ *
+ * This is the binding that lets an editor delete its own §5.2 evaluator, and `#106` is the
+ * record of why [`compile()`] could not. `compile` reports what every block parameter resolved
+ * to, but only for a document that compiles whole; an inspector answers while the user is
+ * typing, on a sheet where one wire is usually still undrawn. Served from a compile, a single
+ * floating port anywhere blanked every resolved-value readout on the panel — so the editor
+ * kept a second implementation of the grammar for the one case it actually displayed, which is
+ * the asymmetry the engine resolving was supposed to end.
+ *
+ * It takes exactly what a front end has in its hands, and only that: the declarations and the
+ * written values. No circuit, no ports, no analyses — nothing that can be incomplete, and
+ * nothing to construct a throwaway document out of in order to borrow an evaluator.
+ *
+ * Errors are thrown only for malformed input JSON. A parameter that does not resolve is
+ * reported as `refused` in the reply, because on a draft that is an ordinary state and not a
+ * failure of the call.
+ * @param {string} declarations_json
+ * @param {string} values_json
+ * @returns {string}
+ */
+export function resolveParams(declarations_json, values_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(declarations_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(values_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.resolveParams(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * Wraps a `Model` JSON into `{"schema_version": 2, "model": ...}`, pretty-printed.
  * @param {string} model_json
  * @returns {string}

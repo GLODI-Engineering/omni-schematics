@@ -33,9 +33,10 @@ const ASSET_REF = /(\s(?:src|href)=")(\.?\/?assets\/[^"]+)(")/g;
  *    `apps/frontend/scripts/gen-validators.mjs` into ordinary ES modules.
  * 2. **Parametric expressions** (`store/model.ts`,
  *    `inspector/ParamExpressionInput.tsx`) evaluated user expressions with
- *    `new Function`. They now use the lexer/parser in
- *    `apps/frontend/src/params/param_expression.ts`, which implements the
- *    grammar the format spec actually defines (§5.2) and generates no code.
+ *    `new Function`. They went through a hand-written lexer and parser for a
+ *    release, and since #329 they go to the engine: §5.2 is `gsim-core`'s
+ *    grammar, `resolveParams` answers without a document, and the editor has
+ *    no evaluator of its own left to generate code with.
  *
  * So: **nothing in the webview bundle may generate code at runtime.** Adding a
  * dependency that does — a JSON-schema compiler, a templating engine, a

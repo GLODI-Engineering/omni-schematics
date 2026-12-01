@@ -166,6 +166,17 @@ await step("an unset promoted value shows what it inherits (#291)", async () => 
   if (!shown.placeholder.includes("1e-12")) {
     throw new Error(`the box does not show the definition's value: '${shown.placeholder}'`);
   }
+  // The word and the number are two different claims, and only the second one needs the
+  // engine. Since omni#329 the resolved value beside a field is `gsim-core`'s answer --
+  // `resolveParams`, in the WebAssembly module the webview instantiates -- so a readout that
+  // says `inherited` with no number is what a broken engine route looks like from here. The
+  // placeholder above would still be right, because it is the raw `inherited` prop.
+  if (!shown.text.includes("1e-12")) {
+    throw new Error(
+      `the hint says 'inherited' but carries no resolved value, so the engine's readout did ` +
+        `not arrive: '${shown.text}'`,
+    );
+  }
   return `C: ${shown.text}`;
 });
 

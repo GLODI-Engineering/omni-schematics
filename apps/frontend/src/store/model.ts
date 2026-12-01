@@ -14,58 +14,7 @@ import type {
   SubsystemPort,
   Wire,
 } from "../model/types";
-import type { Analysis, ParamEntry } from "../model/types";
-// The parser in param_expression implements exactly the grammar the format
-// spec defines for these strings (§5.2), and evaluates it without generating
-// code — which the VS Code webview's CSP requires.
-import { tryEvalExpr as evalExpr } from "../params/param_expression";
-
-/**
- * Resolve all model-level params into a flat `name → number` map.
- *
- * Params are resolved in order; a param whose value is an identifier can only
- * reference params that appear before it (or have already been resolved).
- * Expression params are evaluated after all direct values are known.
- */
-export function resolveModelParams(params: ParamEntry[]): Record<string, number> {
-  const resolved: Record<string, number> = {};
-
-  // First pass: plain numbers
-  for (const p of params) {
-    if (typeof p.value === "number") {
-      resolved[p.name] = p.value;
-    }
-  }
-
-  // Second pass: identifiers and expressions (iterate until stable)
-  let changed = true;
-  let iterations = 0;
-  while (changed && iterations < params.length + 1) {
-    changed = false;
-    iterations++;
-    for (const p of params) {
-      if (p.name in resolved) continue;
-      if (typeof p.value === "string") {
-        // identifier?
-        if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(p.value)) {
-          if (p.value in resolved) {
-            resolved[p.name] = resolved[p.value] as number;
-            changed = true;
-          }
-        } else if (/^\{.*\}$/.test(p.value)) {
-          // expression
-          const result = evalExpr(p.value.slice(1, -1), resolved);
-          if (result !== null) {
-            resolved[p.name] = result;
-            changed = true;
-          }
-        }
-      }
-    }
-  }
-
-  return resolved;
-}
+import type { Analysis } from "../model/types";
 
 // ---------------------------------------------------------------------------
 // Subsystem hierarchy utilities (spec §11)

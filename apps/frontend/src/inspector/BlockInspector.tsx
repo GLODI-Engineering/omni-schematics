@@ -6,8 +6,8 @@
  * or `{...}` expression strings.
  */
 import type { BlockMetadata, ParamValue } from "../model/types";
+import { useResolvedParams } from "../params/readout";
 import { useGraphStore } from "../store";
-import { resolveModelParams } from "../store/model";
 import { ParamExpressionInput } from "./ParamExpressionInput";
 import { Dropdown } from "./editors/Dropdown";
 import { StringInput } from "./editors/StringInput";
@@ -29,7 +29,7 @@ function commitParam(blockId: string, key: string, value: ParamValue) {
 
 export function BlockInspector({ blockId, params, metadata }: Props) {
   const modelParams = useGraphStore((state) => state.document.model.params);
-  const resolvedParams = resolveModelParams(modelParams);
+  const resolvedParams = useResolvedParams(modelParams);
 
   return (
     <>
