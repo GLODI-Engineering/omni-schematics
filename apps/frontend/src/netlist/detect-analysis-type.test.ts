@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectAnalysisTypeFromNetlist } from "./generate";
+import { detectAnalysisTypeFromNetlist } from "./detect-analysis-type";
 
 describe("detectAnalysisTypeFromNetlist", () => {
   it("detects a top-level .tran card", () => {

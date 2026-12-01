@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { installPortValidation } from "./canvas/port-validation";
 import { registerCanvasTab } from "./canvas/register";
 import { wireKindOf } from "./canvas/wire-kind";
+import { compileSchematic, initEngine } from "./engine/engine";
 import { serialize } from "./file/serializer";
 import { ComponentParamsPanel } from "./inspector/ComponentParamsPanel";
 import { Inspector } from "./inspector/Inspector";
@@ -10,7 +11,6 @@ import { loadCatalogFromManifest } from "./library/catalog";
 import { createBlockFromMetadata } from "./library/insert";
 import { registerLibraryActivity } from "./library/register";
 import type { ModelDocument, ParamValue } from "./model/types";
-import { generateNetlist } from "./netlist/generate";
 import { registerNetlistTab } from "./netlist/register";
 import { registerOutputSurface } from "./output/register";
 import { CommandPalette } from "./palette/CommandPalette";
@@ -1016,11 +1016,20 @@ export default function App() {
       /**
        * Harness door: the netlist this document compiles to, right now.
        *
-       * The Netlist tab only fills after a run, so "is the value I typed
-       * really used?" could not be asked without a solver. This answers it
-       * from the document, which is where the question actually lives.
+       * The Netlist tab only fills after a run, so "is the value I typed really used?" could
+       * not be asked without a solver. This asks **the compiler** -- the same
+       * `compileSchematic` the Run button calls, on the same engine module -- because until
+       * omni#111 it asked a 400-line TypeScript re-implementation instead, which emitted SPICE
+       * cards (`V1 n1 n2 DC 5`) that no compiler in this product produces. A test could pass
+       * against that while the real compile path disagreed, which is the catalogue-drift
+       * failure one layer down.
+       *
+       * Asynchronous because the engine is instantiated lazily; `page.evaluate` awaits a
+       * returned promise, so the harness side is unchanged apart from its type. A document
+       * that does not compile answers with the engine's own message rather than an invented
+       * netlist -- a floating port has no netlist, and saying so is the honest reply.
        */
-      __gensim_netlist?: () => { text: string; errors: string[] };
+      __gensim_netlist?: () => Promise<{ text: string; errors: string[] }>;
       __gensim_setModelMetadata?: (metadata: Record<string, ParamValue>) => void;
       __gensim_insertBlock?: (type: string) => void;
       __gensim_wire?: (fromType: string, toType: string) => void;
@@ -1051,13 +1060,16 @@ export default function App() {
         model: { ...current.model, name },
       });
     };
-    windowRef.__gensim_netlist = () => {
-      const result = generateNetlist(useGraphStore.getState().document.model, {
-        type: "tran",
-        tEnd: 1e-3,
-        tStep: 1e-6,
-      });
-      return { text: result.netlist ?? "", errors: result.errors ?? [] };
+    windowRef.__gensim_netlist = async () => {
+      // The document's own simulation directives, not an analysis invented here: the old door
+      // passed a hardcoded TRAN, so what it emitted was never quite what Run would emit.
+      try {
+        const engine = await initEngine();
+        const { netlist } = compileSchematic(engine, useGraphStore.getState().document.model);
+        return { text: netlist, errors: [] };
+      } catch (error) {
+        return { text: "", errors: [error instanceof Error ? error.message : String(error)] };
+      }
     };
     windowRef.__gensim_problems = () =>
       useIpcStore.getState().problems.map((problem) => ({
