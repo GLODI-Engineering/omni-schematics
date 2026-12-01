@@ -326,6 +326,10 @@ function handleAction(actionId: string, event?: KeyboardEvent): void {
     case "shell.toggle-primary":
       ui.togglePrimarySideBar();
       break;
+    case "shell.shortcuts":
+      // #333: as above — a dialog with a listener and no dispatcher.
+      globalThis.dispatchEvent(new CustomEvent("gensim:open-shortcuts"));
+      break;
     case "shell.toggle-bottom":
       ui.toggleBottomPanel();
       break;
@@ -936,6 +940,10 @@ function handleAction(actionId: string, event?: KeyboardEvent): void {
       // for: §20's build plan (#263), which until this existed could only be written by
       // hand-editing the `.gsim_sch` as JSON.
       globalThis.dispatchEvent(new CustomEvent("gensim:open-build-plan"));
+      break;
+    case "simulate.params":
+      // #333: the listener for this existed and nothing dispatched it.
+      globalThis.dispatchEvent(new CustomEvent("gensim:open-model-params"));
       break;
     case "simulate.refresh-model-refs":
       useToastStore.getState().pushToast("Model-reference blocks refreshed.");

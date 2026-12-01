@@ -5,7 +5,7 @@ import { ParamTable } from "../inspector/ParamTable";
 import { isVsCodeHost, requestSource } from "../ipc/vscode-host";
 import { SimSettingsPanel } from "../simulation/SimSettingsPanel";
 import { useGraphStore, useUiStore } from "../store";
-import { AboutDialog, KeyboardShortcutsDialog } from "./AboutDialog";
+import { KeyboardShortcutsDialog } from "./KeyboardShortcutsDialog";
 
 /**
  * The dialogs and global keybindings that used to hang off `shell/TopBar`.
@@ -17,14 +17,22 @@ import { AboutDialog, KeyboardShortcutsDialog } from "./AboutDialog";
  * two global shortcuts it installed are real functionality, so they live on
  * here, mounted by `App` and driven by events rather than by menu clicks.
  *
- * Opened by:
- * - `gensim:open-sim-settings`  — dispatched by the `simulate.config` action
- * - `gensim:open-model-params`  — the .PARAM table
- * - `gensim:open-build-plan`    — §20's build plan (#263), which was hand-edited JSON
- * - `gensim:open-about`         — About General Simulator
- * - `gensim:open-shortcuts`     — Keyboard Shortcuts
+ * Opened by — and every line here names the action that dispatches the event,
+ * because #333 found three of these listening for an event nothing sent. The
+ * old version of this list named the two wired ones by their action and the
+ * three dead ones by themselves, which is exactly how it survived review.
+ * `dialogs-are-reachable.test.ts` now checks the list rather than trusting it.
+ *
+ * - `gensim:open-sim-settings`  — `simulate.config`
+ * - `gensim:open-model-params`  — `simulate.params`, the .PARAM table (#333)
+ * - `gensim:open-build-plan`    — `simulate.build`, §20's build plan (#263)
+ * - `gensim:open-shortcuts`     — `shell.shortcuts`, every registered chord (#333)
  * - `Ctrl+Shift+R`              — simulation settings
  * - `Ctrl+Alt+D`                — toggle the signal-dimension overlay (FE-65)
+ *
+ * An About dialog was here too. It was unreachable for the same reason, it
+ * announced the pre-#83 product name, and VS Code's Extensions view already
+ * states the installed version, so #333 deleted it rather than giving it a door.
  *
  * Routing these through events rather than props keeps them reachable from the
  * in-app command palette *and* from VS Code commands contributed by the
@@ -34,7 +42,6 @@ export function ShellDialogs() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [paramsOpen, setParamsOpen] = useState(false);
   const [buildPlanOpen, setBuildPlanOpen] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const modelParams = useGraphStore((state) => state.document.model.params);
@@ -58,21 +65,18 @@ export function ShellDialogs() {
     const openSettings = () => setSettingsOpen(true);
     const openParams = () => setParamsOpen(true);
     const openBuildPlan = () => setBuildPlanOpen(true);
-    const openAbout = () => setAboutOpen(true);
     const openShortcuts = () => setShortcutsOpen(true);
 
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("gensim:open-sim-settings", openSettings);
     window.addEventListener("gensim:open-model-params", openParams);
     window.addEventListener("gensim:open-build-plan", openBuildPlan);
-    window.addEventListener("gensim:open-about", openAbout);
     window.addEventListener("gensim:open-shortcuts", openShortcuts);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("gensim:open-sim-settings", openSettings);
       window.removeEventListener("gensim:open-model-params", openParams);
       window.removeEventListener("gensim:open-build-plan", openBuildPlan);
-      window.removeEventListener("gensim:open-about", openAbout);
       window.removeEventListener("gensim:open-shortcuts", openShortcuts);
     };
   }, [toggleDimLabels]);
@@ -154,7 +158,6 @@ export function ShellDialogs() {
         </div>
       ) : null}
 
-      {aboutOpen ? <AboutDialog onClose={() => setAboutOpen(false)} /> : null}
       {shortcutsOpen ? <KeyboardShortcutsDialog onClose={() => setShortcutsOpen(false)} /> : null}
     </>
   );

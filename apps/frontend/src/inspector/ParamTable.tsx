@@ -243,7 +243,7 @@ export function ParamTable({ params = [], onChange }: Props) {
   let committedIndex = -1;
 
   return (
-    <div className="param-table">
+    <div className="param-table" data-testid="param-table">
       <table>
         <thead>
           <tr>

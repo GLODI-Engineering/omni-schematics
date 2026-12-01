@@ -359,6 +359,17 @@ export const keyBindings: KeyBinding[] = [
     contexts: ["global"],
   },
   {
+    id: "simulate.params",
+    // #333: this opens the drawer that hosts the whole `.PARAM` editor, and until this entry
+    // existed nothing dispatched the event that opens it — so a sheet's parameters, the thing
+    // every `{Rload / 2}` on the sheet refers to, could only be written by hand-editing the
+    // `.gsim_sch` as JSON. The same hole #263 found the build plan in, which is why the two sit
+    // together here. Palette-only, like `canvas.tool-wire`: the chord is not the scarce part.
+    label: "Open the Model Parameters (.PARAM)",
+    chord: "",
+    contexts: ["global"],
+  },
+  {
     id: "simulate.refresh-model-refs",
     label: "Refresh model-reference blocks",
     chord: "Ctrl+K",
@@ -371,6 +382,18 @@ export const keyBindings: KeyBinding[] = [
     id: "shell.toggle-primary",
     label: "Toggle primary side bar",
     chord: "F6",
+    contexts: ["global"],
+  },
+  {
+    id: "shell.shortcuts",
+    // #333: VS Code cannot answer this question for the canvas, which is why this dialog is
+    // worth a door rather than a deletion. The extension forwards 28 chords, and all 28 show up
+    // in VS Code's own Keyboard Shortcuts editor under the single title of
+    // `omniSchematics.forwardChord`; every other binding in this registry is handled inside the
+    // webview and is invisible to it. The dialog renders `keyBindings` directly, so what it
+    // shows cannot drift from what is registered.
+    label: "Show Keyboard Shortcuts",
+    chord: "",
     contexts: ["global"],
   },
   { id: "shell.toggle-bottom", label: "Toggle bottom panel", chord: "F7", contexts: ["global"] },

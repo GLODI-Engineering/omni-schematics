@@ -1,7 +1,4 @@
-import packageJson from "../../package.json";
 import { keyBindings } from "../canvas/keymap";
-
-const APP_VERSION = (packageJson as { version: string }).version;
 
 interface DialogProps {
   onClose: () => void;
@@ -17,29 +14,18 @@ const CONTEXT_LABELS: Record<string, string> = {
   modal: "Modal",
 };
 
-export function AboutDialog({ onClose }: DialogProps) {
-  return (
-    <div className="about-dialog-backdrop" onMouseDown={onClose}>
-      <div
-        className="about-dialog"
-        role="dialog"
-        aria-label="About General Simulator"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className="about-dialog__header">
-          <strong>General Simulator</strong>
-          <button type="button" aria-label="Close about dialog" onClick={onClose}>
-            ✕
-          </button>
-        </div>
-        <div className="about-dialog__body">
-          <p>Version {APP_VERSION}</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
+/**
+ * Every registered binding, with its chord and the context it fires in.
+ *
+ * This is the only surface that can answer "what does this chord do?" for the canvas. The
+ * extension forwards 28 chords into the webview, and all 28 appear in VS Code's own Keyboard
+ * Shortcuts editor under one title — `omniSchematics.forwardChord` — while the rest of the
+ * registry never reaches VS Code at all. So the dialog is not a duplicate of a VS Code feature
+ * (#333), and because it maps `keyBindings` directly it cannot fall out of step with it.
+ *
+ * The `.about-dialog` class names are shared with the Wire Colors dialog, so they outlived the
+ * About dialog that named them.
+ */
 export function KeyboardShortcutsDialog({ onClose }: DialogProps) {
   const sorted = [...keyBindings].sort((a, b) => a.label.localeCompare(b.label));
   return (
