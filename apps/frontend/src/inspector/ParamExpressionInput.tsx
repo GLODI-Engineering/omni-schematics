@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { paramValueFrom } from "../netlist/spice-number";
 
-// The parser in param_expression implements exactly the grammar the format
-// spec defines for these strings (§5.2), and evaluates it without generating
-// code — which the VS Code webview's CSP requires.
-import { tryEvalExpr as evalExpr } from "../params/param_expression";
+// §5.2 is the engine's grammar and the engine resolves it -- see `params/readout.ts` for why
+// this panel asked a second implementation of it until gsim-core 0.13.0, and what the engine
+// now answers that `compile()` could not.
+import type { Engine } from "@gensim/gsim-wasm/compile";
+import { resolveWrittenValue, useParamEngine } from "../params/readout";
 
 interface Props {
   id?: string;
@@ -29,29 +30,27 @@ interface Props {
 }
 
 /**
- * Resolve the displayed numeric value for a given input string and param map.
- * - bare number → the number itself
- * - identifier → look up in params
- * - `{...}` expression → evaluate
+ * The number to show beside the box, or `null` for nothing.
+ *
+ * The three input forms this component accepts -- a bare number, a `{...}` expression, a
+ * parameter reference -- used to be three branches here, each a small decision about what §5.1
+ * means. They are one question now, and the engine answers it: §5.1 classifies the text and
+ * §5.2 resolves it, by the same code that will put a number on the card. A fourth form this
+ * panel had no branch for, `10u`, is reported as carried-through-as-written rather than
+ * silently treated as an identifier.
  */
-function resolveDisplay(raw: string, params: Record<string, number>): number | null {
+function resolveDisplay(
+  engine: Engine | null,
+  raw: string,
+  params: Record<string, number>,
+): number | null {
   if (raw.length === 0) return null;
-
-  // expression form
-  if (/^\{.*\}$/.test(raw)) {
-    return evalExpr(raw.slice(1, -1), params);
-  }
-
-  // pure number
-  const n = Number(raw);
-  if (Number.isFinite(n) && raw.trim() !== "") return n;
-
-  // identifier
-  if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(raw)) {
-    return params[raw] ?? null;
-  }
-
-  return null;
+  // Asked about the value this box would **commit**, not about its text. A plain `1000` is
+  // stored as a number, and §5.1 deliberately gives a numeric *string* no meaning -- `10u` is
+  // in that state and always was, because the solver reads it and the grammar does not.
+  // `parseCommit` already draws that line for the commit, so drawing it a second time here,
+  // differently, is exactly how a readout comes to disagree with the document.
+  return resolveWrittenValue(engine, parseCommit(raw) ?? raw, params);
 }
 
 /**
@@ -89,13 +88,18 @@ export function ParamExpressionInput({
   onChange,
 }: Props) {
   const [draft, setDraft] = useState(value !== undefined ? String(value) : "");
+  // Lazily instantiated, so the readout appears one frame after the panel on the first open and
+  // immediately on every one after -- see `params/readout.ts`.
+  const engine = useParamEngine();
 
-  const resolved = resolveDisplay(draft, params);
+  const resolved = resolveDisplay(engine, draft, params);
   // Only while the box is genuinely empty. A typed value is this instance's own, whatever it
   // happens to equal -- including when it equals the inherited one, since the two differ when
   // the definition changes underneath.
   const showingInherited = draft.trim().length === 0 && inherited !== undefined;
-  const inheritedValue = showingInherited ? resolveDisplay(String(inherited), params) : null;
+  const inheritedValue = showingInherited
+    ? resolveDisplay(engine, String(inherited), params)
+    : null;
 
   const commit = () => {
     if (draft.length === 0 || !onChange) return;

@@ -13,8 +13,8 @@
  */
 import { useCallback, useState } from "react";
 import type { Analysis, Simulation } from "../model/types";
+import { useResolvedParams } from "../params/readout";
 import { useGraphStore } from "../store";
-import { resolveModelParams } from "../store/model";
 import { AnalysisRow } from "./AnalysisRow";
 import { ICEditor } from "./ICEditor";
 import { SolverOptionsEditor } from "./SolverOptionsEditor";
@@ -48,7 +48,7 @@ export function SimulationEditor({ onClose, tabs = ["analyses", "solver", "ic"] 
 
   const [activeTab, setActiveTab] = useState<TabId>(tabs[0] ?? "analyses");
 
-  const resolvedParams = resolveModelParams(document.model.params);
+  const resolvedParams = useResolvedParams(document.model.params);
   const netNames = document.model.nets.map((n) => n.name);
   const blockIds = document.model.blocks.map((b) => b.id);
 

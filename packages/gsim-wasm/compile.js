@@ -102,3 +102,51 @@ export function compileDocument(engine, input, target = DEFAULT_TARGET) {
     blockParams: result.block_params ?? {},
   };
 }
+
+/**
+ * What a draft's parameters resolve to, without compiling anything.
+ *
+ * `declarations` is a model's `params` array and `values` an object of written
+ * values — one block's parameters, a simulation directive's numeric fields —
+ * resolved against it. The reply is `{params, values}`, each entry exactly one
+ * of `{resolved}`, `{asWritten: true}` or `{refused: "<message>"}`.
+ *
+ * ## Why this is not `compileDocument(...).blockParams`
+ *
+ * `blockParams` answers for a document that compiled **whole**. The caller here
+ * is the inspector's resolved-value readout, which answers while the user is
+ * typing on a sheet that is usually half-drawn: served from a compile, one
+ * undrawn wire anywhere — a floating port on an unrelated block — blanked every
+ * readout on the panel, and a half-typed `{3 +` came back as itself rather than
+ * refused. So the editor kept its own §5.2 evaluator for the one case it
+ * actually displayed, which is the drift `gsim-core#106` exists to end.
+ *
+ * This asks a question that cannot be incomplete: no circuit, no ports, no
+ * analyses. It lives on this route rather than in the frontend for the same
+ * reason the compile does — the webview, the gates and the extension host do
+ * not share a build, and a copy in each is how #143 happened.
+ */
+export function resolveParams(engine, declarations = [], values = {}) {
+  const reply = JSON.parse(
+    engine.resolveParams(JSON.stringify(declarations ?? []), JSON.stringify(values ?? {})),
+  );
+  return { params: reply.params ?? {}, values: reply.values ?? {} };
+}
+
+/**
+ * The entries of one half of a readout that resolved to a real number, as a
+ * `name → number` map.
+ *
+ * Everything else is dropped rather than represented: a refusal, an as-written
+ * value, and a resolution that is a string or a matrix are all "no number to
+ * show" to a caller that wants to print one. A caller that needs to tell those
+ * apart reads the readout itself.
+ */
+export function resolvedNumbers(entries) {
+  const out = {};
+  for (const [name, entry] of Object.entries(entries ?? {})) {
+    const value = entry?.resolved;
+    if (typeof value === "number" && Number.isFinite(value)) out[name] = value;
+  }
+  return out;
+}

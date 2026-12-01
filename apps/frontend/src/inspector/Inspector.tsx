@@ -3,8 +3,9 @@ import { listTiers } from "../library/catalog-core";
 import { canSwap } from "../library/fidelity-swap";
 import type { BlockMetadata, ParamValue } from "../model/types";
 import { scriptedSourceFor } from "../netlist/code-source";
+import { useResolvedParams } from "../params/readout";
 import { useGraphStore, useLibraryStore, useToastStore, useUiStore } from "../store";
-import { resolveModelAtPath, resolveModelParams } from "../store/model";
+import { resolveModelAtPath } from "../store/model";
 import { CodeBlockSource } from "./CodeBlockSource";
 import { FidelitySwap } from "./FidelitySwap";
 import { ParamExpressionInput } from "./ParamExpressionInput";
@@ -173,7 +174,7 @@ export function Inspector() {
   const catalog = useLibraryStore((state) => state.catalog);
   const subcktDefs = useGraphStore((state) => state.document.model.subckt_defs);
 
-  const resolvedParams = resolveModelParams(modelParams);
+  const resolvedParams = useResolvedParams(modelParams);
   const selectedBlocks = blocks.filter((block) => selection.includes(block.id));
 
   if (selectedBlocks.length === 0) {

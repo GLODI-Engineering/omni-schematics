@@ -87,3 +87,33 @@ export declare function compileDocument(
   input: string | object,
   target?: string,
 ): CompileResult;
+
+/**
+ * What one declaration or written value resolved to — exactly one key is present.
+ *
+ * `resolved` is the value a netlist would carry: a number for `{3 + 4}`, a string for an enum,
+ * an array for a structured constant. `asWritten` means §5.1 gives the text no meaning and the
+ * deck carries it verbatim — `variable`, `./ctrl.so`, a half-typed `{3 +`. `refused` is the
+ * message the compiler would refuse the same value with.
+ */
+export interface Resolution {
+  resolved?: number | string | unknown[];
+  asWritten?: true;
+  refused?: string;
+}
+
+/** A reading of a draft: one entry per declaration, and one per written value handed in. */
+export interface ParamReadout {
+  params: Record<string, Resolution>;
+  values: Record<string, Resolution>;
+}
+
+export declare function resolveParams(
+  engine: Engine,
+  declarations?: { name: string; value: unknown }[],
+  values?: Record<string, unknown>,
+): ParamReadout;
+
+export declare function resolvedNumbers(
+  entries: Record<string, Resolution>,
+): Record<string, number>;

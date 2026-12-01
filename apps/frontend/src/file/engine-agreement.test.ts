@@ -541,13 +541,13 @@ describe("alias resolution is the editor's, not the engine's", () => {
 // bundle. Both have expired: `GLODI-Engineering/gsim-core#94` implemented §5.2, the bundle was
 // rebuilt against 0.7.0, and the assertions below are measured against that bundle.
 //
-// What the engine does *not* yet do is report a resolved value per block. `compile().params`
-// carries the resolved model table -- `{Rload: 1000, Rhalf: 500}` -- and the netlist carries
-// the resolved number at every use site. But a block param written `{3 + 4}` reaches the deck
-// as `7` without `7` appearing anywhere the editor can read it. So the inspector's
-// resolved-value readout still cannot be served from the engine, and
-// `params/param_expression.ts` is still the only implementation reachable from the UI. It is
-// not dead code and deleting it would delete the readout; see `GLODI-Engineering/gsim-core#106`.
+// A third claim has since expired too, and it was the load-bearing one. This block used to end
+// by saying that the engine reported no resolved value per block, so the inspector's readout
+// could not be served from it and `params/param_expression.ts` was not dead code. 0.12.0 added
+// `block_params` and 0.13.0 added `resolveParams`, which answers without a document at all --
+// so that module is **deleted** (`GLODI-Engineering/gsim-core#106`, omni#329) and
+// `params/engine-agreement.test.ts` now holds the two engine routes to each other instead of
+// holding two implementations together.
 describe("§5.2 param expressions: the engine resolves them, and this bundle has it", () => {
   function compileWithRloadSetTo(value: string) {
     const document = JSON.parse(readFileSync(join(EXAMPLES, "buck_converter.gsim_sch"), "utf8"));

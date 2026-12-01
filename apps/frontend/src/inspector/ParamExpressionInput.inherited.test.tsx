@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 /**
  * An unset value shows what it will be worth (#291).
  *
@@ -7,9 +10,22 @@
  * had to open the composite to find out.
  */
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import { initEngine, resetEngineForTests } from "../engine/engine";
 import { ParamExpressionInput } from "./ParamExpressionInput";
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const WASM = join(REPO_ROOT, "packages", "gsim-wasm", "pkg", "gsim_wasm_bg.wasm");
+
+// The inherited hint is a resolved value like any other, and since #329 that means the engine
+// resolves it -- so these render against the real module. Without it the hint still says
+// `inherited`, which is the half of #291 that does not need a number; the number is the other
+// half and it is what these assert.
+beforeAll(async () => {
+  resetEngineForTests();
+  await initEngine(new Uint8Array(readFileSync(WASM)));
+}, 30_000);
 
 describe("a field with nothing typed in it", () => {
   it("shows the inherited value, and says that it is inherited", () => {

@@ -45,6 +45,7 @@ import wasmUrl from "@gensim/gsim-wasm/wasm?url";
 export type { CompileResult };
 
 let ready: Promise<Engine> | null = null;
+let loaded: Engine | null = null;
 
 /**
  * The initialised engine. Idempotent; the first caller pays for the fetch.
@@ -56,14 +57,33 @@ let ready: Promise<Engine> | null = null;
  */
 export function initEngine(source?: BufferSource | WebAssembly.Module): Promise<Engine> {
   if (ready === null) {
-    ready = init({ module_or_path: source ?? wasmUrl }).then(() => engine as unknown as Engine);
+    ready = init({ module_or_path: source ?? wasmUrl }).then(() => {
+      loaded = engine as unknown as Engine;
+      return loaded;
+    });
   }
   return ready;
+}
+
+/**
+ * The engine if it is already in the page, and `null` otherwise — the same
+ * module `initEngine` resolves to, without awaiting it.
+ *
+ * React renders synchronously, and since #329 the inspector's resolved-value
+ * readout is the engine's answer rather than the editor's own: a component
+ * cannot await it mid-render. So the state of the one instantiation lives here,
+ * beside the promise that drives it, rather than being tracked a second time by
+ * whoever needs a snapshot of it — two copies of "is the engine up" is how they
+ * come to disagree after `resetEngineForTests`.
+ */
+export function engineIfLoaded(): Engine | null {
+  return loaded;
 }
 
 /** For tests: forget the instantiated engine so the next `initEngine` re-runs. */
 export function resetEngineForTests(): void {
   ready = null;
+  loaded = null;
 }
 
 /**

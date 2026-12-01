@@ -136,9 +136,12 @@ things needed it, and both have since been removed:
   blanked the webview before React mounted. The schemas are now compiled ahead
   of time by `apps/frontend/scripts/gen-validators.mjs` into ordinary ES
   modules, checked in and drift-checked on every build.
-- **Parametric expressions** were evaluated with `new Function`. They now go
-  through `apps/frontend/src/params/param_expression.ts`, a lexer and
-  recursive-descent parser for the grammar the format spec defines (§5.2).
+- **Parametric expressions** were evaluated with `new Function`. They went
+  through a hand-written lexer and recursive-descent parser for a release, and
+  now go to the engine: §5.2 is `gsim-core`'s grammar and `resolveParams`
+  answers it without a document, so the editor has no evaluator of its own.
+  That needs `'wasm-unsafe-eval'`, which permits WebAssembly compilation and
+  nothing else, and which the webview has had since the engine arrived.
 
 A dependency that generates code at runtime — a JSON-schema compiler, a
 templating engine, a charting library that compiles accessors — will make the
