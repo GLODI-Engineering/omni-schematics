@@ -45,7 +45,11 @@ An 11-signal, 25,000-sample SOGI-PLL result (3.2 MB on disk):
 | full extent at 2,728 points | 1.1 ms |
 | a 2% window, exact (2,002 points) | 0.3 ms |
 
-The `.wasm` is 137 KB.
+The `.wasm` the viewer loads -- `wasm-pack build --target web --release`, kept
+at `packages/waveform-wasm/pkg/waveform_store_bg.wasm` -- is **203 KiB**
+(207,926 bytes). A `--target nodejs` build of the same source comes out
+smaller; the figure here is the one that ships, because that is the one a
+viewer pays for on every open.
 
 ## What survives decimation
 
@@ -92,6 +96,13 @@ number with a unit after it cannot.
   samples live in the `.gsim_samples` container the solver writes, which this
   crate reads natively.
 - **Streaming.** A live run appends; this reads a finished document.
+
+## Using it
+
+```toml
+[dependencies]
+gs-waveform-store = "0.1"
+```
 
 ## Building
 
