@@ -1,5 +1,61 @@
 # Changelog
 
+## 2026-12-01 — Omni Schematics (0.15.0)
+
+**The editor stops keeping its own answers.**
+
+Three places in this app used to answer a question the engine owns. All three are gone, and
+**712 lines** of them with it: a §5.2 lexer, parser and evaluator; a netlist emitter; and a
+dependency walk that decided what a parameter cycle was.
+
+### The resolved value beside a field is the compiler's
+
+The number shown next to a parameter — `{Rload / 2}` → `500` — came from a hand-written
+evaluator in the editor. It agreed with the engine most of the time, which is the dangerous kind
+of wrong: `omni-schematics#199` was a confident `14` shown beside a field that could not compile.
+It is now `gsim-core`'s own answer, from the same pass that puts the number on a card.
+
+Two consequences worth knowing:
+
+- The readout appears **one frame after** the inspector opens the first time, because the
+  WebAssembly engine is fetched lazily and a sheet does not pay for it until something asks.
+- A webview that cannot instantiate the engine now shows **no resolved values**. Such a webview
+  cannot compile or Run either, so this is not a new way to lose work — but it is a new symptom
+  of an old failure.
+
+### The parameter table refuses what the compiler would refuse
+
+Editing a sheet's `.PARAM` table, a cycle written as an expression — `a = {b + 1}`,
+`b = {a + 1}` — was **accepted and saved**, because the check looked only for bare identifiers.
+You met it at Run. The table now asks the engine whether it still resolves, so that edit is
+refused where you make it, in the compiler's own words, along with `{3 + }`, a reference to
+nothing, and anything else §5.1 gives no meaning to.
+
+**You cannot see this yet, and that is a separate bug.** The `.PARAM` drawer is opened by an
+event nothing in the app dispatches, so there is currently no way to open it at all — along with
+the About and Keyboard Shortcuts dialogs. Found while fixing the above and filed as
+`omni-schematics#333`; the fix is in this release waiting for the door.
+
+### Nothing you draw compiles differently
+
+No netlist, component card or catalogue entry differs from 0.14.2's. The engine moved to
+[gsim-core 0.13.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.13.0), which
+adds the call this release needed — resolving a parameter against a table, with no document —
+and changes no emission: every example recompiles to the same netlist, byte for byte, with only
+the version stamp in the header different.
+
+The decimator moves to `gs-waveform-store` 0.1.2, which is a copyright line in its licence and
+nothing else.
+
+### Install it
+
+1. The `.vsix` from this release.
+2. A `general-simulator` binary, **v0.14.0 or newer** —
+   [here](https://github.com/GLODI-Engineering/general-simulator/releases). The solver is at
+   0.15.0 and taking it remains optional; nothing in this release calls anything new in it.
+3. `"omniSchematics.generalSimulatorPath": "/path/to/general-simulator"`
+
+
 ## 2026-12-01 — Omni Schematics (0.14.2)
 
 **A dark VS Code no longer opens a light canvas by default.**
