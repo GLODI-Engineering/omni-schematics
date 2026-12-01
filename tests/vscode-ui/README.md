@@ -37,6 +37,15 @@ schematic and checks the canvas actually gained a block that rendered, with no c
 error. It is the broad net: one catalogue entry whose symbol throws, or whose insert
 silently does nothing, fails the run and names itself.
 
+**`wired-commands.mjs`** drives the two command ids #326 wired, from the palette, in a real
+window — because "reachable" has to mean a person can reach it, which a unit test asserting an
+id appears in `keyBindings` does not show. It checks that the palette offers **Activate Label
+tool** and that choosing it really flips `data-canvas-tool` to `label`, and that it offers
+**Import SPICE netlist…** and that choosing it really opens a file chooser, which the editor
+then reports by file name. It deliberately stops at reachability: the Label tool and the
+importer are both older than #326 and reachable by other means, so their own behaviour is not
+re-litigated here. #340 came out of this run.
+
 **`param-table.mjs`** is the one scenario that exists because the panel it drives had **no
 way in** (#333). The drawer hosting the whole `.PARAM` editor was mounted and listening for an
 event nothing dispatched, so a sheet's parameters could only be written by hand-editing the

@@ -27,7 +27,6 @@ import { registerWaveformTab } from "./waveform/register";
 import { installWaveformRenderHook } from "./waveform/render-hook";
 
 import { KeymapProvider } from "./canvas/KeymapProvider";
-import { insertBuckSchematic } from "./canvas/buck-schematic";
 import { copySelection, cutSelection, pasteSelection } from "./canvas/clipboard";
 import { getBlockBoundingBox } from "./canvas/geometry";
 import { groupBlocksIntoSubsystem } from "./canvas/group-blocks";
@@ -270,9 +269,6 @@ function handleAction(actionId: string, event?: KeyboardEvent): void {
       break;
     case "file.close":
       void closeFile({ confirm: async () => true });
-      break;
-    case "examples.insert-buck":
-      insertBuckSchematic();
       break;
     case "file.import-netlist":
       importNetlistFromDisk();

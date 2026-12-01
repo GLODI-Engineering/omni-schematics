@@ -25,8 +25,9 @@ describe("FE-156: isOrthogonalPolyline tolerance for near-miss endpoints", () =>
     ).toBe(true);
   });
 
-  it("a small (<= 6px) endpoint mismatch, matching the real buck-schematic case, still counts as orthogonal", () => {
-    // Reproduces the exact live data captured from insertBuckSchematic():
+  it("a small (<= 6px) endpoint mismatch, matching the real buck-converter case, still counts as orthogonal", () => {
+    // Reproduces the exact live data captured from an inserted buck schematic
+    // (from the dev-only inserter #326 deleted; the captured case is unchanged):
     // the waypoint's own y (184/49) doesn't exactly match ReactFlow's
     // reported handle y (189/44) for the same port.
     expect(
