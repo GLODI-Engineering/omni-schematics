@@ -32,6 +32,26 @@ export function themeFromBody(body: Element | null): ThemeKind | null {
   return null;
 }
 
+/**
+ * The theme the *user* has chosen, or null when they have not chosen one.
+ *
+ * This is the precedence rule between the workbench and the in-app toggle,
+ * and the whole of it is that there are two sources, not one: VS Code's theme
+ * is the **default**, and the toggle is an **override** that someone has
+ * actually picked. So "no stored choice" must mean *leave `data-theme`
+ * alone*, never "light".
+ *
+ * That distinction was #221. A fresh webview has nothing stored, and the boot
+ * effect read the key, found null, and applied `light` over the `dark`
+ * {@link followVsCodeTheme} had just taken from the workbench a moment
+ * earlier -- measured in a real window as `bodyClass: "vscode-dark"` with
+ * `dataTheme: "light"`. Returning null here is what makes the workbench's
+ * answer stand.
+ */
+export function themeChosenByUser(stored: string | null | undefined): ThemeKind | null {
+  return stored === "dark" || stored === "light" ? stored : null;
+}
+
 function apply(theme: ThemeKind | null): void {
   if (!theme) return;
   document.documentElement.setAttribute("data-theme", theme);
