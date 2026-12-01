@@ -17,7 +17,7 @@ import { CommandPalette } from "./palette/CommandPalette";
 import { registerProblemsSurface } from "./problems/register";
 import { registerSearchActivity } from "./search/register";
 import { resetActivityRegistry } from "./shell/registries/ActivityRegistry";
-import { resetBottomTabRegistry } from "./shell/registries/BottomTabRegistry";
+import { listBottomTabs, resetBottomTabRegistry } from "./shell/registries/BottomTabRegistry";
 import { rerouteWiresForBlocks } from "./store/graph";
 import { resolveModelAtPath } from "./store/model";
 import { registerSymbolEditorTab } from "./symbol-editor/register";
@@ -348,17 +348,21 @@ function handleAction(actionId: string, event?: KeyboardEvent): void {
     case "shell.focus-activity-4":
       ui.focusActivity("core.problems");
       break;
+    // Positions in the bottom panel, which is what the labels say ("Focus bottom tab 1") and
+    // what #161's renumbering was about. Reading them off the registry rather than naming ids
+    // is the fix for how `core.waveform` — an editor tab's id — came to be focused in a panel
+    // that never registered it (#170): a position cannot name a tab that is not there, and if
+    // a third bottom tab is ever registered, tab 3 starts working without an edit here.
     case "shell.focus-tab-1":
-      ui.focusBottomTab("core.waveform");
-      break;
-    // Renumbered when the Workspace tab left with the REPL (#161): these are
-    // positions in the bottom panel, and there are three of them now.
     case "shell.focus-tab-2":
-      ui.focusBottomTab("core.output");
+    case "shell.focus-tab-3": {
+      const position = Number(actionId.slice(-1)) - 1;
+      const target = listBottomTabs()[position];
+      if (target) {
+        ui.focusBottomTab(target.id);
+      }
       break;
-    case "shell.focus-tab-3":
-      ui.focusBottomTab("core.problems");
-      break;
+    }
     case "simulate.start":
     case "simulate.start-f5":
       void import("./shell/run").then(({ triggerRun }) => triggerRun());

@@ -1,7 +1,11 @@
 import type { ComponentType, ReactNode } from "react";
 
+import type { BottomTabId } from "../../store/ui";
+
 export interface BottomTabRegistration {
-  id: "core.waveform" | "core.output" | "core.problems";
+  // The store's union, not a second copy of it: the copy is how an editor tab's id came to be
+  // accepted here and defaulted to, with no component behind it (#170).
+  id: BottomTabId;
   label: string;
   icon?: ReactNode;
   component: ComponentType;

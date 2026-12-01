@@ -8,7 +8,12 @@ export function BottomPanel() {
   const height = useUiStore((state) => state.bottomPanelHeight);
   const setHeight = useUiStore((state) => state.setBottomPanelHeight);
   const tabs = listBottomTabs();
-  const tab = tabs.find((entry) => entry.id === activeTabId);
+  // Fall back to the first registered tab rather than rendering nothing. An active id with no
+  // registration used to take the whole panel with it — including the tab strip, so there was
+  // no way to click across to a tab that does exist, and the panel simply never appeared (#170).
+  // The id is now typed and guarded, so this is a safety net rather than the fix; it is here
+  // because the failure it prevents is a panel the user cannot open and cannot see.
+  const tab = tabs.find((entry) => entry.id === activeTabId) ?? tabs[0];
 
   if (!visible || !tab) {
     return null;

@@ -37,6 +37,15 @@ schematic and checks the canvas actually gained a block that rendered, with no c
 error. It is the broad net: one catalogue entry whose symbol throws, or whose insert
 silently does nothing, fails the run and names itself.
 
+**`bottom-panel.mjs`** opens the bottom panel, which until #170 could not be opened at all.
+`activeBottomTabId` defaulted to `core.waveform`, an **editor** tab's id that had leaked into the
+bottom-panel union where nothing ever registered a component for it; `BottomPanel` rendered
+`null`, taking the tab strip with it. So from a fresh editor neither `F7` nor the panel's own
+palette command did anything, and Output and Problems were reachable only *after* a Run, because
+a run is what happened to focus an id that exists. The scenario opens the panel from the palette
+and from `F7`, and asserts the tab strip and a tab's content, not just that something appeared.
+Measured both ways: **1/6 on the shipped code, 6/6 on the fix**.
+
 **`wired-commands.mjs`** drives the two command ids #326 wired, from the palette, in a real
 window — because "reachable" has to mean a person can reach it, which a unit test asserting an
 id appears in `keyBindings` does not show. It checks that the palette offers **Activate Label

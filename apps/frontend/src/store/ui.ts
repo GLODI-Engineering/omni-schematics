@@ -1,7 +1,14 @@
 import { create } from "zustand";
 
 export type ActivityId = "core.explorer" | "core.search" | "core.library" | "core.problems";
-export type BottomTabId = "core.waveform" | "core.output" | "core.problems";
+// `core.waveform` is NOT here. The waveform is an *editor* tab (`waveform/register.ts` calls
+// `registerEditorTab`), and its id had leaked into this union as well — where nothing ever
+// registered a component for it, while being the default below. #170.
+//
+// A value, with the type derived from it, so that "every id in this union has a component
+// registered for it" is something a test can actually ask. As a bare type union it was not.
+export const BOTTOM_TAB_IDS = ["core.output", "core.problems"] as const;
+export type BottomTabId = (typeof BOTTOM_TAB_IDS)[number];
 export type AnnotationTool = "text" | "polyline" | "rectangle" | "ellipse";
 export type CanvasTool = "select" | "wire" | "annotate" | "pan" | "label";
 
@@ -134,7 +141,11 @@ export const useUiStore = create<UiStoreState>((set) => ({
   secondarySideBarVisible: false,
   bottomPanelVisible: false,
   activeActivityId: "core.library",
-  activeBottomTabId: "core.waveform",
+  // Output, because it is the one that exists. This defaulted to `core.waveform`, which no
+  // one registers, and `BottomPanel` renders nothing when the active id has no registration —
+  // so from a fresh editor the bottom panel could not be opened at all, by F7 or by its own
+  // palette command. #170.
+  activeBottomTabId: "core.output",
   primarySideBarWidth: 280,
   secondarySideBarWidth: 320,
   bottomPanelHeight: 240,
