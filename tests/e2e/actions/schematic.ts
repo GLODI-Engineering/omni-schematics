@@ -645,27 +645,70 @@ export class SchematicPage {
   /**
    * The netlist this document compiles to, right now.
    *
-   * The Netlist tab only fills after a run, so "is the value I typed really
-   * *used*?" could not be asked without a solver. This asks the compiler
-   * directly, which is where the answer lives.
+   * The Netlist tab only fills after a run, so "is the value I typed really *used*?" could not
+   * be asked without a solver. Since omni#111 this asks **the compiler** -- the engine, through
+   * the same call the Run button makes -- where before it asked a TypeScript re-implementation
+   * living in the front end, which emitted a netlist dialect no solver in this product reads.
+   *
+   * A sheet that does not compile comes back with `text: ""` and the engine's own message, so a
+   * caller must say which it wanted. `netlistLineFor` does.
    */
   async netlist(): Promise<{ text: string; errors: string[] }> {
     return this.page.evaluate(() => {
       const door = (
-        window as unknown as { __gensim_netlist?: () => { text: string; errors: string[] } }
+        window as unknown as {
+          __gensim_netlist?: () => Promise<{ text: string; errors: string[] }>;
+        }
       ).__gensim_netlist;
       if (!door) throw new Error("__gensim_netlist is not installed");
       return door();
     });
   }
 
-  /** The netlist line for a block, by its refdes/label. */
+  /**
+   * The netlist line for a block, by its refdes/label.
+   *
+   * Throws rather than returning `null` when the sheet does not compile: "no line for R" and
+   * "no netlist at all, because a port is floating" are different answers, and a test told the
+   * first when the second is true goes looking in the wrong place. A part on its own **has** no
+   * netlist -- see `closeCircuitAround`.
+   */
   async netlistLineFor(label: string): Promise<string | null> {
-    const { text } = await this.netlist();
+    const { text, errors } = await this.netlist();
+    if (errors.length > 0) {
+      throw new Error(`the sheet does not compile, so it has no netlist: ${errors.join("; ")}`);
+    }
     for (const line of text.split("\n")) {
       if (line.trim().startsWith(label)) return line.trim();
     }
     return null;
+  }
+
+  /**
+   * Wire a two-terminal part across a DC source, which is the smallest sheet that compiles.
+   *
+   * A part alone on a sheet has two floating ports, and the compiler refuses it: `port 'r1.p'
+   * needs a node but no physical-network wire reaches it`. That is correct and it used to be
+   * invisible, because the front end's own emitter answered anyway -- so a test could ask what
+   * a lone resistor compiles to and be given a line about a circuit that does not exist.
+   *
+   * No ground is needed: with none declared the compiler picks the largest net as node 0 and
+   * says so in its notes.
+   */
+  async closeCircuitAround(
+    part: BlockRef,
+    ports: { p: string; n: string } = { p: "p", n: "n" },
+  ): Promise<BlockHandle> {
+    // Both are placed rather than nudged. A relative move is measured from wherever the
+    // inserter happened to drop the part, which on the first attempt at this put the source's
+    // left terminal on the canvas border, where a drag starts on nothing: 0 wires, and a
+    // failure that reads like the wiring is broken. Fractional placement is inset from the
+    // edges by `canvasPoint`, so both blocks keep their terminals on screen.
+    await this.place(part, 0.45, 0.25);
+    const source = await this.add("source.voltage.dc", 0.45, 0.72);
+    await this.wire({ block: source, port: "p" }, { block: part, port: ports.p });
+    await this.wire({ block: part, port: ports.n }, { block: source, port: "n" });
+    return source;
   }
 
   /** A parameter as the saved document records it. */

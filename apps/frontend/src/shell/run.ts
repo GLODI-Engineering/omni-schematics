@@ -29,7 +29,7 @@
  */
 import { compileSchematic, initEngine } from "../engine/engine";
 import { getWebviewInit, postToHost } from "../ipc/vscode-host";
-import { detectAnalysisTypeFromNetlist } from "../netlist/generate";
+import { detectAnalysisTypeFromNetlist } from "../netlist/detect-analysis-type";
 import { runCodeBlocksFor } from "../netlist/run-code-blocks";
 import { publishCompilerNotes } from "../problems/compiler-notes";
 import { publishRunEvents } from "../problems/run-events";
