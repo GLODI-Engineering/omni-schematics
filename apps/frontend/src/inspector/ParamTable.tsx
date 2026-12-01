@@ -1,5 +1,9 @@
 import { useState } from "react";
+
+import type { Engine } from "@gensim/gsim-wasm/compile";
+import { resolveParams } from "@gensim/gsim-wasm/compile";
 import type { ParamEntry } from "../model/types";
+import { resolveSheetParams, useParamEngine } from "../params/readout";
 import { ParamRowEditor } from "./ParamRowEditor";
 
 export interface ParamTableEntry {
@@ -16,57 +20,39 @@ interface Props {
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-function isIdentifier(v: string | number | undefined): v is string {
-  return typeof v === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v);
-}
-
-function buildDepsMap(rows: ParamTableEntry[]): Record<string, string | null> {
-  const deps: Record<string, string | null> = {};
-  for (const row of rows) {
-    deps[row.name] = isIdentifier(row.value) ? row.value : null;
-  }
-  return deps;
-}
-
-function findCycle(deps: Record<string, string | null>, startName: string): string[] | null {
-  const path: string[] = [startName];
-  const seen = new Set<string>([startName]);
-
-  let current = deps[startName];
-  while (current !== null && current !== undefined) {
-    if (current === startName) {
-      path.push(current);
-      return path;
-    }
-    if (seen.has(current)) {
-      return null;
-    }
-    seen.add(current);
-    path.push(current);
-    current = deps[current] ?? null;
-  }
-  return null;
-}
-
-function checkCycle(
+/**
+ * Why this edit cannot stand, in the compiler's own words — or `null` if it can.
+ *
+ * This used to be `checkCycle`: a dependency map built with
+ * `/^[A-Za-z_][A-Za-z0-9_]*$/` and a walk over it. An expression is not an identifier, so
+ * `{a + 1}` contributed no edge, and a cycle written that way was **committed to the sheet with
+ * no error shown** — measured in omni#330, which also recorded that the engine refuses the same
+ * table. The user was told at Run, by the compiler, about an edit this panel had accepted
+ * without comment.
+ *
+ * Following `{...}` dependencies means parsing §5.2, and since omni#329 the editor does not do
+ * that. `resolveParams` answers over the table as it *would be* after this edit, which makes
+ * this neither cycle-specific nor a second opinion: `{3 + }`, a reference to nothing, and a
+ * value §5.1 gives no meaning to are all refused here, with the message the compile would give.
+ *
+ * `null` while the engine is still loading. The alternative is a hand-written guard for that
+ * window, which is the thing being deleted — and an edit that slips through is still refused at
+ * Run, which is where it was refused before this function existed at all.
+ */
+function refusalFor(
+  engine: Engine | null,
   rows: ParamTableEntry[],
   name: string,
-  newValue: string | number,
+  value: string | number,
 ): string | null {
-  const simulated = rows.map((r) => (r.name === name ? { ...r, value: newValue } : r));
-  const deps = buildDepsMap(simulated);
-  const cycle = findCycle(deps, name);
-  return cycle ? `Param cycle: ${cycle.join(" -> ")}` : null;
-}
-
-function buildResolvedParams(rows: ParamTableEntry[]): Record<string, number> {
-  const result: Record<string, number> = {};
-  for (const row of rows) {
-    if (typeof row.value === "number") {
-      result[row.name] = row.value;
-    }
-  }
-  return result;
+  if (engine === null) return null;
+  const simulated = rows.map((row) => (row.name === name ? { ...row, value } : row));
+  const readout = resolveParams(
+    engine,
+    simulated.map((row) => ({ name: row.name, value: row.value })),
+    {},
+  );
+  return readout.params[name]?.refused ?? null;
 }
 
 // ── row state ─────────────────────────────────────────────────────────────────
@@ -89,6 +75,7 @@ type RowState = CommittedRow | PendingRow;
 // ── component ─────────────────────────────────────────────────────────────────
 
 export function ParamTable({ params = [], onChange }: Props) {
+  const engine = useParamEngine();
   const [rows, setRows] = useState<RowState[]>(() =>
     params.map(
       (p): CommittedRow => ({
@@ -101,7 +88,14 @@ export function ParamTable({ params = [], onChange }: Props) {
   );
 
   const committedRows = rows.filter((r): r is CommittedRow => r.kind === "committed");
-  const resolvedParams = buildResolvedParams(committedRows.map((r) => r.entry));
+  // The engine resolves the table these rows show beside each other, so a row written
+  // `{Rload / 2}` reads as a number here exactly as it will on a card. The local version of
+  // this kept only the rows that were already numbers, so every expression in the table read
+  // as nothing beside every other.
+  const resolvedParams = resolveSheetParams(
+    engine,
+    committedRows.map((r) => r.entry),
+  );
 
   function emitChange(committed: CommittedRow[]) {
     onChange?.(committed.map((r) => ({ ...r.entry })));
@@ -168,12 +162,13 @@ export function ParamTable({ params = [], onChange }: Props) {
     const row = committed[index];
     if (!row) return;
 
-    const cycleError = checkCycle(
+    const refusal = refusalFor(
+      engine,
       committed.map((r) => r.entry),
       row.entry.name,
       value,
     );
-    if (cycleError) {
+    if (refusal) {
       setRows((prev) => {
         const cIdx = prev.findIndex(
           (r): r is CommittedRow => r.kind === "committed" && r.entry.name === row.entry.name,
@@ -183,7 +178,7 @@ export function ParamTable({ params = [], onChange }: Props) {
         next[cIdx] = {
           ...(next[cIdx] as CommittedRow),
           entry: { ...(next[cIdx] as CommittedRow).entry, value },
-          valueError: cycleError,
+          valueError: refusal,
         };
         return next;
       });
