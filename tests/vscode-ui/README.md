@@ -37,6 +37,18 @@ schematic and checks the canvas actually gained a block that rendered, with no c
 error. It is the broad net: one catalogue entry whose symbol throws, or whose insert
 silently does nothing, fails the run and names itself.
 
+**`param-table.mjs`** is the one scenario that exists because the panel it drives had **no
+way in** (#333). The drawer hosting the whole `.PARAM` editor was mounted and listening for an
+event nothing dispatched, so a sheet's parameters could only be written by hand-editing the
+JSON — and #330's fix to that same panel could not be driven in a real window at all. It opens
+the drawer from the command palette and then checks the numbers rather than the chrome: a sheet
+declaring `Rload = 1000`, `Rhalf = {Rload / 2}` and a deliberately broken `Rbad` must show
+`Rhalf` as **500**, must keep showing `Rload` and `Rhalf` even though `Rbad` cannot resolve
+(gsim-core#106's tolerant readout, which a compile cannot do — the same run asks the compiler
+for the deck and gets a refusal naming `Rbad`), and once `Rbad` is repaired **in the drawer**
+the deck must stamp `R1` at 500. It also opens the Keyboard Shortcuts dialog, the other door
+#333 added.
+
 **`operating-point.mjs`** asks for an operating point on a 10 V source across two
 1 kΩ resistors and asserts the **numbers** — 5 V at the midpoint, 5 mA through the
 source — not that a container appeared. A structural check would have passed against
