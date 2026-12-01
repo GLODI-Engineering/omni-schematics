@@ -148,10 +148,18 @@ a reason this test is not about.
 
 Its first two steps exist to stop the third passing for the wrong reason — that the workbench
 really is dark, and that nothing has stored a theme choice. Checked by neutralising the fix:
-with the pre-#221 boot restored it reports 2/4, naming `data-theme is "light" while the
-workbench is dark`. The fourth step covers the other half of the rule, that a choice which
-*was* recorded still outranks the workbench; it writes the key directly, because
-`view.toggle-theme` is handled but unreachable (#322), so there is no gesture to drive.
+with the pre-#221 boot restored it reports **1/5** — only "VS Code says it is dark" survives —
+and names `data-theme is "light" while the workbench is dark`. Four of the five steps are
+sensitive to that one line, including the toggle: once boot has written `light`, toggling a
+*dark* workbench's canvas produces `dark`, so even the override step fails.
+
+The last two cover the other half of the rule — that a choice which *was* made outranks the
+workbench. The fourth opens the command palette with `Ctrl+.`, types "Toggle canvas theme" and
+presses Enter, then checks both that `data-theme` flipped **and** that the choice was recorded;
+the fifth relaunches and checks it survived. Until #322 that step had to write
+`gensim.ui.theme.v1` itself, because `view.toggle-theme` was handled by `App.tsx` and listed
+nowhere, so nothing could reach it — which meant the override half of the rule had never once
+been exercised by a user action.
 
 **`code-block-reports.mjs`** is the one that proves a block can **report** at all (#304).
 `gsim_watch` and `gsim_event` are reachable only through `gsim_cscript.h`, which ships beside

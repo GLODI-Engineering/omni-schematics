@@ -123,13 +123,35 @@ await step("the webview follows it instead of defaulting to light", () => {
 
 // --- a choice that *was* made still wins --------------------------------------
 
-await step("a stored choice survives a reload and outranks the workbench", async () => {
-  // Written directly, and said plainly: `view.toggle-theme` is handled but
-  // nothing can invoke it (#322), so there is no user gesture to drive here.
-  // This covers the other half of the precedence rule — that a choice which
-  // *has* been recorded is still honoured — without pretending a toggle was
-  // clicked.
-  await frame.evaluate(() => globalThis.localStorage?.setItem("gensim.ui.theme.v1", "light"));
+await step("the palette can toggle the theme, which is what records a choice", async () => {
+  // Driven through the command palette, not by writing the key. Until #322 this
+  // step had to write `gensim.ui.theme.v1` itself, because `view.toggle-theme`
+  // was handled by `App.tsx` and listed nowhere, so no gesture could reach it —
+  // which also meant the override half of the precedence rule had never once
+  // been exercised by a user action.
+  await frame.locator("body").click({ position: { x: 400, y: 300 } });
+  await frame.press("body", "Control+.");
+  const search = frame.getByPlaceholder("Search commands");
+  await search.waitFor({ state: "visible", timeout: 10000 });
+  await search.fill("Toggle canvas theme");
+  await search.press("Enter");
+  await frame.page().waitForTimeout(600);
+
+  const after = await readTheme(frame);
+  if (after.dataTheme !== "light") {
+    throw new Error(
+      `toggling a dark canvas should give light; data-theme is ${JSON.stringify(after.dataTheme)}`,
+    );
+  }
+  if (after.stored !== "light") {
+    throw new Error(
+      `the toggle should record the choice; stored is ${JSON.stringify(after.stored)}`,
+    );
+  }
+  return "palette -> data-theme=light, stored=light";
+});
+
+await step("that choice survives a reload and outranks the workbench", async () => {
   await app.close();
 
   ({ app, win } = await launchVSCode({ S, REPO, file: doc, profile: "theme" }));
