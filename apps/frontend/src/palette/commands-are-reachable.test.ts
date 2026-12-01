@@ -30,15 +30,12 @@ const SRC = join(HERE, "..");
 const HANDLER = join(SRC, "App.tsx");
 
 /**
- * Handlers with no way in, each one a decision rather than a wiring job — see #326. The list is
- * explicit so that a *new* unreachable handler fails this test instead of joining a silent
- * majority, and it is meant to shrink to nothing.
+ * Handlers with no way in. #326 emptied it: the Label tool and the netlist import were wired to
+ * palette entries, and the buck inserter was deleted with its module. It stays here, empty, so
+ * that a *new* unreachable handler fails this test instead of joining a silent majority — and
+ * so that re-parking one is a visible edit rather than a quiet omission.
  */
-const KNOWN_UNREACHABLE = new Set([
-  "canvas.tool-label", // a Label tool, if the tool behind it exists
-  "examples.insert-buck", // a development shortcut the bundled examples superseded
-  "file.import-netlist", // host-file-actions.test.ts asserts the host router returns false for it
-]);
+const KNOWN_UNREACHABLE = new Set<string>([]);
 
 /** Every `.ts`/`.tsx` under `src/`, except the handler itself and test files. */
 function sourceFiles(dir: string): string[] {

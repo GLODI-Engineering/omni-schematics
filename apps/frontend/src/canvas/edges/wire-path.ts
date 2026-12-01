@@ -15,7 +15,7 @@ export function buildWirePoints(
 /**
  * FE-156: a wire's stored waypoints are computed independently of whatever
  * ReactFlow reports as the connected nodes' actual handle position (e.g.
- * insertBuckSchematic()'s own getMetadataPortCenters() math vs ReactFlow's
+ * a schematic builder's own getMetadataPortCenters() math vs ReactFlow's
  * rendered handle) — the two rarely land on the *exact* same pixel, off by
  * a few px even for a perfectly valid, intentionally-orthogonal wire. Before
  * this tolerance, that trivial mismatch flipped `isOrthogonalPolyline` to

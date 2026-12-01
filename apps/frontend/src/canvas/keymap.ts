@@ -26,6 +26,20 @@ export const keyBindings: KeyBinding[] = [
   { id: "file.export", label: "Export current model", chord: "Ctrl+Shift+E", contexts: ["global"] },
   { id: "file.close", label: "Close current model", chord: "Ctrl+W", contexts: ["global"] },
   { id: "file.print", label: "Print", chord: "Ctrl+P", contexts: ["global"] },
+  {
+    id: "file.import-netlist",
+    // #326: wired rather than deleted, because the handler behind it is a finished feature and
+    // not a stub. It loads a .cir/.sp/.net from disk as the direct-netlist override for the next
+    // Run, clears any stuck run first, records it in the recent list and switches to the Netlist
+    // tab; `shell/run.ts` has a whole branch that sends that text to the solver instead of
+    // compiling the sheet. The one test that mentions the id asserts the *host* file-action
+    // router returns false for it, which reads like evidence of reachability and is the
+    // opposite. Palette-only: every chord in this namespace is taken by something done far
+    // more often.
+    label: "Import SPICE netlist…",
+    chord: "",
+    contexts: ["global"],
+  },
   { id: "file.switch-tab", label: "Switch tab", chord: "Ctrl+Shift+Tab", contexts: ["global"] },
   { id: "clipboard.cut", label: "Cut", chord: "Ctrl+X", contexts: ["global"] },
   { id: "clipboard.copy", label: "Copy", chord: "Ctrl+C", contexts: ["global"] },
@@ -191,6 +205,16 @@ export const keyBindings: KeyBinding[] = [
   {
     id: "canvas.tool-wire",
     label: "Activate Wire tool",
+    chord: "",
+    contexts: ["canvas"],
+  },
+  {
+    id: "canvas.tool-label",
+    // #326: the tool behind this is real and already works — `WireEdge` opens an inline name
+    // editor when a wire is clicked in label mode, and the schematic toolbar has a Label button
+    // that switches to it. Only the command id was orphaned, so this is the Wire tool's entry
+    // with one word changed, which is what the Label tool should have had all along.
+    label: "Activate Label tool",
     chord: "",
     contexts: ["canvas"],
   },
