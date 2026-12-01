@@ -276,7 +276,8 @@ without it.**
 `gsim_event` — a C block reporting into the same log a rule writes to. The ABI for it is
 settled and shipped (the header declares it and checks for the engine's null pointer), so
 a source that calls it builds and runs today and simply says nothing. And the Marketplace
-listing, which is waiting on an account matter rather than on anything technical.
+listing, which waits on the repository owner's publisher token rather than on anything
+technical.
 
 ## 2026-11-28 — Omni Schematics (0.12.0)
 
