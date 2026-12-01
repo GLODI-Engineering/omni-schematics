@@ -3,11 +3,11 @@
   "crate": {
     "path": "crates/waveform-store",
     "name": "gs-waveform-store",
-    "version": "0.1.0",
-    "source_digest": "54f69ce1f75b585c85a413ac321e95518ecd47b7f888d91cf84d5af6d8ffe3b1",
+    "version": "0.1.1",
+    "source_digest": "fc8b87914fb1a4c28fe575bba0d544f578f843f1df72dab5aa459bc4cf6c354c",
     "sources": {
-      "Cargo.toml": "99c07abeeaf154cdb779e015b150e7799c838e1658d954f3d4d71f3cc16ed4c5",
-      "Cargo.lock": "faf006021973660d37990d49a37dc2dc325ee5ed7b541739f58aa15c3495ea6c",
+      "Cargo.toml": "c5614d7b3e1e93608502f435b585f6fe6fce352305f8dc8b4c7ad65df5803a2d",
+      "Cargo.lock": "d32f0c3bde2149d63d5e876043bd9544a50bd61f40e2713b109a39668cf15688",
       "src/bin/scale.rs": "cb2fb68e8e91f53b2ff910de941b67938bd199ce8a20690cb5d65b680b5c8d3c",
       "src/decimate.rs": "603858139080fbf4281e73fcb0c4806c5ee66f053775581c72fc0854239d7b99",
       "src/lib.rs": "0531e62a4ff76ad05d5142f1e709194da41bdbf3e59e27a6977e88de7ca393c8",

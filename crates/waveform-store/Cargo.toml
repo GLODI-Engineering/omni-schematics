@@ -1,6 +1,6 @@
 [package]
 name = "gs-waveform-store"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 description = "Reads a .gsim_sim_result and serves decimated windows of its signals. One implementation, compiled natively for the server and to WebAssembly for the viewer, so both decimate the same way."
