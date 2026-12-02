@@ -52,7 +52,9 @@ of conducting devices never once differed, and the device currents agreed to 4.4
 
 ### A terminal that measures nothing is refused by name
 
-`gsim-core` 0.16.0. A `converter.phys2sig` drawn with a physical terminal that stamps nothing
+The engine in this package is
+[gsim-core 0.16.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.16.0).
+A `converter.phys2sig` drawn with a physical terminal that stamps nothing
 into the system used to compile to a netlist that measured a net the solver did not have. A
 physical port drawn as a terminal has to mean one of two things — a measurement of a net
 something else stamps into, or a named driver read back by name — and the compiler now says so
