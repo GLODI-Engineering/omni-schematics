@@ -40,6 +40,14 @@ export const keyBindings: KeyBinding[] = [
     chord: "",
     contexts: ["global"],
   },
+  {
+    id: "file.clear-imported-netlist",
+    // #340: the import had no undo. The Netlist tab offered one and VS Code never renders that
+    // tab, so in the shipped editor an imported deck overrode the sheet until a reload.
+    label: "Clear the imported netlist",
+    chord: "",
+    contexts: ["global"],
+  },
   { id: "file.switch-tab", label: "Switch tab", chord: "Ctrl+Shift+Tab", contexts: ["global"] },
   { id: "clipboard.cut", label: "Cut", chord: "Ctrl+X", contexts: ["global"] },
   { id: "clipboard.copy", label: "Copy", chord: "Ctrl+C", contexts: ["global"] },
