@@ -11,6 +11,7 @@ import { loadCatalogFromManifest } from "./library/catalog";
 import { createBlockFromMetadata } from "./library/insert";
 import { registerLibraryActivity } from "./library/register";
 import type { ModelDocument, ParamValue } from "./model/types";
+import { ImportedNetlistBanner } from "./netlist/ImportedNetlistBanner";
 import { registerNetlistTab } from "./netlist/register";
 import { registerOutputSurface } from "./output/register";
 import { CommandPalette } from "./palette/CommandPalette";
@@ -120,7 +121,7 @@ function importNetlistFromDisk(): void {
       // that has nothing to do with the netlist now loaded, with no way to
       // clear it short of a full reload.
       useIpcStore.getState().resetForNewModel();
-      useIpcStore.getState().setImportedNetlist(text);
+      useIpcStore.getState().setImportedNetlist(text, file.name);
       useIpcStore.getState().setLastNetlist(text);
       useIpcStore.getState().setActiveEditorTab("core.netlist");
       recordRecentNetlist(file.name, text);
@@ -273,6 +274,20 @@ function handleAction(actionId: string, event?: KeyboardEvent): void {
     case "file.import-netlist":
       importNetlistFromDisk();
       break;
+    case "file.clear-imported-netlist": {
+      // Says something either way: silence here would be indistinguishable from the command
+      // not being wired, which is the defect this whole family keeps producing.
+      const had = useIpcStore.getState().importedNetlist !== null;
+      useIpcStore.getState().setImportedNetlist(null);
+      useToastStore
+        .getState()
+        .pushToast(
+          had
+            ? "Cleared the imported netlist — Run uses this sheet again."
+            : "No netlist was imported.",
+        );
+      break;
+    }
     case "canvas.tool-wire":
       ui.setCanvasTool("wire");
       break;
@@ -1339,6 +1354,7 @@ export default function App() {
   // registry had the tabs the whole time; nothing rendered them.
   const hostedByVsCode = getWebviewInit() !== null;
   const activeEditorTabId = useIpcStore((state) => state.activeEditorTabId);
+  const importedNetlist = useIpcStore((state) => state.importedNetlist);
   const surfaceId = hostedByVsCode ? "core.schematic" : activeEditorTabId;
   const tabs = listEditorTabs();
   const ActiveSurface =
@@ -1365,7 +1381,12 @@ export default function App() {
         <MainToolbar onAction={handleAction} />
         <div className="app-main">
           <main className="canvas-slot" aria-label="Canvas">
-            <div className="canvas-surface">
+            <div
+              className={
+                importedNetlist === null ? "canvas-surface" : "canvas-surface has-override"
+              }
+            >
+              <ImportedNetlistBanner />
               <div className="canvas-surface__body">{ActiveSurface ? <ActiveSurface /> : null}</div>
             </div>
             {modalStack.includes("quick-insert") ? (

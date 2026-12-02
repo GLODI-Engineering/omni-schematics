@@ -101,6 +101,47 @@ textarea:focus-visible {
   backdrop-filter: blur(8px);
 }
 
+/* The imported-netlist override's banner (#340). The row only exists when the banner does, so
+   a sheet with no override keeps the single full-height row it always had. */
+.canvas-surface.has-override {
+  grid-template-rows: auto 1fr;
+}
+
+.imported-netlist-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--vscode-panel-border, rgb(127 127 127 / 25%));
+  background: var(--vscode-inputValidation-warningBackground, #fef3c7);
+  color: var(--vscode-inputValidation-warningForeground, var(--vscode-foreground, #713f12));
+  border-radius: 10px 10px 0 0;
+}
+
+.imported-netlist-banner__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.imported-netlist-banner__clear {
+  flex-shrink: 0;
+  padding: 2px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  color: inherit;
+  border: 1px solid var(--vscode-panel-border, rgb(127 127 127 / 45%));
+  border-radius: 4px;
+  background: var(--vscode-button-secondaryBackground, rgb(255 255 255 / 55%));
+}
+
+.imported-netlist-banner__clear:hover {
+  background: var(--vscode-button-secondaryHoverBackground, rgb(255 255 255 / 85%));
+}
+
 .canvas-surface__body {
   display: flex;
   flex-direction: column;

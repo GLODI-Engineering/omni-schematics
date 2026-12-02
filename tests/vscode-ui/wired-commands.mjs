@@ -24,6 +24,9 @@ import { fileURLToPath } from "node:url";
  * | choosing it switches the canvas | `data-canvas-tool` becomes `label` |
  * | the palette offers the netlist import | by label |
  * | choosing it asks for a file | the editor really opens a file chooser |
+ * | the deck is taken | the editor reports the import, by file name |
+ * | the override is visible | a banner names the deck Run will send instead (#340) |
+ * | the override can be cleared | from the palette, and the sheet compiles again |
  * | the chosen deck is what Run would send | the Netlist tab holds the imported text |
  */
 import { launchVSCode } from "./vscode.mjs";
@@ -55,7 +58,7 @@ writeFileSync(
 );
 
 const doc = join(S, "ws", "wired-commands.gsim_sch");
-copyFileSync(join(HERE, "fixtures", "param-table.gsim_sch"), doc);
+copyFileSync(join(HERE, "fixtures", "wired-commands.gsim_sch"), doc);
 
 // A deck the import step can choose. Deliberately not the sheet on screen, so that finding its
 // text in the Netlist tab cannot be the compiler's output by coincidence.
@@ -185,6 +188,47 @@ await step("choosing it asks for a file, and the file is taken", async () => {
   if (!said) throw new Error("the editor never reported an import");
   if (!said.includes("imported.cir")) throw new Error(`the import names the wrong file: ${said}`);
   return said;
+});
+
+await step("the override says so on screen, and names the deck", async () => {
+  // #340: before this the only things that said the sheet had been superseded were a toast,
+  // gone in seconds, and the Netlist tab's header — which VS Code never renders, because the
+  // hosted surface is pinned to `core.schematic`. What was left was a schematic that is no
+  // longer what Run simulates.
+  const banner = await canvas.evaluate(() => {
+    const el = document.querySelector('[data-testid="imported-netlist-banner"]');
+    return el ? (el.textContent ?? "").replace(/\s+/g, " ").trim() : null;
+  });
+  await shot("07-banner");
+  if (!banner) throw new Error("nothing on screen says the sheet was superseded");
+  if (!banner.includes("imported.cir"))
+    throw new Error(`the banner does not name the deck: ${banner}`);
+  return banner;
+});
+
+await step("clearing it from the palette gives the sheet back", async () => {
+  const listed = await openPalette("Clear the imported netlist");
+  if (!listed.some((l) => (l || "").includes("Clear the imported netlist"))) {
+    throw new Error(`not listed: ${listed.join(" | ")}`);
+  }
+  await win.keyboard.press("Enter");
+  await win.waitForTimeout(1200);
+  await shot("08-cleared");
+  const stillThere = await canvas.evaluate(() =>
+    Boolean(document.querySelector('[data-testid="imported-netlist-banner"]')),
+  );
+  if (stillThere) throw new Error("the banner survived the clear");
+  // And the proof that it is not only the banner that went: the compiler is asked for the
+  // sheet again, and answers for it.
+  const out = await canvas.evaluate(async () => {
+    const door = globalThis.__gensim_netlist;
+    return typeof door === "function" ? await door() : { text: "", errors: ["no harness door"] };
+  });
+  if (out.errors?.length)
+    throw new Error(`the sheet does not compile again: ${out.errors.join("; ")}`);
+  const line = out.text.split("\n").find((l) => /^R/.test(l.trim()));
+  if (!line) throw new Error(`no resistor card in the deck:\n${out.text}`);
+  return `sheet compiles again: ${line.trim()}`;
 });
 
 const failed = steps.filter((s) => !s.ok);

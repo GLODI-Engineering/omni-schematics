@@ -34,10 +34,15 @@ export interface IpcStoreState {
   lastNetlist: string | null;
   /**
    * When set, triggerRun() sends this text directly instead of generating a
-   * netlist from the schematic. Set by File > Import SPICE netlist…; cleared
-   * from the Netlist tab.
+   * netlist from the schematic. Set by File > Import SPICE netlist…, cleared by
+   * `file.clear-imported-netlist` or the banner the override now shows (#340).
    */
   importedNetlist: string | null;
+  /**
+   * What the imported deck was called, so the override can say which file superseded the
+   * sheet rather than only that one did. Null whenever `importedNetlist` is.
+   */
+  importedNetlistName: string | null;
   setPending: (id: string, request: PendingRequest) => void;
   clearPending: (id: string) => void;
   setLastManifest: (manifest: SimulationManifest | null) => void;
@@ -48,7 +53,7 @@ export interface IpcStoreState {
   setActiveEditorTab: (id: string) => void;
   setRunStartedAt: (at: number | null) => void;
   setLastNetlist: (netlist: string | null) => void;
-  setImportedNetlist: (netlist: string | null) => void;
+  setImportedNetlist: (netlist: string | null, name?: string | null) => void;
   /**
    * Called from file/file-ops.ts on New/Open/Open-by-id. Simulation state
    * (the run in flight, the manifest, the netlist, the problems) belongs to
@@ -76,6 +81,7 @@ export const useIpcStore = create<IpcStoreState>((set) => ({
   runStartedAt: null,
   lastNetlist: null,
   importedNetlist: null,
+  importedNetlistName: null,
   setPending: (id, request) => {
     set((state) => {
       const pendingIds = new Map(state.pendingIds);
@@ -114,8 +120,10 @@ export const useIpcStore = create<IpcStoreState>((set) => ({
   setLastNetlist: (lastNetlist) => {
     set({ lastNetlist });
   },
-  setImportedNetlist: (importedNetlist) => {
-    set({ importedNetlist });
+  setImportedNetlist: (importedNetlist, name = null) => {
+    // The name goes with the text: clearing one must never leave the other behind, or the
+    // banner would name a deck that is no longer overriding anything.
+    set({ importedNetlist, importedNetlistName: importedNetlist === null ? null : name });
   },
   resetForNewModel: () => {
     set({
@@ -123,6 +131,7 @@ export const useIpcStore = create<IpcStoreState>((set) => ({
       lastManifest: null,
       lastNetlist: null,
       importedNetlist: null,
+      importedNetlistName: null,
       dcOpTable: null,
       problems: [],
     });

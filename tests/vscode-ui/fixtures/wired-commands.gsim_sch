@@ -1,0 +1,133 @@
+{
+  "schema_version": 2,
+  "model": {
+    "id": "wired-commands",
+    "name": "wired-commands",
+    "grid": 10,
+    "params": [
+      {
+        "name": "Rload",
+        "value": 1000,
+        "unit": "Ohm",
+        "doc": "load resistance"
+      },
+      {
+        "name": "Rhalf",
+        "value": "{Rload / 2}",
+        "unit": "Ohm",
+        "doc": "half the load"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "V1",
+        "type": "source.voltage.dc",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          100,
+          200
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "V": 10
+        },
+        "ic": {}
+      },
+      {
+        "id": "R1",
+        "type": "passive.resistor",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          240,
+          160
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "R": "{Rhalf}"
+        },
+        "ic": {}
+      },
+      {
+        "id": "GND",
+        "type": "routing.ground",
+        "paradigm": "routing",
+        "domain": "physical-electrical",
+        "fidelity": "n_a",
+        "position": [
+          240,
+          320
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {}
+      }
+    ],
+    "wires": [
+      {
+        "id": "w1",
+        "from": {
+          "block": "V1",
+          "port": "p"
+        },
+        "to": {
+          "block": "R1",
+          "port": "p"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w2",
+        "from": {
+          "block": "R1",
+          "port": "n"
+        },
+        "to": {
+          "block": "GND",
+          "port": "p"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": "OUT",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w3",
+        "from": {
+          "block": "V1",
+          "port": "n"
+        },
+        "to": {
+          "block": "GND",
+          "port": "p"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      }
+    ],
+    "lines": [],
+    "nets": [],
+    "simulation": {
+      "analyses": [
+        {
+          "id": "tran",
+          "type": "TRAN",
+          "t_end": 0.005,
+          "t_step": 1e-05
+        }
+      ]
+    },
+    "metadata": {}
+  }
+}

@@ -63,7 +63,7 @@ export function recordRecentNetlist(name: string, text: string): void {
  */
 export function openRecentNetlist(entry: RecentNetlistEntry): void {
   useIpcStore.getState().resetForNewModel();
-  useIpcStore.getState().setImportedNetlist(entry.text);
+  useIpcStore.getState().setImportedNetlist(entry.text, entry.name);
   useIpcStore.getState().setLastNetlist(entry.text);
   useIpcStore.getState().setActiveEditorTab("core.netlist");
   recordRecentNetlist(entry.name, entry.text);
