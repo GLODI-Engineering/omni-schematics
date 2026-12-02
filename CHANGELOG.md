@@ -1,5 +1,91 @@
 # Changelog
 
+## 2026-12-02 — Omni Schematics (0.16.0)
+
+**The editor stops advertising doors that are not there.**
+
+Four things a user meets by pressing a key were not there at all. None of them was subtle once
+looked for; all four had survived because nothing looks from the side they were missing from.
+
+### The bottom panel could not be opened
+
+`F7` did nothing. So did **Toggle bottom panel** from the command palette. Output and Problems
+were reachable only *after* a Run, because a run is what happened to focus a tab that exists:
+`activeBottomTabId` defaulted to `core.waveform`, which is an **editor** tab, and nothing ever
+registered a bottom-panel component for it. `BottomPanel` renders nothing when the active id has
+no registration — and that `null` took the tab strip with it, so there was nothing to click
+across to either.
+
+### The schematic toolbar vanished
+
+Importing a netlist, reopening a recent one, or pressing `Ctrl+Shift+Tab` moved the editor-tab
+id. The shell pins what it *draws* to the schematic when VS Code hosts it, because VS Code owns
+the tab strip — but the toolbar followed the id instead. The schematic stayed on screen with
+Select / Wire / Label / Text / Pan and the transforms silently gone, and nothing brought them
+back.
+
+### The `.PARAM` editor had no door
+
+The drawer that holds the whole sheet-parameter editor was mounted and listening for an event
+**nothing dispatched**. A sheet's parameters — the thing every `{Rload / 2}` refers to — could
+only be written by hand-editing the `.gsim_sch` as JSON. It and the Keyboard Shortcuts list are
+now palette commands; the Shortcuts list is kept rather than deleted because VS Code genuinely
+cannot answer *"what does this canvas chord do?"*: the extension forwards 28 chords and all 28
+appear in its shortcuts editor under one title, while the other ~75 never reach VS Code at all.
+
+An About dialog went instead. It was unreachable for the same reason, announced the pre-rename
+product name, and VS Code's Extensions view already states the installed version.
+
+### Three command ids nothing could invoke
+
+The Label tool and `Import SPICE netlist…` are reachable from the palette. Both were finished
+features with no way in — the importer has a whole branch in the run path that sends the deck to
+the solver verbatim. A buck-schematic inserter was deleted instead: ungated, duplicating the
+bundled `buck_converter` example, which opens through a real VS Code command and is held to its
+generator by CI.
+
+### An imported deck says so, and can be undone
+
+Importing a SPICE netlist makes the next Run simulate **that deck instead of the sheet**. Two
+things said so and neither reached the user: a toast, gone in seconds, and the Netlist tab's
+header — which this host never renders. That header also held the only way to clear the
+override, so an imported deck superseded the sheet until the editor was reloaded.
+
+A banner now sits above the canvas naming the deck, with **Use the sheet again** beside it, and
+`Clear the imported netlist` does the same from the palette.
+
+### A broken parameter is marked when the sheet opens
+
+The `.PARAM` table refused a value you **typed** and said nothing about one it **loaded**. A
+sheet opened with an unresolvable parameter showed it as an ordinary row — no marker, no
+message, and no value either. The engine's sentence was computed on every render and thrown
+away. It is shown now, on the row, in the engine's own words.
+
+### The engine
+
+Rebuilt from
+[gsim-core 0.15.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.15.0), which
+carries two fixes to the signal/physical boundary:
+
+- a `converter.phys2sig` **measures the node you wire it to**. It had no input terminal, so its
+  measurement point was a net name typed by hand — while the compiler is the thing that invents
+  net names. It draws a terminal now, and the wire resolves into `node=<net>`.
+- a `converter.sig2phys` output wired into a real circuit node is **refused**. It stamps nothing
+  into the solver, so such a net had no driver and KCL solved it to a silently wrong `0`: the
+  drawn gate drive was absent from the circuit and the run reported numbers anyway.
+
+The second is a behaviour change worth stating plainly: **a sheet that wired a `sig2phys` into a
+circuit used to compile and now does not.** That it compiled to a wrong circuit is the point of
+the fix.
+
+Every bundled example recompiles byte-identically through 0.15.0 — the five recorded netlists
+differ from 0.13.0's by their version stamp alone.
+
+Install: the `.vsix` below, plus a `general-simulator` binary — v0.15.0 or newer recommended.
+
+The Marketplace is still not published to. That needs the `gensim` publisher's token, which is a
+credential and a decision belonging to the repository owner.
+
 ## 2026-12-01 — Omni Schematics (0.15.0)
 
 **The editor stops keeping its own answers.**
