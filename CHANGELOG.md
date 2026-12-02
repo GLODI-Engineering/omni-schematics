@@ -1,5 +1,63 @@
 # Changelog
 
+## 2026-12-02 — Omni Schematics (0.17.0)
+
+**A solver that stops re-deriving the step before it, and a refusal that gained a name.**
+
+This release is almost entirely about what runs *under* the editor. The engine and the solver
+both moved, and between them a transient simulation of a switching converter now takes between a
+half and a fifth of the time it did.
+
+### The simulation is 2.5x to 5.1x faster
+
+`general-simulator` 0.16.0, measured on the same machine with a fixed 10 ns step:
+
+| deck | 0.15.0 | 0.16.0 | |
+|---|---|---|---|
+| three buck legs — order 12, 6 devices, 200k steps | 8.98 s | **3.65 s** | **2.5x** |
+| twelve legs — order 48, 24 devices, 50k steps | 32.0 s | **6.33 s** | **5.1x** |
+
+Four changes, and none of them made the arithmetic faster — each stopped *repeating* work:
+
+- The symbolic nodal-analysis system was rebuilt on **every step**, although its only
+  time-varying input is the gate states. It is now rebuilt when a gate moves.
+- A step solved the same matrix `d + 1` times, once per piecewise-linear device, each a complete
+  Gauss-Jordan elimination that rediscovered the pivots the one before had just worked out. It is
+  now factored once and substituted per device.
+- The trapezoidal step needs the sources at `t - dt` as well as at `t`, and was asking for a
+  **second full evaluation** of the whole system to use the source vector of it.
+- The conductance matrices are reused while the symbols they read are unchanged.
+
+The larger deck gains more because the rebuild that dominated scales with the element count.
+
+### The complementarity solve starts from where it finished
+
+Deciding which diodes conduct and which switches block is a complementarity problem, solved once
+per step. It began from "everything blocks" every time — which in a converter is the wrong guess
+on three steps in four, because a freewheel diode conducts for most of a switch-off interval. The
+solver now offers the previous step's answer as a hypothesis and **verifies** it against the
+problem's own conditions, falling back to the full algorithm untouched when it does not hold. It
+holds on 99% of steps of a three-leg deck.
+
+### Simulation results move in the last digits
+
+Worth stating plainly, because it is visible if you diff two runs: results are **not** identical
+to 0.16.0's. The worst relative difference is **2.5e-9**, and it comes from reordered
+arithmetic — an LU with partial pivoting does not round the way the elimination it replaced did.
+For a first-order integrator at a 10 ns step that is about seven orders of magnitude below its
+own truncation error.
+
+What does **not** change is any discrete decision: across 25,827 complementarity solves the set
+of conducting devices never once differed, and the device currents agreed to 4.4e-16.
+
+### A terminal that measures nothing is refused by name
+
+`gsim-core` 0.16.0. A `converter.phys2sig` drawn with a physical terminal that stamps nothing
+into the system used to compile to a netlist that measured a net the solver did not have. A
+physical port drawn as a terminal has to mean one of two things — a measurement of a net
+something else stamps into, or a named driver read back by name — and the compiler now says so
+when it means neither, instead of emitting a netlist whose answer is undefined.
+
 ## 2026-12-02 — Omni Schematics (0.16.0)
 
 **The editor stops advertising doors that are not there.**
