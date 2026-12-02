@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Engine } from "@gensim/gsim-wasm/compile";
 import { resolveParams } from "@gensim/gsim-wasm/compile";
 import type { ParamEntry } from "../model/types";
-import { resolveSheetParams, useParamEngine } from "../params/readout";
+import { resolveSheetParams, sheetParamRefusals, useParamEngine } from "../params/readout";
 import { ParamRowEditor } from "./ParamRowEditor";
 
 export interface ParamTableEntry {
@@ -61,7 +61,6 @@ interface CommittedRow {
   kind: "committed";
   entry: ParamTableEntry;
   nameError: string | null;
-  valueError: string | null;
 }
 
 interface PendingRow {
@@ -82,7 +81,6 @@ export function ParamTable({ params = [], onChange }: Props) {
         kind: "committed",
         entry: { ...p },
         nameError: null,
-        valueError: null,
       }),
     ),
   );
@@ -93,6 +91,19 @@ export function ParamTable({ params = [], onChange }: Props) {
   // this kept only the rows that were already numbers, so every expression in the table read
   // as nothing beside every other.
   const resolvedParams = resolveSheetParams(
+    engine,
+    committedRows.map((r) => r.entry),
+  );
+  // Derived every render, never stored. #338: the refusal used to be computed only inside
+  // `commitValue`, so a declaration that was *already* unresolvable when the sheet opened was
+  // shown as an ordinary row — no marker, no message, and no value either, just the empty
+  // space every resolving row fills with a number. The engine had the sentence the whole time
+  // and this component threw it away.
+  //
+  // Deriving it also fixes it for the lazy engine: `useParamEngine` returns null until the
+  // module lands, and a refusal computed into state on mount would never arrive. This one
+  // appears on the render that follows the engine.
+  const refusals = sheetParamRefusals(
     engine,
     committedRows.map((r) => r.entry),
   );
@@ -134,7 +145,6 @@ export function ParamTable({ params = [], onChange }: Props) {
       kind: "committed",
       entry: newEntry,
       nameError: null,
-      valueError: null,
     };
     const next: RowState[] = [...rows.filter((r) => r.kind !== "pending"), newRow];
     setRows(next);
@@ -178,7 +188,6 @@ export function ParamTable({ params = [], onChange }: Props) {
         next[cIdx] = {
           ...(next[cIdx] as CommittedRow),
           entry: { ...(next[cIdx] as CommittedRow).entry, value },
-          valueError: refusal,
         };
         return next;
       });
@@ -192,7 +201,7 @@ export function ParamTable({ params = [], onChange }: Props) {
         const current = committedCount;
         committedCount++;
         if (current !== index) return r;
-        return { ...r, entry: { ...r.entry, value }, valueError: null };
+        return { ...r, entry: { ...r.entry, value } };
       });
     });
 
@@ -266,7 +275,7 @@ export function ParamTable({ params = [], onChange }: Props) {
                   entry={row.entry as ParamEntry}
                   resolvedParams={resolvedParams}
                   nameError={row.nameError}
-                  valueError={row.valueError}
+                  valueError={refusals[row.entry.name] ?? null}
                   onCommitName={() => {
                     /* committed rows: name editing not supported inline */
                   }}

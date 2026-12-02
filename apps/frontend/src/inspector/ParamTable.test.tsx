@@ -82,7 +82,15 @@ describe("FE-60: ParamTable", () => {
 
     // The engine's own sentence, not a phrasing of ours: it names every parameter in the loop
     // and prints the loop itself, which is what a user has to see to know which edge to cut.
-    expect(screen.getByText(/defined in terms of each other/i).textContent).toMatch(/a -> b -> a/);
+    // On *both* rows since #338: the refusal is derived from the engine's readout for every
+    // declaration rather than stored against whichever one was last edited, and in a cycle the
+    // engine refuses both — truthfully, since neither can resolve. Marking only the row that
+    // happened to be typed into was an artefact of where the message was computed.
+    const marked = screen.getAllByText(/defined in terms of each other/i);
+    expect(marked).toHaveLength(2);
+    for (const node of marked) {
+      expect(node.textContent).toMatch(/a -> b -> a/);
+    }
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -106,7 +114,15 @@ describe("FE-60: ParamTable", () => {
     fireEvent.change(aValue, { target: { value: "{b + 1}" } });
     fireEvent.blur(aValue);
 
-    expect(screen.getByText(/defined in terms of each other/i).textContent).toMatch(/a -> b -> a/);
+    // On *both* rows since #338: the refusal is derived from the engine's readout for every
+    // declaration rather than stored against whichever one was last edited, and in a cycle the
+    // engine refuses both — truthfully, since neither can resolve. Marking only the row that
+    // happened to be typed into was an artefact of where the message was computed.
+    const marked = screen.getAllByText(/defined in terms of each other/i);
+    expect(marked).toHaveLength(2);
+    for (const node of marked) {
+      expect(node.textContent).toMatch(/a -> b -> a/);
+    }
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -150,5 +166,57 @@ describe("FE-60: ParamTable", () => {
     expect(onChange).toHaveBeenCalled();
     const committed = onChange.mock.calls[0]?.[0] as Array<{ name: string; value: unknown }>;
     expect(committed.find((row) => row.name === "a")?.value).toBe(7);
+  });
+
+  // ── #338: the declarations the table *loads* ────────────────────────────────
+
+  it("marks a loaded declaration that cannot resolve, without anyone touching it", () => {
+    // The whole of #338. `valueError` was only ever computed inside `commitValue`, so a sheet
+    // opened with a broken parameter showed it as an ordinary row: no marker, no message, and
+    // no resolved value either — just the empty space every other row fills with a number. The
+    // user found out at Run, from a compile that refuses the whole sheet, while this panel had
+    // held the engine's sentence the entire time.
+    render(
+      React.createElement(ParamTable, {
+        params: [
+          { name: "Rload", value: 1000 },
+          { name: "Rbad", value: "{Rmissing * 2}" },
+        ],
+        onChange: vi.fn(),
+      }),
+    );
+
+    const marked = screen.getByText(/Rmissing/i);
+    expect(marked.textContent).toMatch(/is not a parameter of this sheet/i);
+    expect(marked.closest("tr")?.textContent).toContain("Rbad");
+  });
+
+  it("leaves the declarations that do resolve unmarked", () => {
+    // The other half, and the one that would catch a refusal shown on every row: a table where
+    // one entry is broken must mark that one and no other. This is also gsim-core#106's
+    // tolerant readout seen from the panel — `Rload` and `Rhalf` keep their answers.
+    const rendered = render(
+      React.createElement(ParamTable, {
+        params: [
+          { name: "Rload", value: 1000 },
+          { name: "Rhalf", value: "{Rload / 2}" },
+          { name: "Rbad", value: "{Rmissing * 2}" },
+        ],
+        onChange: vi.fn(),
+      }),
+    );
+
+    // Counted as *marks*, not as a phrase. Asserting the engine's sentence is absent would
+    // pass against a row marked with some other text, which is exactly the mutation that
+    // slipped through the first version of this: every row carrying an error element, with
+    // only the broken one carrying the engine's words.
+    const { container } = rendered;
+    expect(container.querySelectorAll(".param-row__error")).toHaveLength(1);
+    const marked = container.querySelector(".param-row__error");
+    expect(marked?.closest("tr")?.textContent).toContain("Rbad");
+
+    const rhalf = screen.getByText("Rhalf").closest("tr");
+    expect(rhalf?.textContent).toContain("500");
+    expect(rhalf?.querySelector(".param-row__error")).toBeNull();
   });
 });

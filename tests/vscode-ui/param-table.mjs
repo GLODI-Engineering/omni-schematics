@@ -187,6 +187,20 @@ await step("an expression shows the value it resolved to", async () => {
   return row.shown;
 });
 
+await step("a declaration the sheet arrived with is refused, in the engine's words", async () => {
+  // #338: until this, `Rbad` was shown as an ordinary row — no marker, no message and no
+  // value — because the refusal was computed only when a row was *retyped*. Nobody has typed
+  // anything here; the sheet was opened with it already broken, which is the case a user meets.
+  const found = await rows();
+  const bad = found.find((r) => r.name === "Rbad");
+  if (!bad) throw new Error("no Rbad row");
+  if (!/Rmissing/.test(bad.shown)) {
+    throw new Error(`Rbad is not marked with the engine's refusal: ${bad.shown}`);
+  }
+  await shot("05a-refused-on-load");
+  return bad.shown;
+});
+
 await step("one unresolvable declaration does not cost the others their answers", async () => {
   // The whole of gsim-core #106: a readout answers on a half-drawn sheet, so `Rbad` being
   // unresolvable must leave `Rload` and `Rhalf` resolved. A compile cannot do this — see the
