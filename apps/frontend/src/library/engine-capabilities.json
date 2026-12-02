@@ -1,6 +1,6 @@
 {
-  "schema_version": 4,
-  "generator": "gsim-core 0.13.0",
+  "schema_version": 5,
+  "generator": "gsim-core 0.15.0",
   "types": [
     {
       "type": "routing.ground",
@@ -8,6 +8,7 @@
         "card": "nothing"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -19,6 +20,7 @@
         "card": "nothing"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -30,6 +32,7 @@
         "card": "nothing"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -41,6 +44,7 @@
         "card": "nothing"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -52,6 +56,7 @@
         "card": "nothing"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -63,6 +68,7 @@
         "card": "nothing"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -74,6 +80,7 @@
         "card": "nothing"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -87,6 +94,7 @@
         "card": "nothing"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -100,6 +108,7 @@
         "card": "nothing"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -115,6 +124,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -143,6 +153,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -177,6 +188,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -213,6 +225,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -243,6 +256,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -271,6 +285,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -331,6 +346,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -397,6 +413,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -427,6 +444,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -455,6 +473,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -515,6 +534,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -573,6 +593,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -627,6 +648,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -679,6 +701,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -737,6 +760,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -813,6 +837,7 @@
         ]
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -847,6 +872,7 @@
         ]
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -893,6 +919,7 @@
         ]
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -929,6 +956,7 @@
         "cp",
         "cn"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -960,6 +988,7 @@
         "cp",
         "cn"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -982,6 +1011,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -1016,6 +1046,7 @@
         "p",
         "n"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -1053,6 +1084,7 @@
         "d",
         "s"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -1118,6 +1150,7 @@
         "a",
         "k"
       ],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,
@@ -1167,6 +1200,9 @@
         "kind": "sig2phys"
       },
       "node_ports": [],
+      "unstamped_ports": [
+        "out"
+      ],
       "output_ports": [
         "out"
       ],
@@ -1188,6 +1224,9 @@
         "kind": "phys2sig"
       },
       "node_ports": [],
+      "unstamped_ports": [
+        "in"
+      ],
       "output_ports": [
         "out"
       ],
@@ -1215,6 +1254,7 @@
         "kind": "const"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -1236,6 +1276,7 @@
         "kind": "time"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -1250,6 +1291,7 @@
         "kind": "pspwm"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "main",
         "comp"
@@ -1290,6 +1332,7 @@
         "kind": "pwm"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "main",
         "comp"
@@ -1324,6 +1367,7 @@
         "kind": "gain"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -1345,6 +1389,7 @@
         "kind": "saturation"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -1378,6 +1423,7 @@
         "kind": "vco"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -1405,6 +1451,7 @@
         "kind": "hysteresis"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -1432,6 +1479,7 @@
         "kind": "statespace"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out0"
       ],
@@ -1471,6 +1519,7 @@
         "kind": "discretestatespace"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out0"
       ],
@@ -1516,6 +1565,7 @@
         "kind": "tf"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -1543,6 +1593,7 @@
         "kind": "discretetf"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -1576,6 +1627,7 @@
         "kind": "clarke"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "alpha",
         "beta",
@@ -1592,6 +1644,7 @@
         "kind": "clarkeinv"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "a",
         "b",
@@ -1608,6 +1661,7 @@
         "kind": "park"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "d",
         "q",
@@ -1624,6 +1678,7 @@
         "kind": "parkinv"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "alpha",
         "beta",
@@ -1640,6 +1695,7 @@
         "kind": "clarkepark"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "d",
         "q",
@@ -1656,6 +1712,7 @@
         "kind": "clarkeparkinv"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "a",
         "b",
@@ -1672,6 +1729,7 @@
         "kind": "pmsm"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "id",
         "iq",
@@ -1732,6 +1790,7 @@
         "kind": "filewave"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": true,
       "vector_output": false,
@@ -1805,6 +1864,7 @@
         "kind": "cscript"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": true,
       "vector_output": false,
@@ -1836,6 +1896,7 @@
         "kind": "pyblock"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": true,
       "vector_output": false,
@@ -1867,6 +1928,7 @@
         "kind": "pyfunc"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": true,
       "vector_output": false,
@@ -1898,6 +1960,7 @@
         "kind": "octfunc"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": true,
       "vector_output": false,
@@ -1929,6 +1992,7 @@
         "kind": "octblock"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [],
       "dynamic_outputs": true,
       "vector_output": false,
@@ -1966,6 +2030,7 @@
         "kind": "sum"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -1987,6 +2052,7 @@
         "kind": "product"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -2001,6 +2067,7 @@
         "kind": "pid"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -2052,6 +2119,7 @@
         "kind": "pid"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -2085,6 +2153,7 @@
         "kind": "pid"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -2099,6 +2168,7 @@
         "kind": "sum"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -2113,6 +2183,7 @@
         "kind": "table"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -2134,6 +2205,7 @@
         "kind": "abs"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -2183,6 +2255,7 @@
         "kind": "atan2"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -2214,6 +2287,7 @@
         "kind": "if"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -2239,6 +2313,7 @@
         "kind": "and"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -2269,6 +2344,7 @@
         "kind": "srlatch"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "q"
       ],
@@ -2290,6 +2366,7 @@
         "kind": "dff"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "q"
       ],
@@ -2316,6 +2393,7 @@
         "kind": "counter"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "count"
       ],
@@ -2337,6 +2415,7 @@
         "kind": "sinwave"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -2388,6 +2467,7 @@
         "kind": "pulsewave"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -2421,6 +2501,7 @@
         "kind": "pulsewave"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -2454,6 +2535,7 @@
         "kind": "pulsewave"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -2511,6 +2593,7 @@
         "kind": "expwave"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],
@@ -2562,6 +2645,7 @@
         "kind": "sffmwave"
       },
       "node_ports": [],
+      "unstamped_ports": [],
       "output_ports": [
         "out"
       ],

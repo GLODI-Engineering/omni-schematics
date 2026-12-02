@@ -200,23 +200,31 @@ describe("each rule, watched failing", () => {
     expect(rulesFor(findings, "passive.resistor")).toContain("param-never-read");
   });
 
-  it("fails when a filed disagreement is fixed and left in the table", () => {
-    // Repaired against the one disagreement the table still carries, gsim-core#90: draw
-    // `sig2phys`'s `out` as the signal the engine compiles it into. That repairs both of its
-    // entries at once -- the port drawn as a node the card does not write, and the same port
-    // counted from the other end -- which is the shape the table records.
+  it("reports a filed disagreement that has stopped disagreeing", () => {
+    // The ratchet's other half: a known entry that no longer matches any finding must be
+    // reported, or the table becomes a list of things that used to be wrong.
     //
-    // #281 was what this test used to repair, and it is now fixed for real, so repairing it
-    // here would assert nothing: the entry is gone from the table.
-    const catalog = clone(ENGINE_CATALOG);
-    const converter = component(catalog, "converter.sig2phys");
-    for (const port of converter.ports?.outputs ?? []) {
-      if (port.id === "out") port.kind = { domain: "signal", dims: "scalar" };
-    }
-    const { repaired, unexpected } = catalogueDisagreements(catalog, capabilities);
-    expect(repaired).toHaveLength(2);
-    expect(repaired.join("\n")).toContain("converter.sig2phys");
+    // Proved against a **synthetic** entry rather than a real one. It used to repair
+    // gsim-core#281, then gsim-core#90 when #281 was fixed -- and #90 is now fixed too, which
+    // emptied the table entirely. A test that can only run while some real defect is tolerated
+    // stops working the moment the ratchet succeeds, so the table is injected here instead.
+    const invented = {
+      "terminal-order|passive.resistor|the catalogue draws q and the card writes z":
+        "not a real finding -- gsim-core#0",
+    };
+    const { repaired, unexpected } = catalogueDisagreements(ENGINE_CATALOG, capabilities, invented);
+    expect(repaired).toEqual([Object.keys(invented)[0]]);
     expect(unexpected).toEqual([]);
+  });
+
+  it("is green with the real table, which is empty", () => {
+    // Where gsim-core#90 and #149 left it: nothing tolerated, and nothing unexpected. Stated
+    // as its own expectation so that a regression shows up as a named failure rather than as
+    // a number quietly growing in a table nobody reads.
+    const { repaired, unexpected } = catalogueDisagreements(ENGINE_CATALOG, capabilities);
+    expect(unexpected).toEqual([]);
+    expect(repaired).toEqual([]);
+    expect(Object.keys(KNOWN_DISAGREEMENTS)).toEqual([]);
   });
 
   it("does not compare a composite's terminals positionally, and that is deliberate", () => {
@@ -318,12 +326,15 @@ describe("the six fields this repository owns, and only those", () => {
   });
 
   it("files every disagreement it tolerates", () => {
-    // A known entry with no issue behind it is an excuse, and the difference matters: the
-    // reason this gate could land green is that all thirteen have somewhere to go.
+    // A known entry with no issue behind it is an excuse. Vacuously true while the table is
+    // empty, and that is the right answer rather than a gap: "there is at least one entry"
+    // used to stand here as the guard against vacuity, which made an **empty table a
+    // failure** -- the opposite of what the ratchet is for. What vacuity actually threatens is
+    // the rules, and `checked a real number of components, terminals, outputs and parameters`
+    // above is what holds those.
     const unexplained = Object.entries(KNOWN_DISAGREEMENTS).filter(
       ([, why]) => !/#\d+/.test(why as string),
     );
     expect(unexplained).toEqual([]);
-    expect(Object.keys(KNOWN_DISAGREEMENTS).length).toBeGreaterThan(0);
   });
 });

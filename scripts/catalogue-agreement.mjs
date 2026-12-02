@@ -87,7 +87,21 @@ export function agreementFindings(catalog, capabilities) {
     if (card === "nothing") continue;
 
     const terminals = [...portList(entry, "inputs"), ...portList(entry, "outputs")];
-    const physical = terminals.filter(isPhysical).map((port) => port.id);
+    // Ports the engine declares as drawn-but-unstamped: a `converter.phys2sig`'s `in` says
+    // which node to read and is carried as `node=<net>`; a `converter.sig2phys`'s `out` says
+    // what the block drives and is read back by name. Both are terminals a user wires and
+    // neither is a position on a card, so neither belongs in the comparisons below.
+    //
+    // Read from the manifest rather than listed here: which ports these are is the engine's
+    // statement, and a second copy on this side is the thing every rule in this file exists to
+    // prevent. Schema 5 is where the field appears (gsim-core#149); against an older manifest
+    // the set is empty and the old findings come back, which is the honest answer -- a version 4
+    // engine really could not say.
+    const unstamped = new Set(registry.unstamped_ports ?? []);
+    const physical = terminals
+      .filter(isPhysical)
+      .filter((port) => !unstamped.has(port.id))
+      .map((port) => port.id);
     const nodePorts = registry.node_ports ?? [];
 
     // A composite emits several cards, so there is no single positional list for the registry
@@ -143,6 +157,11 @@ export function agreementFindings(catalog, capabilities) {
       .map((port) => port.id);
     const outputPorts = registry.output_ports ?? [];
     for (const port of terminals.filter(isPhysical)) {
+      // An unstamped output is the declared shape of a named driver, not a confusion of two
+      // natures: `sig2phys` is drawn so a user can point it at what it drives and read back by
+      // name, and gsim-core#90 is what makes wiring it into a real node a refusal rather than a
+      // silent zero. Before that it was a genuine disagreement and sat in the table below.
+      if (unstamped.has(port.id)) continue;
       if (outputPorts.includes(port.id)) {
         findings.push(
           `port-nature|${id}|'${port.id}' is drawn as ${domainOf(port)} and compiled as a ` +
@@ -154,6 +173,10 @@ export function agreementFindings(catalog, capabilities) {
     // the block's own parameters, so the registry's list is a floor and not the answer.
     if (!registry.dynamic_outputs) {
       checked.outputs += Math.max(signalOutputs.length, outputPorts.length);
+      // The *drawn* set, unstamped ports included: a port drawn as electrical is not a
+      // signal output the catalogue offers, whether or not it stamps. Narrowing this to the
+      // filtered set made the gate report sig2phys's `out` as an output the catalogue does not
+      // offer -- which it does offer, as a terminal.
       const nature = new Set(terminals.filter(isPhysical).map((port) => port.id));
       const expected = outputPorts.filter((name) => !nature.has(name));
       if (signalOutputs.join(" ") !== expected.join(" ")) {
@@ -201,17 +224,15 @@ export function agreementFindings(catalog, capabilities) {
  * merge past a red gate -- and this repository already has one of those (#280).
  */
 export const KNOWN_DISAGREEMENTS = Object.freeze({
-  // gsim-core#90, from the other side. The editor draws sig2phys's `out` as an electrical
-  // terminal to be wired into a circuit; the engine compiles it as a signal the block drives.
-  // That is exactly "a sig2phys output wired into a circuit node becomes a node nothing
-  // drives", visible here as a disagreement rather than as a silent wrong answer. Two
-  // findings for one port, because it is wrong counted from either end: drawn as a node the
-  // card does not write, and compiled as an output the catalogue does not offer.
-  "port-nature|converter.sig2phys|'out' is drawn as physical-electrical and compiled as a signal output":
-    "gsim-core#90 -- drawn as a node, compiled as a signal",
-  "terminal-order|converter.sig2phys|the catalogue draws out and the card writes (none)":
-    "gsim-core#90 -- the same port, counted from the other end",
-
+  // Two entries for `converter.sig2phys` were struck here when gsim-core#90 was fixed. They
+  // read "drawn as a node, compiled as a signal" and "the same port, counted from the other
+  // end", and they were the right description of a real defect: the port was drawn to be wired
+  // into a circuit and stamped nothing, so such a net had no driver and KCL solved it to a
+  // silently wrong 0. The fix refuses that wiring by name, and gsim-core#149 added the
+  // `unstamped_ports` field this file now reads -- so the port is no longer a disagreement to
+  // tolerate but a declared shape, and the component is checked for every fault it might
+  // actually have instead of being excused twice.
+  //
   // Eleven entries were struck here when gsim-core 0.10.0 repaired them -- #281 (a dependent
   // source's terminals declared in the order its card writes them), #282 (a composite declares
   // the terminals each of its cards writes, so the three whose order exchanges a transformer's
@@ -228,9 +249,13 @@ export const KNOWN_DISAGREEMENTS = Object.freeze({
  * fixed must be struck from the table in the same change, or the table becomes a list of
  * things that used to be wrong and nobody can tell which still are.
  */
-export function catalogueDisagreements(catalog, capabilities) {
+export function catalogueDisagreements(catalog, capabilities, table = KNOWN_DISAGREEMENTS) {
   const { findings, checked } = agreementFindings(catalog, capabilities);
-  const known = new Set(Object.keys(KNOWN_DISAGREEMENTS));
+  // `table` is injectable so the ratchet's *repaired* half can be exercised against a
+  // synthetic entry. It used to be provable only against a real tolerated defect, which meant
+  // the test had to be re-pointed every time one was fixed -- and once the table emptied, it
+  // could not be proved at all.
+  const known = new Set(Object.keys(table));
   return {
     unexpected: findings.filter((finding) => !known.has(finding)),
     repaired: [...known].filter((finding) => !findings.includes(finding)).sort(),

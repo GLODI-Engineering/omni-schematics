@@ -37,6 +37,16 @@ schematic and checks the canvas actually gained a block that rendered, with no c
 error. It is the broad net: one catalogue entry whose symbol throws, or whose insert
 silently does nothing, fails the run and names itself.
 
+**`measured-feedback.mjs`** is the editor half of gsim-core#143, which is a gesture rather than a
+number and so cannot be made by a unit test. `converter.phys2sig` had no input port: the node it
+measured was a net name typed into a parameter, while the compiler is the thing that *invents*
+net names. The scenario opens a sheet whose probe is wired to a real node and checks that the
+component draws an `in` terminal at all, then that the compiled card reads `node=<that net>` —
+matched by finding the net on `V1` and `R1` rather than by spelling it, since the name is the
+compiler's to choose. It also refuses `node=0`: the first version of the fixture wired the probe
+to a node that *is* the reference rail, so the card correctly said `0` and the assertion proved
+nothing.
+
 **`bottom-panel.mjs`** opens the bottom panel, which until #170 could not be opened at all.
 `activeBottomTabId` defaulted to `core.waveform`, an **editor** tab's id that had leaked into the
 bottom-panel union where nothing ever registered a component for it; `BottomPanel` rendered
