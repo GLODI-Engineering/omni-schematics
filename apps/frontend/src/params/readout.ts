@@ -122,6 +122,33 @@ export function resolveSheetParams(
   return resolvedNumbers(resolveParams(engine, params, {}).params);
 }
 
+/**
+ * The declarations the engine refuses: `name → the engine's own sentence`.
+ *
+ * The sibling of `resolveSheetParams`, over the same single `resolveParams` call's worth of
+ * work. That function keeps only the entries that became numbers and drops everything else, so
+ * the refusal for a declaration that cannot resolve was computed on every render and thrown
+ * away — which is why a sheet opened with a broken parameter showed an empty space where every
+ * other row showed its value, and said nothing until Run refused the whole sheet (#338).
+ *
+ * Absent rather than null for a declaration that resolved, so a caller can ask
+ * `refusals[name]` and get "nothing to say" without a second check.
+ *
+ * `{}` when the engine is not in the page yet, like its sibling. A refusal that cannot be
+ * computed yet is not a refusal; the row simply has nothing to show until the module lands.
+ */
+export function sheetParamRefusals(
+  engine: Engine | null,
+  params: ParamEntry[],
+): Record<string, string> {
+  if (engine === null) return {};
+  const out: Record<string, string> = {};
+  for (const [name, entry] of Object.entries(resolveParams(engine, params, {}).params)) {
+    if (entry.refused) out[name] = entry.refused;
+  }
+  return out;
+}
+
 /** `resolveSheetParams` for the three panels that show a resolved table beside their fields. */
 export function useResolvedParams(params: ParamEntry[]): Record<string, number> {
   return resolveSheetParams(useParamEngine(), params);
