@@ -17,6 +17,7 @@ import { registerOutputSurface } from "./output/register";
 import { CommandPalette } from "./palette/CommandPalette";
 import { registerProblemsSurface } from "./problems/register";
 import { registerSearchActivity } from "./search/register";
+import { useSurfaceId } from "./shell/active-surface";
 import { resetActivityRegistry } from "./shell/registries/ActivityRegistry";
 import { listBottomTabs, resetBottomTabRegistry } from "./shell/registries/BottomTabRegistry";
 import { rerouteWiresForBlocks } from "./store/graph";
@@ -46,7 +47,6 @@ import {
 } from "./file/file-ops";
 import { handleHostFileAction } from "./file/host-file-actions";
 import { recordRecentNetlist } from "./file/recent-netlists";
-import { getWebviewInit } from "./ipc/vscode-host";
 import { themeChosenByUser } from "./ipc/vscode-theme";
 import { BottomPanel } from "./shell/BottomPanel";
 import { listEditorTabs } from "./shell/EditorTabRegistry";
@@ -1352,10 +1352,8 @@ export default function App() {
   // it, a finished run set the active tab to the waveform and the schematic
   // stayed on screen, and the waveform viewer was simply unreachable. The
   // registry had the tabs the whole time; nothing rendered them.
-  const hostedByVsCode = getWebviewInit() !== null;
-  const activeEditorTabId = useIpcStore((state) => state.activeEditorTabId);
   const importedNetlist = useIpcStore((state) => state.importedNetlist);
-  const surfaceId = hostedByVsCode ? "core.schematic" : activeEditorTabId;
+  const surfaceId = useSurfaceId();
   const tabs = listEditorTabs();
   const ActiveSurface =
     (tabs.find((tab) => tab.id === surfaceId) ?? tabs.find((tab) => tab.id === "core.schematic"))

@@ -190,6 +190,34 @@ await step("choosing it asks for a file, and the file is taken", async () => {
   return said;
 });
 
+/**
+ * The Select / Wire / Label / Text / Pan group, which comes from `SchematicToolbar` and is
+ * rendered by `ActiveTabToolbar` — the piece that #343 is about.
+ */
+const schematicToolbarTools = () =>
+  canvas.evaluate(() => {
+    const bar = document.querySelector(".gs-toolbar.main-toolbar");
+    if (!bar) return [];
+    const wanted = ["Select", "Wire", "Label", "Text", "Pan"];
+    return [...bar.querySelectorAll("button")]
+      .map((b) => (b.textContent ?? "").trim())
+      .filter((label) => wanted.includes(label));
+  });
+
+await step("the schematic keeps its toolbar after the import", async () => {
+  // #343: `App` pins the hosted surface to `core.schematic`, but `ActiveTabToolbar` followed
+  // `activeEditorTabId` — which the import moves to `core.netlist`. The schematic stayed on
+  // screen with its tools gone, which is not something the user asked for and nothing undid.
+  const tools = await schematicToolbarTools();
+  await shot("07a-toolbar-after-import");
+  if (tools.length < 3) {
+    throw new Error(
+      `the schematic is on screen but its tools are gone — found: ${tools.join(", ") || "none"}`,
+    );
+  }
+  return tools.join(", ");
+});
+
 await step("the override says so on screen, and names the deck", async () => {
   // #340: before this the only things that said the sheet had been superseded were a toast,
   // gone in seconds, and the Netlist tab's header — which VS Code never renders, because the

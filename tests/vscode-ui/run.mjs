@@ -100,6 +100,33 @@ await step("the worked example opens with its blocks", async () => {
 const runsRoot = join(tmpdir(), "omni-schematics-runs");
 const before = new Set(existsSync(runsRoot) ? readdirSync(runsRoot) : []);
 
+/**
+ * Is the schematic's own toolbar segment on screen?
+ *
+ * `MainToolbar` always shows File/Run; the Select / Wire / Label / Text / Pan group and the
+ * transforms come from `SchematicToolbar`, which `ActiveTabToolbar` renders only for the
+ * active editor tab. #343: in VS Code the *surface* is pinned to `core.schematic` while the
+ * toolbar follows `activeEditorTabId`, so anything that moves that id — a successful run
+ * among them — leaves the schematic drawn with no tools.
+ */
+const schematicToolbarTools = () =>
+  canvas.evaluate(() => {
+    const bar = document.querySelector(".gs-toolbar.main-toolbar");
+    if (!bar) return [];
+    const wanted = ["Select", "Wire", "Label", "Text", "Pan"];
+    return [...bar.querySelectorAll("button")]
+      .map((b) => (b.textContent ?? "").trim())
+      .filter((label) => wanted.includes(label));
+  });
+
+await step("the schematic toolbar is there before the run", async () => {
+  const tools = await schematicToolbarTools();
+  if (tools.length < 3) {
+    throw new Error(`expected the Select/Wire/Label/Text/Pan group, found: ${tools.join(", ")}`);
+  }
+  return tools.join(", ");
+});
+
 await step("pressing Run starts the solver", async () => {
   const run = canvas.getByRole("button", { name: /^Run$/i }).first();
   if (!(await run.count())) throw new Error("no Run button on the toolbar");
@@ -150,6 +177,21 @@ await step("the viewer lists the signals it solved for", async () => {
     await win.waitForTimeout(3000);
   }
   throw new Error("the waveform view never listed any solved signal");
+});
+
+await step("the schematic toolbar survives the run", async () => {
+  // #343. A run that plots sets the active editor tab to `core.waveform`; the surface stays
+  // pinned to the schematic, so the schematic is still what you are looking at — and until
+  // this was fixed its toolbar went with the tab id, leaving the drawing with no tools and
+  // no obvious way to get them back.
+  const tools = await schematicToolbarTools();
+  await win.screenshot({ path: join(OUT, "shots", "toolbar-after-run.png") });
+  if (tools.length < 3) {
+    throw new Error(
+      `the schematic is on screen but its tools are gone — found: ${tools.join(", ") || "none"}`,
+    );
+  }
+  return tools.join(", ");
 });
 
 await win.screenshot({ path: join(OUT, "shots", "waveform.png") });

@@ -1,6 +1,6 @@
-import { useIpcStore } from "../store";
 import { listEditorTabs } from "./EditorTabRegistry";
 import { Sep } from "./ToolbarControls";
+import { useSurfaceId } from "./active-surface";
 
 export interface ActiveTabToolbarProps {
   onAction: (actionId: string) => void;
@@ -18,7 +18,9 @@ export interface ActiveTabToolbarProps {
  * trailing "empty" divider shows.
  */
 export function ActiveTabToolbar({ onAction }: ActiveTabToolbarProps) {
-  const activeId = useIpcStore((state) => state.activeEditorTabId);
+  // The surface actually rendered, not the id the store happens to hold: when hosted the two
+  // differ, and a toolbar for a tab nobody can see is worse than none (#343).
+  const activeId = useSurfaceId();
   const tabs = listEditorTabs();
   const activeTab = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
 
