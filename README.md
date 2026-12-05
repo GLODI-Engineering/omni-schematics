@@ -428,7 +428,10 @@ Honest about what is not done:
   symbol but no simulation behaviour. `.gsim_sym` file I/O exists on the
   Python side (`packages/gsim-model/src/gsim_model/gsim_sym.py`) and needs
   wiring to the editor.
-- **Marketplace release.** Not yet published.
+- **Marketplace release.** Not yet published. The publisher is registered as
+  `GLODI-Engineering`, so the listed extension will be
+  `GLODI-Engineering.omni-schematics`; what is missing is a publishing token, which
+  is the repository owner's to issue.
 
 ## Related repositories
 

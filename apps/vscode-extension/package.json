@@ -4,7 +4,7 @@
   "description": "Schematic capture, component authoring and circuit/system simulation inside VS Code. Runs the general-simulator engine today, and is built to run others.",
   "version": "0.17.0",
   "private": false,
-  "publisher": "gensim",
+  "publisher": "GLODI-Engineering",
   "engines": {
     "vscode": "^1.90.0"
   },

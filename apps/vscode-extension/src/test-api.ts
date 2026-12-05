@@ -17,8 +17,14 @@ import type { WebviewRole } from "./protocol";
  * `publisher.name` from package.json. Kept in one place: when the manifest
  * was renamed, three separate copies of this literal silently stopped
  * matching and the whole integration suite failed in its `before all` hook.
+ *
+ * One place is not the same as one source. This is still a hand-written
+ * literal, and for months it read `gensim.omni-schematics` — agreeing with a
+ * manifest that named a publisher the Marketplace had never heard of. The
+ * manifest is the source now, and `extension-identity.test.ts` fails if this
+ * line stops composing from it.
  */
-export const EXTENSION_ID = "gensim.omni-schematics";
+export const EXTENSION_ID = "GLODI-Engineering.omni-schematics";
 
 export interface GsimTestApi {
   /** Roles whose React app has reported `gsim/ready`. */
