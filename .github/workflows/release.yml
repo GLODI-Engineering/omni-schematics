@@ -16,10 +16,11 @@
 # WebAssembly inside the package (#158), and the sidecar is deleted (#162). What a user needs
 # besides this file is a `general-simulator` binary, which is another repository's release.
 #
-# The Marketplace is deliberately not published to. That needs the `gensim` publisher's
-# token, which is a decision and a credential belonging to the repository owner rather than
-# to CI; see GLODI-Engineering/general-simulator#85. Until then the Release asset is the
-# install path: Extensions -> Install from VSIX.
+# The Marketplace is deliberately not published to. The publisher is registered —
+# `GLODI-Engineering`, the ID the manifest declares — and what is missing is a personal access
+# token scoped to Marketplace (Manage), which is a decision and a credential belonging to the
+# repository owner rather than to CI; see GLODI-Engineering/general-simulator#85. Until then
+# the Release asset is the install path: Extensions -> Install from VSIX.
 name: release
 
 on:
