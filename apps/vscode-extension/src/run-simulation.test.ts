@@ -1398,3 +1398,45 @@ describe("the source a run's output lines carry", () => {
     ).toBe(false);
   });
 });
+
+describe("the compiler's map, carried but not read (#70)", () => {
+  // The host's whole part in #70. The map belongs to the compile, which happened in the
+  // schematic webview; the webview that draws the result is a different one with its own store,
+  // and `gsim/runResult` -- which the host also replays to a panel opened afterwards -- is the
+  // only message that reaches it.
+  const provenance = {
+    elements: [{ element: "v1", blocks: ["supply"], role: "element" }],
+    nets: [{ net: "n_out", ports: [{ blocks: ["cap"], port: "p1" }] }],
+  };
+
+  it("hands the map back on the result, byte for byte", async () => {
+    const result = await runSimulation(
+      { ...request, provenance },
+      {
+        runDirectory: runDirectory(),
+        resolve: () => found,
+        spawn: fakeSolver(),
+        onOutput: collect().onOutput,
+        now: () => new Date("2026-11-25T12:00:00.000Z"),
+      },
+    );
+
+    if (!result.ok) throw new Error(result.summary);
+    expect(result.provenance).toEqual(provenance);
+  });
+
+  it("carries no map back when the request had none, rather than an empty one", async () => {
+    // An imported `.cir` has no document behind it. An empty map would read as "resolved to
+    // nothing" where the truth is "nobody asked", and the viewer must then show names.
+    const result = await runSimulation(request, {
+      runDirectory: runDirectory(),
+      resolve: () => found,
+      spawn: fakeSolver(),
+      onOutput: collect().onOutput,
+      now: () => new Date("2026-11-25T12:00:00.000Z"),
+    });
+
+    if (!result.ok) throw new Error(result.summary);
+    expect("provenance" in result).toBe(false);
+  });
+});

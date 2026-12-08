@@ -36,6 +36,22 @@ export interface WaveformSlice {
 }
 
 /**
+ * One drawn object a signal names, as the compiler's map resolved it (#70).
+ *
+ * `blocks` is a *path*, block ids from the top-level sheet inward: `["Rload"]` for a block on
+ * the sheet, `["buck1", "Rload"]` for one inside the subcircuit instance `buck1`. A path and
+ * not an id because a block inside an instance cannot be found on the top sheet, and saying
+ * `"Rload"` for it would point at the wrong symbol, or at none.
+ *
+ * `port` is present when the signal names a port — every entry of a node voltage's list does.
+ * A branch current names a whole element and no port, so it has none.
+ */
+export interface SignalOrigin {
+  blocks: string[];
+  port?: string;
+}
+
+/**
  * What the run says about one of its signals.
  *
  * `SimulationManifest.signals` is a list of names, which is all the viewer
@@ -45,9 +61,22 @@ export interface WaveformSlice {
  */
 export interface SignalDetail {
   name: string;
-  /** The block that produced it, and which of its ports. */
+  /**
+   * The block that produced it, and which of its ports.
+   *
+   * Filled only when the answer is one block on the top-level sheet — see `origins`, which is
+   * the complete answer and is what these two are narrowed from.
+   */
   block?: string;
   port?: string;
+  /**
+   * Every drawn object the compiler's map says this signal came from.
+   *
+   * One entry for a branch current or a block output; one per port on the node for a voltage,
+   * because a node voltage belongs to no single component. Absent when nothing resolved, which
+   * is the case for an imported deck: it has no map, and a name is then all the run knows.
+   */
+  origins?: SignalOrigin[];
   analysis?: string;
   quantity?: string;
   unit?: string;

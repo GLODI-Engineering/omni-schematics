@@ -721,5 +721,10 @@ export async function runSimulation(
     worstSeverity: worstSeverity(log),
     events: events.slice(0, MAX_EVENTS_REPORTED),
     eventsTotal: events.length,
+    // Handed straight back, unread (#70). The map belongs to the compile, which happened in the
+    // schematic webview; the webview that draws the result is a different one with its own
+    // store, and `gsim/runResult` is the only message that reaches it — and that the host
+    // replays to a panel opened afterwards. So carrying it is the host's whole part in this.
+    ...(request.provenance === undefined ? {} : { provenance: request.provenance }),
   };
 }

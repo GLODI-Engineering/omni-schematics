@@ -8,6 +8,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { indexProvenance } from "../results/signal-origins";
 import { useIpcStore } from "../store";
 import { describeRunEvent, publishRunEvents, runEventProblems } from "./run-events";
 
@@ -99,5 +100,44 @@ describe("publishRunEvents", () => {
     publishRunEvents([]);
     unsubscribe();
     expect(writes).toBe(0);
+  });
+});
+
+describe("an event's target, resolved to the block the user drew (#70)", () => {
+  // The compile's map for a sheet whose switch has the block id `sw`: the compiler emitted the
+  // card `Dsw`, because the device letter is prefixed onto an id that does not start with it.
+  const provenance = {
+    elements: [{ element: "Dsw", blocks: ["sw"], role: "element_and_block" }],
+  };
+
+  it("names the block beside the card the deck actually says", () => {
+    expect(describeRunEvent(event({ target: "Dsw" }), indexProvenance(provenance))).toBe(
+      "i_max on Dsw (sw): 12.3 A against a limit of 10 A at t = 0.0000015 s",
+    );
+  });
+
+  it("matches the target case-insensitively, as general-mna spells it", () => {
+    // `general-mna` upper-cases element names internally, so this is the form that arrives.
+    expect(describeRunEvent(event({ target: "DSW" }), indexProvenance(provenance))).toContain(
+      "on DSW (sw)",
+    );
+  });
+
+  it("shows a bare name when the map does not resolve it", () => {
+    // No guess: a wrong block is worse than a netlist name the user can search the deck for.
+    expect(describeRunEvent(event({ target: "D1" }), indexProvenance(provenance))).toContain(
+      "on D1:",
+    );
+    expect(describeRunEvent(event({ target: "D1" }), null)).toContain("on D1:");
+  });
+
+  it("reaches the panel through publishRunEvents", () => {
+    publishRunEvents([event({ target: "Dsw" })], { provenance });
+    expect(useIpcStore.getState().problems[0]?.message).toContain("on Dsw (sw)");
+  });
+
+  it("says exactly what it said before for a run that carries no map", () => {
+    publishRunEvents([event({ target: "Dsw" })]);
+    expect(useIpcStore.getState().problems[0]?.message).toContain("on Dsw:");
   });
 });

@@ -14,8 +14,14 @@
  * validation errors alone.
  */
 
-import type { RunEventSummary } from "@gensim/webview-protocol";
+import type { RunEventSummary, RunProvenance } from "@gensim/webview-protocol";
 
+import {
+  type SignalOriginIndex,
+  blocksOfTarget,
+  formatBlockPath,
+  indexProvenance,
+} from "../results/signal-origins";
 import { useIpcStore } from "../store";
 
 /** Problems this module owns; everything else in the panel is left alone. */
@@ -33,10 +39,35 @@ function severityFor(raw: string): Severity {
   return raw === "error" || raw === "fatal" ? "error" : raw === "warning" ? "warning" : "info";
 }
 
+/**
+ * Where the event happened, in the words of whoever has to go and fix it.
+ *
+ * An event's `target` is a **netlist name** -- an L0 name, in the output contract's terms -- and
+ * a netlist name is not something on the canvas. `DSW` is the card the compiler emitted for a
+ * block the user called `SW`, and until #70 the panel said `DSW` and left the reader to work
+ * out which symbol that was. When the compile's map resolves the name, the block id is given
+ * beside it; the netlist name is kept rather than replaced, because it is what the Output panel,
+ * the `events.jsonl` and the deck itself all say.
+ *
+ * A name that does not resolve is shown bare. There is no third option: a guess at the symbol
+ * is the placeholder this issue is about.
+ */
+function targetPhrase(target: string, origins: SignalOriginIndex | null): string {
+  if (!target) return "";
+  const blocks = blocksOfTarget(origins, target);
+  if (!blocks) return ` on ${target}`;
+  // A single top-level block is the ordinary case and reads as one thing; a path says which
+  // subsheet to open, which is the only way a nested block can be found.
+  return ` on ${target} (${formatBlockPath(blocks)})`;
+}
+
 /** One line, naming the rule, what it watched, and by how much it was missed. */
-export function describeRunEvent(event: RunEventSummary): string {
+export function describeRunEvent(
+  event: RunEventSummary,
+  origins: SignalOriginIndex | null = null,
+): string {
   const unit = event.unit ? ` ${event.unit}` : "";
-  const where = event.target ? ` on ${event.target}` : "";
+  const where = targetPhrase(event.target, origins);
   const why = event.detail ? ` — ${event.detail}` : "";
   return (
     `${event.rule}${where}: ${event.value}${unit} against a limit of ${event.limit}${unit} ` +
@@ -46,12 +77,13 @@ export function describeRunEvent(event: RunEventSummary): string {
 
 export function runEventProblems(
   events: readonly RunEventSummary[],
-  options: { total?: number } = {},
+  options: { total?: number; provenance?: RunProvenance | null } = {},
 ): Array<{ id: string; severity: Severity; message: string }> {
+  const origins = indexProvenance(options.provenance);
   const problems = events.map((event, index) => ({
     id: `run-event:${index}`,
     severity: severityFor(event.severity),
-    message: describeRunEvent(event),
+    message: describeRunEvent(event, origins),
   }));
   const total = options.total ?? events.length;
   if (total > events.length) {
@@ -76,7 +108,7 @@ export function runEventProblems(
  */
 export function publishRunEvents(
   events: readonly RunEventSummary[],
-  options: { total?: number } = {},
+  options: { total?: number; provenance?: RunProvenance | null } = {},
 ): void {
   const ipc = useIpcStore.getState();
   const others = ipc.problems.filter((problem) => !OWNED.test(problem.id));

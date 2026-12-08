@@ -31,15 +31,29 @@
  * fourth axes of a figure cost one plan and one fetch.
  */
 
+import type { RunProvenance } from "@gensim/webview-protocol";
+
 import type { SignalDetail } from "../ipc/types";
+import { useIpcStore } from "../store/ipc";
 import { useWaveformStore } from "../store/waveform";
 import { populateWaveformViewer } from "../waveform/populate";
 import type { SignalRef, WaveformSignal } from "../waveform/types";
 import type { SamplesReadTarget } from "./samples-host";
 import { ContainerSource, type SamplesSignal, hostFetcher } from "./samples-source";
+import { type SignalOriginIndex, indexProvenance, originFieldsOf } from "./signal-origins";
 
 /** Open containers, by the sim id their signals are cached under. */
 const sources = new Map<string, ContainerSource>();
+
+/**
+ * The compile's document-to-netlist map for each open run (#70).
+ *
+ * Kept beside the container rather than threaded through every call because the same answer is
+ * needed twice and at different moments: once when the axes are laid out, from the prologue
+ * alone, and again on every window the chart asks for afterwards — a zoom re-caches the signals
+ * and must not drop the block they came from. Evicted with the source it belongs to.
+ */
+const originIndexes = new Map<string, SignalOriginIndex>();
 
 /** The last window asked of each run, so a redraw does not refetch it. */
 const lastWindow = new Map<string, string>();
@@ -94,6 +108,7 @@ function evictOldSources(): void {
     sources.delete(oldest);
     lastWindow.delete(oldest);
     lastWindowBytes.delete(oldest);
+    originIndexes.delete(oldest);
   }
 }
 
@@ -105,6 +120,7 @@ export function closeContainers(): void {
   sources.clear();
   lastWindow.clear();
   lastWindowBytes.clear();
+  originIndexes.clear();
 }
 
 /**
@@ -170,13 +186,21 @@ function unitOf(signal: SamplesSignal): string {
   }
 }
 
-function detailsOf(signals: SamplesSignal[]): SignalDetail[] {
+/**
+ * What the run says about each of its signals — including, since #70, which drawn block.
+ *
+ * The container holds names and the compiler holds the map between a name and a symbol, and
+ * this is the one place the two meet. `originFieldsOf` adds nothing at all for a name it cannot
+ * resolve, so a run with no map (an imported `.cir`) produces exactly the details it did before.
+ */
+function detailsOf(signals: SamplesSignal[], origins: SignalOriginIndex | null): SignalDetail[] {
   return signals.map((signal) => ({
     name: signal.name,
     analysis: signal.analysis || "transient",
     quantity: quantityOf(signal),
     unit: unitOf(signal),
     domain: "time",
+    ...originFieldsOf(origins, signal.name),
   }));
 }
 
@@ -203,11 +227,18 @@ export const FIRST_WINDOW_POINTS = 3000;
 export function plotRunContainer(result: {
   resultPath: string;
   samplesPath: string;
+  /**
+   * The compile's map, which the host carried back on the reply (#70). It is how a trace in the
+   * viewer knows the symbol it came from, and the viewer is a webview that never saw the
+   * compile, so the reply is the only place it can arrive from.
+   */
+  provenance?: RunProvenance;
 }): Promise<ContainerPlotReport> {
   return plotContainer({
     simId: runIdOf(result.resultPath),
     target: { path: result.samplesPath },
     maxPoints: FIRST_WINDOW_POINTS,
+    provenance: result.provenance,
   });
 }
 
@@ -230,8 +261,17 @@ export async function plotContainer(options: {
   target: SamplesReadTarget;
   /** Points per trace. The chart's own budget when it has one. */
   maxPoints: number;
+  /**
+   * The compiler's document-to-netlist map for this run, when the caller has one.
+   *
+   * A finished run does: it rode back on the reply. A `.gsim_sim_result` opened from the
+   * Explorer does not — nothing compiled, and the document does not record the map — so its
+   * signals keep their names and claim no component, which is what the output contract requires
+   * of a displayer with no L0.
+   */
+  provenance?: RunProvenance;
 }): Promise<ContainerPlotReport> {
-  const { simId, target, maxPoints } = options;
+  const { simId, target, maxPoints, provenance } = options;
 
   const source = await ContainerSource.open(hostFetcher(target));
   sources.get(simId)?.close();
@@ -240,13 +280,32 @@ export async function plotContainer(options: {
   sources.delete(simId);
   sources.set(simId, source);
   lastWindow.delete(simId);
+  const origins = indexProvenance(provenance);
+  originIndexes.delete(simId);
+  if (origins) originIndexes.set(simId, origins);
   evictOldSources();
 
   const names = source.names();
 
   // Labels and layout first, from the prologue alone: the axes exist, carry
   // their units and sit at the run's own extent before a sample is asked for.
-  populateWaveformViewer({ sim_id: simId, signals: names, details: detailsOf(source.signals) });
+  const details = detailsOf(source.signals, origins);
+  populateWaveformViewer({ sim_id: simId, signals: names, details });
+
+  // And the same answer where the *schematic* side reads it (#70).
+  //
+  // `ProbeAssignModal` resolves a probe block's port to a signal through `details`, and
+  // `SignalBrowser` lists what the run holds. Both read `lastManifest`, which nothing on this
+  // route had ever set: the modal's lookup has been falling through to a substring search over
+  // the names since the container became the source of a plot, and a substring search is not a
+  // lookup -- a block called `C1` matches `C1`, `VC1` and `IC1` alike.
+  useIpcStore.getState().setLastManifest({
+    sim_id: simId,
+    signals: names,
+    t_start: source.extent?.[0] ?? 0,
+    t_end: source.extent?.[1] ?? 0,
+    details,
+  });
   if (source.extent) {
     const [from, to] = source.extent;
     const state = useWaveformStore.getState();
@@ -290,9 +349,14 @@ async function loadWindow(
   lastWindowBytes.set(simId, slice.bytesFetched);
   const store = useWaveformStore.getState();
   const byName = new Map(source.signals.map((signal) => [signal.name, signal]));
+  // Re-resolved on every window, not carried over from the last one: `cacheSignal` *replaces*
+  // the entry, so a signal that did not say which block it came from after a zoom would have
+  // lost the answer the first draw had.
+  const origins = originIndexes.get(simId) ?? null;
 
   names.forEach((name, index) => {
     const meta = byName.get(name);
+    const where = originFieldsOf(origins, name);
     const signal: WaveformSignal = {
       simId,
       name,
@@ -302,6 +366,8 @@ async function loadWindow(
       domain: "time",
       time: slice.sweep,
       values: slice.columns[index] ?? new Float64Array(slice.sweep.length),
+      ...(where.block === undefined ? {} : { blockId: where.block }),
+      ...(where.port === undefined ? {} : { portId: where.port }),
     };
     // Replaced, not merged: this *is* the samples for the window on screen, so
     // a previous window's points must not be left beside it. `cacheSignal`
