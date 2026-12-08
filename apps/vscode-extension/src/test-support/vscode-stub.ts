@@ -108,6 +108,12 @@ export const DiagnosticSeverity = { Error: 0, Warning: 1, Information: 2, Hint: 
 
 export class Diagnostic {
   source?: string;
+  /**
+   * The L4 diagnostic code (#356), which the Problems panel renders beside the message and
+   * filters on. The real API types it wider (`string | number | {value, target}`); this is the
+   * half the extension sets.
+   */
+  code?: string | number;
   constructor(
     readonly range: Range,
     readonly message: string,

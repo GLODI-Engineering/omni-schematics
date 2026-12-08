@@ -1,0 +1,322 @@
+/**
+ * What the webview does with a compile refusal, now that the engine sends a record (#356).
+ *
+ * This file replaces `compile-failure-blocks.test.ts`, which tested a regex over the compiler's
+ * English sentence — `/define '([^']+)'/`, in a module whose own docstring admitted it was a
+ * guess. Both the regex and its tests are deleted; these are the tests of what reads the record
+ * instead.
+ *
+ * Three things are pinned here, in rising order of how much they prove:
+ *
+ *  1. `readDiagnostic` against **the contract's own recorded bytes**
+ *     (`tests/fixtures/l4-diagnostics/`, copied from `gsim-core`'s `docs/contract/fixtures/`),
+ *     including rule 4's unknown code and rule 3's absences.
+ *  2. The refusal path's own behaviour: what reaches the host, and what reaches it when the
+ *     refusal carries no record at all.
+ *  3. The committed WebAssembly bundle, instantiated, refusing a real document — so that the
+ *     claim "the record is reachable from this repository" is a test and not a reading of
+ *     someone else's changelog.
+ */
+
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { describeDiagnostic, diagnosticBlocks, readDiagnostic } from "@gensim/webview-protocol";
+
+import type { Engine } from "@gensim/gsim-wasm/compile";
+import { compileSchematic, initEngine, resetEngineForTests } from "../engine/engine";
+import { setVsCodeApi } from "../ipc/vscode-host";
+import { reportCompileFailure } from "./run-output";
+
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
+const FIXTURES = join(REPO_ROOT, "tests", "fixtures", "l4-diagnostics");
+const WASM = join(REPO_ROOT, "packages", "gsim-wasm", "pkg", "gsim_wasm_bg.wasm");
+const EXAMPLE = join(REPO_ROOT, "examples", "buck_converter.gsim_sch");
+
+function fixture(name: string): unknown {
+  return JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), "utf8"));
+}
+
+const FIXTURE_NAMES = readdirSync(FIXTURES)
+  .filter((name) => name.endsWith(".json"))
+  .map((name) => name.replace(/\.json$/, ""));
+
+describe("readDiagnostic, over the contract's own fixtures", () => {
+  it("found every fixture, so the cases below are not vacuous", () => {
+    expect(FIXTURE_NAMES).toContain("unknown-code-from-a-newer-producer");
+    expect(FIXTURE_NAMES.length).toBeGreaterThanOrEqual(7);
+  });
+
+  it.each(FIXTURE_NAMES)("reads %s without inventing or dropping a field", (name) => {
+    const record = fixture(name) as Record<string, unknown>;
+    const read = readDiagnostic(record);
+
+    expect(read).not.toBeNull();
+    // The whole record, as recorded. An equality rather than a field-by-field check: it is the
+    // only assertion that fails when the reader starts adding a default somewhere.
+    expect(read).toEqual(record);
+  });
+
+  it("reads the record off a thrown Error's `diagnostic`, which is how it arrives", () => {
+    // gsim-core#156: `js_refusal` attaches the record to a real JS `Error`, leaving `message`
+    // byte for byte what it threw before the record existed.
+    const record = fixture("compile-retired-param") as { message: string };
+    const error = Object.assign(new Error(record.message), { diagnostic: record });
+
+    expect(readDiagnostic(error)).toEqual(record);
+    expect(diagnosticBlocks(readDiagnostic(error))).toEqual(["pid1"]);
+  });
+});
+
+/**
+ * Rule 4 is the rule that decides whether the contract is an asset or a coupling, so it gets
+ * its own block: a code from a producer newer than this editor renders, with its message and
+ * with the fields this editor does not understand, and carries on.
+ */
+describe("rule 4 — an unknown code renders rather than crashing", () => {
+  const record = fixture("unknown-code-from-a-newer-producer") as {
+    code: string;
+    message: string;
+    hint: string;
+  };
+
+  it("is read, not rejected for having a code this consumer has never heard of", () => {
+    const read = readDiagnostic(record);
+    expect(read?.code).toBe("a-code-this-consumer-has-never-heard-of");
+    expect(read?.severity).toBe("warning");
+  });
+
+  it("renders the message, the place, the time and every field it cannot interpret", () => {
+    const text = describeDiagnostic(readDiagnostic(record) as never);
+
+    expect(text).toContain("a producer newer than this consumer reported something");
+    expect(text).toContain(record.hint);
+    expect(text).toContain("element X9");
+    expect(text).toContain("step 1000");
+    // `fields` is a free map and this consumer understands neither key. Both are shown, the
+    // nested one with its JSON shape intact, because "display what you recognise" cannot mean
+    // "drop what you do not".
+    expect(text).toContain("anything: at all");
+    expect(text).toContain('nested: {"is":"fine"}');
+  });
+
+  it("marks nothing on the canvas, because the record names no block", () => {
+    // Rule 3. The record knows an `element`, which is a netlist name and not something the
+    // user drew; nothing is outlined rather than something being guessed from it.
+    expect(diagnosticBlocks(readDiagnostic(record))).toEqual([]);
+  });
+
+  it("does not need a stage it knows either", () => {
+    const read = readDiagnostic({ ...record, stage: "a-stage-from-the-future" });
+    expect(read?.stage).toBe("a-stage-from-the-future");
+  });
+
+  it("reports a severity it does not recognise as an error rather than dropping it", () => {
+    // Louder, not quieter: a third level from a newer producer must not make a refusal
+    // invisible, and the contract has only the two.
+    expect(readDiagnostic({ ...record, severity: "catastrophe" })?.severity).toBe("error");
+  });
+});
+
+describe("rule 3 — absence means the producer does not know", () => {
+  it("keeps a minimal record minimal: no `fields`, no `blocks`, no invented default", () => {
+    const read = readDiagnostic(fixture("parse-minimal"));
+
+    expect(read?.where).toEqual({ netlist_line: 7 });
+    expect(read?.fields).toBeUndefined();
+    expect(read?.when).toBeUndefined();
+    expect(read?.hint).toBeUndefined();
+    expect(diagnosticBlocks(read)).toEqual([]);
+  });
+
+  it("drops a `where` that says nothing, rather than carrying an empty object", () => {
+    // An empty object claims the producer looked and found nothing. It did not look.
+    const read = readDiagnostic({
+      record: "diagnostic",
+      stage: "compile",
+      code: "underivable-define",
+      severity: "error",
+      where: {},
+      message: "cannot derive define 'L_F'",
+    });
+    expect(read?.where).toBeUndefined();
+  });
+
+  it("renders a record with nothing but a message as that message alone", () => {
+    const read = readDiagnostic({
+      record: "diagnostic",
+      stage: "io",
+      code: "io",
+      severity: "error",
+      message: "the file went away",
+    });
+    expect(describeDiagnostic(read as never)).toBe("the file went away");
+  });
+});
+
+describe("rule 5 — a malformed diagnostic cannot take down its reader", () => {
+  it.each([
+    ["nothing at all", undefined],
+    ["null", null],
+    ["a bare string", "define 'L_F' is built from model parameter 'L_f'"],
+    ["an Error with no record", new Error("missing field `paradigm` at line 1 column 115")],
+    ["an array", [{ record: "diagnostic" }]],
+    ["a record that is not one", { record: "event", code: "lcp", message: "no" }],
+    ["a record with no code", { record: "diagnostic", stage: "solve", message: "no" }],
+    ["a record with no message", { record: "diagnostic", stage: "solve", code: "lcp" }],
+    ["a record whose code is empty", { record: "diagnostic", stage: "s", code: "", message: "m" }],
+  ])("answers null for %s rather than throwing", (_label, value) => {
+    expect(() => readDiagnostic(value)).not.toThrow();
+    expect(readDiagnostic(value)).toBeNull();
+  });
+
+  it("renders a field it cannot serialise rather than failing the whole entry", () => {
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    const read = readDiagnostic({
+      record: "diagnostic",
+      stage: "solve",
+      code: "lcp",
+      severity: "error",
+      message: "no solution",
+      fields: { loop: cyclic },
+    });
+
+    expect(() => describeDiagnostic(read as never)).not.toThrow();
+    expect(describeDiagnostic(read as never)).toContain("loop: (unreadable)");
+  });
+});
+
+describe("what the host is told about a refusal", () => {
+  const posted: unknown[] = [];
+
+  beforeEach(() => {
+    posted.length = 0;
+    setVsCodeApi({
+      postMessage: (message: unknown) => {
+        posted.push(message);
+      },
+      getState: () => null,
+      setState: (state: unknown) => state,
+    });
+  });
+
+  afterEach(() => {
+    setVsCodeApi(null);
+  });
+
+  it("sends the record, so the host reads `code`/`where`/`fields` and not the sentence", () => {
+    const record = fixture("compile-underivable-define") as { message: string };
+    reportCompileFailure(record.message, readDiagnostic(record), "file:///w/sheet.gsim_sch");
+
+    expect(posted).toEqual([
+      {
+        type: "gsim/compileFailed",
+        message: record.message,
+        diagnostic: record,
+        source: "file:///w/sheet.gsim_sch",
+      },
+    ]);
+  });
+
+  it("sends the message and no record when the refusal carried none", () => {
+    // `loadDocument`'s serde errors are about the *call*, not about anything drawn, and the
+    // engine throws them as a plain message by design. No `diagnostic` key at all -- the host
+    // then has a message and no place, which is true.
+    reportCompileFailure("missing field `paradigm` at line 1 column 115", null, "file:///w/s");
+
+    expect(posted).toEqual([
+      {
+        type: "gsim/compileFailed",
+        message: "missing field `paradigm` at line 1 column 115",
+        source: "file:///w/s",
+      },
+    ]);
+  });
+
+  it("is inert outside a VS Code host rather than throwing", () => {
+    setVsCodeApi(null);
+    expect(() => reportCompileFailure("no", null)).not.toThrow();
+    expect(posted).toEqual([]);
+  });
+});
+
+/**
+ * The end of the chain, and the reason #356 became actionable: the record is not merely
+ * specified, it comes out of the WebAssembly bundle committed to this repository.
+ */
+describe("the committed engine bundle, refusing a real document", () => {
+  let engine: Engine;
+
+  beforeAll(async () => {
+    resetEngineForTests();
+    engine = await initEngine(new Uint8Array(readFileSync(WASM)));
+  }, 30_000);
+
+  afterEach(() => {
+    resetEngineForTests();
+  });
+
+  function refusalOf(mutate: (model: Record<string, never>) => void): unknown {
+    const document = JSON.parse(readFileSync(EXAMPLE, "utf8"));
+    mutate(document.model);
+    try {
+      compileSchematic(engine, document);
+    } catch (error) {
+      return error;
+    }
+    throw new Error("the document compiled; the case under test needs one that does not");
+  }
+
+  it("names the block in `where.blocks` — what the deleted regex was reconstructing", () => {
+    const thrown = refusalOf((model) => {
+      (model as { blocks: { type: string }[] }).blocks[0].type = "source.voltage.quantum";
+    });
+    const read = readDiagnostic(thrown);
+
+    expect(read?.code).toBe("unknown-type");
+    expect(read?.stage).toBe("compile");
+    // The block id, as data, from the compiler that refused -- not matched out of the English.
+    expect(diagnosticBlocks(read)).toEqual(["vin"]);
+    expect(read?.fields).toEqual({ type: "source.voltage.quantum" });
+  });
+
+  it("names the port too, when the refusal is about one port", () => {
+    const thrown = refusalOf((model) => {
+      const m = model as unknown as { wires: unknown[] };
+      m.wires = m.wires.slice(1);
+    });
+    const read = readDiagnostic(thrown);
+
+    expect(read?.code).toBe("floating-port");
+    expect(read?.where?.port).toBe("p");
+    expect(describeDiagnostic(read as never)).toContain("block vin (port p)");
+  });
+
+  it("keeps `message` exactly what it threw before the record existed", () => {
+    const thrown = refusalOf((model) => {
+      (model as { blocks: { type: string }[] }).blocks[0].type = "source.voltage.quantum";
+    });
+
+    expect((thrown as Error).message).toBe(readDiagnostic(thrown)?.message);
+    expect((thrown as Error).message).toContain("source.voltage.quantum");
+  });
+
+  it("carries no record for a document the schema itself rejects", () => {
+    // `loadDocument` runs before `compile`, and its serde failure is not an L4 diagnostic. The
+    // caller falls back to the message, which is what it always showed.
+    let thrown: unknown;
+    try {
+      compileSchematic(engine, { id: "m", name: "m", blocks: [{ id: "b1" }] });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect(readDiagnostic(thrown)).toBeNull();
+    expect(diagnosticBlocks(readDiagnostic(thrown))).toEqual([]);
+  });
+});

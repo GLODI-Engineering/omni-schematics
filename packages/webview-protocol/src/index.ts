@@ -13,6 +13,23 @@
  * Adding a message means editing one union. Nothing has to be kept in sync.
  */
 
+import type { Diagnostic } from "./diagnostic";
+
+export type {
+  Diagnostic,
+  DiagnosticSeverity,
+  DiagnosticStage,
+  DiagnosticWhen,
+  DiagnosticWhere,
+} from "./diagnostic";
+export {
+  DIAGNOSTIC_STAGES,
+  describeDiagnostic,
+  diagnosticBlocks,
+  diagnosticDetail,
+  readDiagnostic,
+} from "./diagnostic";
+
 /** Which surface a webview is hosting. */
 export type WebviewRole = "schematic" | "library" | "waveform" | "results";
 
@@ -105,16 +122,33 @@ export type HostBoundMessage =
    * 0009 makes it a refusal on purpose: a block compiled without that define would disagree
    * with the circuit it is wired into, and the run would report a confident wrong answer.
    *
-   * `blocks` is which drawn blocks the refusal is about when the document can say — a build
-   * step names them — so the message can name them too, and so #256 can mark them on the
-   * canvas from this same event rather than from a second one that could drift from it.
+   * `diagnostic` is the engine's own L4 record (#356): its stable `code`, the blocks the
+   * compiler says the refusal is about, and the variant's named `fields`. It replaces a
+   * `blocks` list the webview used to reconstruct by running `/define '([^']+)'/` over this
+   * same `message` — the regex is deleted, and so is the list. The host reads `where.blocks`
+   * for the Problems entry *and* for #256's canvas marks, from this one event rather than from
+   * a second one that could drift from it.
+   *
+   * Absent when the refusal carries no record: `loadDocument`'s own serde errors ("missing
+   * field `paradigm`") are about the *call*, not about anything the user drew, and the engine
+   * throws those as a plain message by design. Then there is a message and no place, which is
+   * contract rule 3 — nothing is marked rather than something being guessed.
+   *
+   * `message` stays on the wire beside it, and stays the entry's first line. It is byte for
+   * byte what the engine threw before the record existed, so a refusal with no record reads
+   * exactly as it always did.
    *
    * `source` is the `.gsim_sch`'s URI, carried for the same reason `RunRequest.source` is: the
    * host places the entry on the sheet, and a compile failure arrives with no request to take
    * the document from. Absent for a sheet that has never been saved, which then has nowhere to
    * put a squiggle and keeps the output channel only.
    */
-  | { type: "gsim/compileFailed"; message: string; blocks?: string[]; source?: string }
+  | {
+      type: "gsim/compileFailed";
+      message: string;
+      diagnostic?: Diagnostic;
+      source?: string;
+    }
   /**
    * Show the Problems panel, because the user clicked a block's fault mark (#256).
    *

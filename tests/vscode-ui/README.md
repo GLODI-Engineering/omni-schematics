@@ -173,6 +173,31 @@ protection. The discriminating step is the one about the words: downgrade the py
 to `blocking: false` and it fails, while "the solver produced nothing" still passes, because a
 run that starts and fails writes no result either.
 
+**`compile-refusal-diagnostic.mjs`** drives the *other* failure path: the refusal that produces
+**no run at all**. `compile()` returns `Err` inside the webview, nothing is posted to a solver,
+and until #356 the canvas worked out which block to outline by running `/define '([^']+)'/` over
+the compiler's English sentence. The engine now throws an L4 diagnostic record (gsim-core#155,
+\#156) and the editor reads `where.blocks`.
+
+The sheet is `examples/buck_converter.gsim_sch` with the one wire reaching `vin.p` deleted,
+generated at run time so there is one copy of the circuit and the single edit that makes it
+refuse is visible. A **floating port** rather than an unknown block type, although both refuse
+with a record naming `vin`: an unknown type draws as the canvas's "unknown block" placeholder,
+which has no symbol and no fault badge, so that case would check the placeholder instead of the
+mark this is about.
+
+| step | what is actually checked |
+|---|---|
+| the sheet opens | the blocks render, nothing is marked yet |
+| Run is refused | the toast names the refusal; no run starts |
+| the right block is marked | the badge is on `vin` — `where.blocks` — and on no other |
+| the webview's Problems tab | reads the record: `Affects block vin (port p).` |
+| VS Code's Problems panel | the sheet, the sentence, and the entry's **code** `floating-port` |
+| nothing reached a solver | no result file was written |
+
+**No `SOLVER` is needed**, deliberately: the compile is in the editor (#158), ahead of
+everything the host does, so this is a path a machine with no engine installed still takes.
+
 **`theme.mjs`** is the only test that can see #221 at all. It runs VS Code with
 `workbench.colorTheme: "Default Dark Modern"` and reads **both** answers out of the live
 webview — the `vscode-dark` class VS Code put on the body, and the `data-theme` the app wrote

@@ -11,7 +11,12 @@
  * inert rather than an error. There is no panel to write to, and a run in that
  * shell is not broken for the lack of one.
  */
-import type { RunOutputLine, RunOutputSeverity, RunOutputSource } from "@gensim/webview-protocol";
+import type {
+  Diagnostic,
+  RunOutputLine,
+  RunOutputSeverity,
+  RunOutputSource,
+} from "@gensim/webview-protocol";
 
 import { isVsCodeHost, postToHost } from "../ipc/vscode-host";
 
@@ -38,10 +43,15 @@ export function reportRunOutput(lines: readonly RunOutputLine[]): void {
  * channel, and this is a failure with a place to go. The host clears the last run's entries
  * and puts this one on the `.gsim_sch`, which is where a failure with no file of its own
  * belongs.
+ *
+ * `diagnostic` is the engine's L4 record when the refusal carried one (#356) — the host reads
+ * its `code`, `where` and `fields` instead of parsing this `message`. `null` is a real answer
+ * and is sent as nothing: a refusal with no record keeps the message alone, which is what the
+ * panel showed before the record existed.
  */
 export function reportCompileFailure(
   message: string,
-  blocks: readonly string[] = [],
+  diagnostic: Diagnostic | null = null,
   source?: string,
 ): void {
   if (!isVsCodeHost()) {
@@ -50,7 +60,7 @@ export function reportCompileFailure(
   postToHost({
     type: "gsim/compileFailed",
     message,
-    ...(blocks.length > 0 ? { blocks: [...blocks] } : {}),
+    ...(diagnostic === null ? {} : { diagnostic }),
     ...(source === undefined ? {} : { source }),
   });
 }

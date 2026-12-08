@@ -30,6 +30,9 @@ import path from "node:path";
 
 import * as vscode from "vscode";
 
+// A local module, not `@gensim/webview-protocol`: a value import from the package would compile
+// to a `require` the `.vsix` does not ship. See `./diagnostic` and `./protocol`.
+import { type Diagnostic, diagnosticBlocks, readDiagnostic } from "./diagnostic";
 import {
   type HostBoundMessage,
   type OpenBlockSourceResult,
@@ -243,11 +246,16 @@ export class GsimHost implements vscode.Disposable {
           sourceCandidates: readonly string[];
         }[],
       ): { id: string; severity: "error" | "warning" }[];
-      /** A compile refusal, which never reaches a run transcript (#260). */
+      /**
+       * A compile refusal, which never reaches a run transcript (#260).
+       *
+       * `diagnostic` is the engine's L4 record when the refusal carried one (#356). `null` is
+       * a real answer: then the entry is the message alone, with no code and no block.
+       */
       reportCompileFailure(
         context: { workingDirectory: string; schematic?: vscode.Uri },
         message: string,
-        blocks?: readonly string[],
+        diagnostic?: Diagnostic | null,
       ): number;
     },
   ) {
@@ -935,20 +943,31 @@ export class GsimHost implements vscode.Disposable {
         const folder = folderOf(message.source);
         const schematic =
           message.source === undefined ? undefined : vscode.Uri.parse(message.source);
+        // Re-read rather than trusted: the record travelled over `postMessage` from a webview,
+        // and `readDiagnostic` is the one reading of it in this repository. A record that does
+        // not survive that reading is `null`, and then the message alone is published -- rule
+        // 5, a malformed diagnostic cannot take down its reader.
+        const diagnostic = readDiagnostic(message.diagnostic);
         this.problems?.reportCompileFailure(
           {
             workingDirectory: folder?.fsPath ?? process.cwd(),
             ...(schematic === undefined ? {} : { schematic }),
           },
           message.message,
-          message.blocks ?? [],
+          diagnostic,
         );
         // The same event marks the canvas (#256), rather than a second one that could drift
         // from it: a refusal the panel reports and the canvas does not is the drift this
-        // avoids.
+        // avoids. Since #356 the blocks are the record's `where.blocks` -- what the compiler
+        // says the refusal is about -- and not a list the webview recovered from the English
+        // message. When the record names none, none is marked: contract rule 3, and the
+        // reason the deleted regex was conservative in the first place.
         this.broadcast({
           type: "gsim/codeBlockFaults",
-          blocks: (message.blocks ?? []).map((id) => ({ id, severity: "error" as const })),
+          blocks: diagnosticBlocks(diagnostic).map((id) => ({
+            id,
+            severity: diagnostic?.severity ?? ("error" as const),
+          })),
         });
         return true;
       }
