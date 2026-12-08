@@ -129,6 +129,30 @@ describe("Simulate flow", () => {
     expect(typeof request.tStep).toBe("number");
   });
 
+  it("sends the compile's own map, so the result can be traced to the sheet (#70)", async () => {
+    // The map describes the deck that is about to be run, so it must come from the compile that
+    // produced that deck. A second call would describe whatever the sheet is by then.
+    const provenance = { elements: [{ element: "R1", blocks: ["a"], role: "element" }], nets: [] };
+    mockCompileSchematic.mockReturnValueOnce({
+      netlist: "* mocked\nr1 n1 0 1\n",
+      notes: [],
+      provenance,
+    });
+    await act(async () => {
+      await triggerRun();
+    });
+    expect(mockRequestRun.mock.calls[0][0].provenance).toEqual(provenance);
+  });
+
+  it("sends no map when the compiler returned none", async () => {
+    // Not an empty one: "resolved to nothing" and "nobody asked" are different answers, and the
+    // second is what an imported deck and an older engine both give.
+    await act(async () => {
+      await triggerRun();
+    });
+    expect(mockRequestRun.mock.calls[0][0]).not.toHaveProperty("provenance");
+  });
+
   it("says where the result landed, in words the user can act on", async () => {
     await act(async () => {
       await triggerRun();

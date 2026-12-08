@@ -40,7 +40,7 @@ import { useSimSettingsStore } from "../store/sim-settings";
 import { useToastStore } from "../store/toast";
 import { type AnalysisTiming, stepForDocument, timingForAnalysis } from "./analysis-defaults";
 import { type BuildPlanShape, blocksForRefusal } from "./compile-failure-blocks";
-import type { CodeBuildPlan, RunRequest, RunResult } from "./run-host";
+import type { CodeBuildPlan, RunProvenance, RunRequest, RunResult } from "./run-host";
 import { cancelRun, requestRun } from "./run-host";
 import {
   type RunOutputSource,
@@ -78,6 +78,14 @@ import {
 async function netlistForRun(): Promise<{
   netlist: string;
   codeBuild: CodeBuildPlan | null;
+  /**
+   * Which drawn block each netlist name came from, from this same compile (#70).
+   *
+   * It has to come from here and not from a second call: the map describes the deck that is
+   * about to be run, and a sheet edited between two compiles would produce a map of a circuit
+   * nobody solved. The same argument as `codeBuild`'s, for the same reason.
+   */
+  provenance: RunProvenance | null;
 } | null> {
   const model = useGraphStore.getState().document.model;
   const ipc = useIpcStore.getState();
@@ -98,7 +106,7 @@ async function netlistForRun(): Promise<{
   }
 
   try {
-    const { netlist, notes, codeBuild } = compileSchematic(engine, model);
+    const { netlist, notes, codeBuild, provenance } = compileSchematic(engine, model);
     publishCompilerNotes(notes);
     ipc.appendOutput("── Netlist ────────────────────────────────────────");
     for (const line of netlist.split("\n")) {
@@ -114,7 +122,11 @@ async function netlistForRun(): Promise<{
       },
       ...notes.map((text) => ({ source: "compile" as const, severity: "info" as const, text })),
     ]);
-    return { netlist, codeBuild: (codeBuild as CodeBuildPlan | null) ?? null };
+    return {
+      netlist,
+      codeBuild: (codeBuild as CodeBuildPlan | null) ?? null,
+      provenance: (provenance as RunProvenance | null) ?? null,
+    };
   } catch (error) {
     // The engine's own message, which names the block and the port. Reported
     // as a compile failure rather than a solver one: nothing was solved.
@@ -335,7 +347,13 @@ async function runOnHost(request: RunRequest): Promise<void> {
   // Findings before the verdict: a run can exit 0 having found a rating
   // exceeded, and `worstSeverity` — not the exit status — is what decides
   // which of the two sentences below the user gets.
-  publishRunEvents(result.events, { total: result.eventsTotal });
+  publishRunEvents(result.events, {
+    total: result.eventsTotal,
+    // So a firing names the block the user drew and not only the card the compiler emitted
+    // (#70). The reply carries the map back; `request.provenance` would do as well here, and
+    // the reply is used because that is the one a result-shaped consumer has.
+    provenance: result.provenance,
+  });
 
   const store = useIpcStore.getState();
   for (const text of [
@@ -401,6 +419,7 @@ export async function triggerRun(): Promise<void> {
   const ipc = useIpcStore.getState();
   let netlist: string;
   let codeBuild: CodeBuildPlan | null = null;
+  let provenance: RunProvenance | null = null;
   let analysis: string;
   // The window to run over. An imported deck has none of its own that this
   // engine reads, so it keeps the store's; a compiled document brings its own.
@@ -442,6 +461,7 @@ export async function triggerRun(): Promise<void> {
     }
     netlist = compiled.netlist;
     codeBuild = compiled.codeBuild;
+    provenance = compiled.provenance;
     // The document's own `simulation` block, not the legacy sim-settings store.
     //
     // The Simulation panel writes analyses to the *document* (`model.simulation
@@ -492,6 +512,10 @@ export async function triggerRun(): Promise<void> {
     // before the solver, so a C block's library is this circuit's rather than whatever is on
     // disk (#261). `null` for an imported deck and for a sheet with no plan.
     ...(codeBuild === null ? {} : { codeBuild }),
+    // The map from this same compile, so a trace and an event can name the symbol they came
+    // from (#70). `null` for an imported deck, which has no document behind it and therefore
+    // no map at all -- a run with none shows names and claims no component.
+    ...(provenance === null ? {} : { provenance }),
   });
 }
 
@@ -526,6 +550,7 @@ export async function triggerRunAnalysis(analysisId: string): Promise<void> {
   }
   const netlist = directNetlist ?? (compiled as { netlist: string }).netlist;
   const codeBuild = compiled?.codeBuild ?? null;
+  const provenance = compiled?.provenance ?? null;
 
   const analysis = namedAnalysis(analysisId);
   if (!analysis.ok) {
@@ -548,6 +573,7 @@ export async function triggerRunAnalysis(analysisId: string): Promise<void> {
     ...(route.mode === "transient" ? { tEnd: analysis.tEnd, tStep: analysis.tStep } : {}),
     analysis: route.analysis,
     source: documentUri(),
+    ...(provenance === null ? {} : { provenance }),
   });
 }
 

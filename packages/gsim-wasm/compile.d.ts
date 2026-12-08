@@ -6,10 +6,63 @@ export declare const DEFAULT_TARGET: "general-simulator";
 /** The initialised engine module namespace, as both loaders hand it back. */
 export type Engine = typeof engine;
 
-/** Which drawn block each netlist name came from — the engine's own shape. */
+/**
+ * What kind of card claimed a netlist name — `gsim_core::compile::provenance::CardRole`,
+ * flattened onto the element entry by its `#[serde(tag = "role")]`.
+ */
+export type ProvenanceRole = "element" | "block" | "element_and_block" | "part" | "instance";
+
+/** One netlist name, and the drawn object it came from. */
+export interface ProvenanceElement {
+  /**
+   * The name as the **flattened** deck spells it, which is what a result or an event carries:
+   * `Rload` at the top level, `X1.Rload` for a block inside a subcircuit instance.
+   */
+  element: string;
+  /**
+   * Block ids from the top-level sheet inward: `["Rload"]`, or `["buck1", "Rload"]` for a block
+   * inside the subcircuit instance `buck1`. The last entry is the block that produced the card;
+   * the ones before it are the instances it sits inside. Never empty.
+   */
+  blocks: string[];
+  role: ProvenanceRole;
+  /** On a `part` only: which half of a composite — a transformer's `pri`/`sec`. */
+  suffix?: string;
+  /** The `.SUBCKT` card name whose body this came from; absent at the top level. */
+  def?: string;
+}
+
+/** One port on one block, as a document address. */
+export interface ProvenancePort {
+  /** Block ids from the top-level sheet inward, as in `ProvenanceElement.blocks`. */
+  blocks: string[];
+  port: string;
+}
+
+/** One net, and every drawn port sitting on it. */
+export interface ProvenanceNet {
+  /** The node name as the flattened deck spells it. `"0"` is the reference node. */
+  net: string;
+  ports: ProvenancePort[];
+}
+
+/**
+ * Which drawn block each netlist name came from — the engine's own shape
+ * (`gsim_core::compile::provenance::Provenance`), and layer L0 of
+ * `general-simulator`'s output contract.
+ *
+ * It is carried rather than re-derived because it cannot be re-derived: the compiler prefixes
+ * the device letter onto a block id only when the id does not already start with it, so `load`
+ * and `Rload` both become the element name `Rload`. A front end that reimplements that function
+ * gets a wrong answer rather than no answer.
+ *
+ * Both lists are optional so that a map from an older engine, or a hand-written netlist that
+ * has no L0 at all, still types. Matching is case-insensitive: `general-mna` upper-cases
+ * element names internally.
+ */
 export interface CompileProvenance {
-  elements?: unknown[];
-  nets?: unknown[];
+  elements?: ProvenanceElement[];
+  nets?: ProvenanceNet[];
 }
 
 /**

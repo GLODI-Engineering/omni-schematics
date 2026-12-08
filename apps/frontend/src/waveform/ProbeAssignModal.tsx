@@ -17,6 +17,31 @@ export function isProbeBlockType(blockType: string): boolean {
 // ── Signal-name derivation ────────────────────────────────────────────────────
 
 /**
+ * Every drawn object one signal names, as one flat list of top-level addresses.
+ *
+ * `block`/`port` are the narrowed answer -- one block, on the top sheet -- and `origins` is the
+ * whole of it: one entry per port on a node, for a voltage that belongs to no single component.
+ * A probe wired to a node is found through `origins` and nowhere else, so both are read here.
+ *
+ * Paths longer than one are skipped: a block inside a subcircuit instance is not a block this
+ * sheet holds, and matching its leaf id against a top-level id is how a probe gets assigned a
+ * trace from a different circuit entirely.
+ */
+function addressesOf(detail: SignalDetail): { block: string; port?: string }[] {
+  const out: { block: string; port?: string }[] = [];
+  if (detail.block !== undefined) {
+    out.push({ block: detail.block, ...(detail.port === undefined ? {} : { port: detail.port }) });
+  }
+  for (const origin of detail.origins ?? []) {
+    if (origin.blocks.length !== 1) continue;
+    const block = origin.blocks[0] as string;
+    if (out.some((entry) => entry.block === block && entry.port === origin.port)) continue;
+    out.push({ block, ...(origin.port === undefined ? {} : { port: origin.port }) });
+  }
+  return out;
+}
+
+/**
  * The signal a probe block produced, from the last run's manifest.
  *
  * The manifest says outright which block and port each signal came from, so
@@ -38,13 +63,16 @@ export function deriveSignalName(
   details?: SignalDetail[],
 ): string | null {
   if (details && details.length > 0) {
-    const exact = details.find((d) => d.block === blockId && d.port === portId);
-    if (exact) return exact.name;
+    const addresses = details.map((detail) => ({ detail, where: addressesOf(detail) }));
+    const exact = addresses.find(({ where }) =>
+      where.some((entry) => entry.block === blockId && entry.port === portId),
+    );
+    if (exact) return exact.detail.name;
     // The block, whichever of its ports: a one-output probe is the common
     // case, and the port id a symbol uses need not be the one the engine
     // emitted the signal under.
-    const byBlock = details.find((d) => d.block === blockId);
-    if (byBlock) return byBlock.name;
+    const byBlock = addresses.find(({ where }) => where.some((entry) => entry.block === blockId));
+    if (byBlock) return byBlock.detail.name;
     return null;
   }
   const byBlock = signals.find((s) => s.includes(blockId));

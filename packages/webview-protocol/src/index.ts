@@ -316,6 +316,62 @@ export interface RunCodeBlock {
   inferredSource: boolean;
 }
 
+/**
+ * What kind of card claimed a netlist name — `gsim-core`'s `CardRole`, flattened onto the entry.
+ *
+ * A `string` rather than a closed union on purpose: this travels across a process boundary from
+ * an engine that may grow a sixth kind, and a consumer that only indexes by name must not be
+ * made to care.
+ */
+export type RunProvenanceRole = string;
+
+/** One netlist name, and the drawn object it came from. */
+export interface RunProvenanceElement {
+  /** The name as the **flattened** deck spells it: `Rload`, or `X1.Rload` inside an instance. */
+  element: string;
+  /**
+   * Block ids from the top-level sheet inward. The last is the block that produced the card,
+   * the ones before it are the subcircuit instances it sits inside. Never empty.
+   */
+  blocks: string[];
+  role?: RunProvenanceRole;
+  /** On a `part` only: which half of a composite — a transformer's `pri`/`sec`. */
+  suffix?: string;
+  /** The `.SUBCKT` whose body it came from; absent at the top level. */
+  def?: string;
+}
+
+/** One drawn port, as a document address. */
+export interface RunProvenancePort {
+  blocks: string[];
+  port: string;
+}
+
+/** One net, and every drawn port sitting on it. */
+export interface RunProvenanceNet {
+  /** The node name as the flattened deck spells it. `"0"` is the reference node. */
+  net: string;
+  ports: RunProvenancePort[];
+}
+
+/**
+ * Which drawn block each netlist name came from: layer L0 of `general-simulator`'s output
+ * contract, as `gsim-core`'s compiler emits it.
+ *
+ * Structurally the same as `@gensim/gsim-wasm/compile`'s `CompileProvenance`, and restated here
+ * for the reason `CodeBuildPlan` is: this package is the wire, and the wire may not depend on
+ * the engine bundle. The webview hands the map over untouched; **the host does not read it**,
+ * it only carries it back on the result so the viewer — which is a different webview, with its
+ * own store, and which never saw the compile — can resolve a signal name to a block.
+ *
+ * Absent for an imported `.cir`, which has no document behind it and therefore no L0 at all.
+ * A consumer that gets none shows names and must not pretend to know components.
+ */
+export interface RunProvenance {
+  elements?: RunProvenanceElement[];
+  nets?: RunProvenanceNet[];
+}
+
 export interface RunRequest {
   /**
    * Which of the engine's two analyses to run.
@@ -370,6 +426,18 @@ export interface RunRequest {
    * before this field existed.
    */
   codeBuild?: CodeBuildPlan;
+  /**
+   * The compiler's document-to-netlist map, from the **same** `compile()` call that produced the
+   * netlist (#70).
+   *
+   * It rides out with the request and back on the result because the webview that compiles is
+   * not the webview that draws: inside VS Code the schematic editor runs the compile and a
+   * separate panel reads the container, so the map has to cross the host to get there. The host
+   * is a carrier and nothing more.
+   *
+   * Absent for an imported `.cir`.
+   */
+  provenance?: RunProvenance;
 }
 
 /** One product of the sheet's build, as `gsim-core` resolved it. Paths are relative to the sheet. */
@@ -452,6 +520,15 @@ export type RunResult =
       /** Every event the log held, capped; `eventsTotal` is the real count. */
       events: RunEventSummary[];
       eventsTotal: number;
+      /**
+       * The compiler's map, exactly as `RunRequest.provenance` carried it in (#70).
+       *
+       * Echoed rather than re-derived or re-read: it is what lets a signal name out of the
+       * container, and an event's `target`, be pointed back at the block the user drew. Absent
+       * when the request carried none — an imported deck has no L0, and a run with no map shows
+       * names rather than guessing.
+       */
+      provenance?: RunProvenance;
     }
   | {
       ok: false;
