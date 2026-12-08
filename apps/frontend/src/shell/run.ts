@@ -27,6 +27,8 @@
  * toast, and the host answers every request it is sent, including with "I
  * cannot find the solver, and here is everywhere I looked".
  */
+import { diagnosticDetail, readDiagnostic } from "@gensim/webview-protocol";
+
 import { compileSchematic, initEngine } from "../engine/engine";
 import { getWebviewInit, postToHost } from "../ipc/vscode-host";
 import { detectAnalysisTypeFromNetlist } from "../netlist/detect-analysis-type";
@@ -39,7 +41,6 @@ import { useFaultStore } from "../store/faults";
 import { useSimSettingsStore } from "../store/sim-settings";
 import { useToastStore } from "../store/toast";
 import { type AnalysisTiming, stepForDocument, timingForAnalysis } from "./analysis-defaults";
-import { type BuildPlanShape, blocksForRefusal } from "./compile-failure-blocks";
 import type { CodeBuildPlan, RunProvenance, RunRequest, RunResult } from "./run-host";
 import { cancelRun, requestRun } from "./run-host";
 import {
@@ -128,21 +129,34 @@ async function netlistForRun(): Promise<{
       provenance: (provenance as RunProvenance | null) ?? null,
     };
   } catch (error) {
-    // The engine's own message, which names the block and the port. Reported
-    // as a compile failure rather than a solver one: nothing was solved.
+    // The engine's own message, plus -- since #356 -- the engine's own L4 record, which names
+    // the blocks and the port as *data*. Reported as a compile failure rather than a solver
+    // one: nothing was solved.
     publishCompilerNotes([]);
     const said = error instanceof Error ? error.message : String(error);
-    reportRunFailure("The schematic did not compile", said, "compile");
+    // `gsim-core`'s L4 diagnostic, carried on the thrown `Error`'s `diagnostic` property
+    // (gsim-core#156). This used to be the point where the webview ran
+    // `/define '([^']+)'/` over `said` to work out which block to outline -- a guess its own
+    // docstring admitted to, because the wasm boundary flattened a typed `CompileError` into a
+    // sentence. The record is read instead; `null` when the refusal carries none, and then the
+    // message is all there is, exactly as before.
+    const diagnostic = readDiagnostic(error);
+    // The toast gets the hint and the fields too, when there are any: the panel is two panes
+    // away and `hint` is the actionable half of a refusal ("give the block a parameter named
+    // 'L_f'"), so withholding it until the user finds the Problems panel is withholding the
+    // answer.
+    const detail = diagnostic === null ? [] : diagnosticDetail(diagnostic);
+    reportRunFailure(
+      "The schematic did not compile",
+      detail.length === 0 ? said : `${said}\n\n${detail.join("\n")}`,
+      "compile",
+    );
     // And into VS Code's own Problems panel, where every other code-block failure already
     // lands (#237, #260). A refusal happens entirely in here -- `compile()` returns `Err` and
     // no `RunRequest` is ever posted -- so the host sees nothing of it unless it is told, and
     // a define whose parameter is missing would otherwise be a line in an output channel two
     // panes from the sheet it is about.
-    reportCompileFailure(
-      said,
-      blocksForRefusal(said, model.code_build as BuildPlanShape | undefined, model.blocks),
-      documentUri(),
-    );
+    reportCompileFailure(said, diagnostic, documentUri());
     return null;
   }
 }

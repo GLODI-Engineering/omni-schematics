@@ -42,6 +42,15 @@ export interface DiagnosticLike {
   severity: "error" | "warning";
   /** `Omni Schematics`, so a reader can tell our entries from a language server's. */
   source: string;
+  /**
+   * The engine's stable L4 `code` (#356), when the failure carried a record.
+   *
+   * `vscode.Diagnostic.code`, which the Problems panel renders beside the message and filters
+   * on — so a user can search for `underivable-define` and two refusals worded differently do
+   * not read as two different problems. Absent for a failure parsed out of a transcript, which
+   * has no code to carry; rule 3, rather than an invented one.
+   */
+  code?: string;
 }
 
 /** The slice of `vscode.DiagnosticCollection` this needs, so it can be tested. */
@@ -67,6 +76,17 @@ export interface Failure {
   location?: { file: string; line: number; column?: number };
   origin: "solver" | "compiler";
   block?: string;
+  /** The producer's own L4 code (#356). See {@link DiagnosticLike.code}. */
+  code?: string;
+  /**
+   * The producer's own severity, when it stated one (#356).
+   *
+   * Absent for a failure read out of a transcript, which is then classified the way it always
+   * was: by whether the line starts with `warning`. That is a prose test, and it is the right
+   * one for prose — a transcript line is all a solver gave us. A record states its severity as
+   * data, and when it does, that wins.
+   */
+  severity?: "error" | "warning";
 }
 
 export const DIAGNOSTIC_SOURCE = "Omni Schematics";
@@ -109,8 +129,11 @@ export function publishFailures<Uri>(
       // would otherwise wrap to the last line of the file.
       line: Math.max(0, failure.location === undefined ? 0 : failure.location.line - 1),
       character: Math.max(0, (failure.location?.column ?? 1) - 1),
-      severity: failure.message.startsWith("warning") ? "warning" : "error",
+      // A record's own severity when it stated one, and otherwise the prose test that is all a
+      // transcript line affords.
+      severity: failure.severity ?? (failure.message.startsWith("warning") ? "warning" : "error"),
       source: DIAGNOSTIC_SOURCE,
+      ...(failure.code === undefined ? {} : { code: failure.code }),
     });
     byUri.set(key, entry);
   }

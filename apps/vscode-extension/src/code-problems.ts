@@ -20,7 +20,16 @@ import * as vscode from "vscode";
 
 import { readCompilerDiagnostics, readSolverFailures } from "./code-block-failure";
 import { type BlockFault, type CodeBlockRef, faultedBlocks } from "./code-block-faults";
-import { DIAGNOSTIC_SOURCE, type Failure, forgetFile, publishFailures } from "./code-diagnostics";
+import {
+  DIAGNOSTIC_SOURCE,
+  type DiagnosticLike,
+  type Failure,
+  forgetFile,
+  publishFailures,
+} from "./code-diagnostics";
+// `./diagnostic`, not `@gensim/webview-protocol`: a value import from the package would compile
+// to a `require` that is not in the `.vsix` (`vsce package --no-dependencies`). See that file.
+import { type Diagnostic, describeDiagnostic, diagnosticBlocks } from "./diagnostic";
 
 export const DIAGNOSTIC_COLLECTION_NAME = DIAGNOSTIC_SOURCE;
 
@@ -130,16 +139,27 @@ export class CodeProblems implements vscode.Disposable {
    * It lands on the `.gsim_sch`, which is where a failure with no file of its own belongs, and
    * it clears whatever the last run put there first — the same lifecycle as every other entry,
    * for the same reason: a squiggle that survives a fix teaches the user the fix did not work.
+   *
+   * ## What the entry is made of since #356
+   *
+   * `diagnostic` is the engine's L4 record. The entry's text is `describeDiagnostic`'s —
+   * message, hint, place, and every field the record carries — and the entry's `code` is the
+   * record's stable `code`, so the panel shows and filters on `underivable-define` rather than
+   * on a sentence. Nothing here branches on that code: contract rule 4 says a code this
+   * extension has never heard of must render, and the way to be sure of that is to have no
+   * per-code arm to forget.
+   *
+   * `null` is a real answer, not a missing one. A `loadDocument` serde failure carries no
+   * record, and then this publishes the message alone, with no code and no block — rule 3,
+   * "absence means this producer does not know". It is what the panel showed before the record
+   * existed, and showing less is the point: the alternative is the deleted regex.
    */
   reportCompileFailure(
     context: RunContext,
     message: string,
-    blocks: readonly string[] = [],
+    diagnostic: Diagnostic | null = null,
   ): number {
-    const named =
-      blocks.length === 0
-        ? message
-        : `${message}\n\nAffects ${blocks.length === 1 ? "block" : "blocks"} ${blocks.join(", ")}.`;
+    const blocks = diagnosticBlocks(diagnostic);
     const published = publishFailures(
       this.asCollection(),
       {
@@ -154,9 +174,10 @@ export class CodeProblems implements vscode.Disposable {
       // with no file on the schematic rather than nowhere.
       [
         {
-          message: named,
+          message: diagnostic === null ? message : describeDiagnostic(diagnostic),
           origin: "compiler",
           ...(blocks[0] === undefined ? {} : { block: blocks[0] }),
+          ...(diagnostic === null ? {} : { code: diagnostic.code, severity: diagnostic.severity }),
         },
       ],
     );
@@ -170,16 +191,7 @@ export class CodeProblems implements vscode.Disposable {
   /** The adapter `code-diagnostics.ts` works against, so that module imports no `vscode`. */
   private asCollection() {
     return {
-      set: (
-        uri: vscode.Uri,
-        diagnostics: {
-          message: string;
-          line: number;
-          character: number;
-          severity: "error" | "warning";
-          source: string;
-        }[],
-      ) => {
+      set: (uri: vscode.Uri, diagnostics: DiagnosticLike[]) => {
         this.collection.set(
           uri,
           diagnostics.map((diagnostic) => {
@@ -192,6 +204,12 @@ export class CodeProblems implements vscode.Disposable {
                 : vscode.DiagnosticSeverity.Error,
             );
             entry.source = diagnostic.source;
+            // The L4 code, which the Problems panel renders beside the message and filters on
+            // (#356). Set only when there is one: `undefined` is how VS Code spells "this
+            // entry has no code", and a placeholder would be searchable and meaningless.
+            if (diagnostic.code !== undefined) {
+              entry.code = diagnostic.code;
+            }
             return entry;
           }),
         );

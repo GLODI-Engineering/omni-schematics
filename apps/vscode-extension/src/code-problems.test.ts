@@ -218,16 +218,85 @@ describe("a compile refusal", () => {
     expect(diagnostics[0]?.source).toBe("Omni Schematics");
   });
 
-  it("names the blocks it affects when the document could say", () => {
+  it("names the blocks the engine says it affects, and carries the stable code", () => {
+    // #356. These used to be a list the webview recovered by running `/define '([^']+)'/` over
+    // `REFUSAL` above; they are now `where.blocks` off the engine's own record, and the entry
+    // carries `code` so the panel can be searched for `underivable-define`.
     const vs = host();
     const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
     problems.reportCompileFailure(
       { workingDirectory: "/project", schematic: SHEET as never },
       REFUSAL,
-      ["CTRL", "MOD"],
+      {
+        record: "diagnostic",
+        stage: "compile",
+        code: "underivable-define",
+        severity: "error",
+        where: { blocks: ["CTRL", "MOD"] },
+        fields: { define: "L_F", param: "L_f" },
+        message: REFUSAL,
+      },
     );
     const diagnostics = vs.collection.entries.get("file:///project/sheet.gsim_sch") as Diagnostic[];
     expect(diagnostics[0]?.message).toContain("blocks CTRL, MOD");
+    expect(diagnostics[0]?.message).toContain("define: L_F");
+    expect(diagnostics[0]?.code).toBe("underivable-define");
+  });
+
+  it("carries no code and marks no block for a refusal with no record", () => {
+    // Rule 3. `loadDocument`'s serde failures arrive this way, and `undefined` is how VS Code
+    // spells "this entry has no code" -- a placeholder would be searchable and meaningless.
+    const vs = host();
+    const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+    problems.reportCompileFailure(
+      { workingDirectory: "/project", schematic: SHEET as never },
+      "missing field `paradigm` at line 1 column 115",
+    );
+    const diagnostics = vs.collection.entries.get("file:///project/sheet.gsim_sch") as Diagnostic[];
+    expect(diagnostics[0]?.message).toBe("missing field `paradigm` at line 1 column 115");
+    expect(diagnostics[0]?.code).toBeUndefined();
+  });
+
+  it("takes the record's own severity, so a warning is not published as an error", () => {
+    const vs = host();
+    const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+    problems.reportCompileFailure(
+      { workingDirectory: "/project", schematic: SHEET as never },
+      "the capture for Vcap ends at 1.5 ms but the run continues to 2 ms",
+      {
+        record: "diagnostic",
+        stage: "solve",
+        code: "wave-capture-too-short",
+        severity: "warning",
+        message: "the capture for Vcap ends at 1.5 ms but the run continues to 2 ms",
+      },
+    );
+    const diagnostics = vs.collection.entries.get("file:///project/sheet.gsim_sch") as Diagnostic[];
+    // `DiagnosticSeverity.Warning` is 1 in VS Code's own enum, which the stub mirrors.
+    expect(diagnostics[0]?.severity).toBe(1);
+  });
+
+  it("renders a code it has never heard of, with its fields, rather than dropping it", () => {
+    // Contract rule 4, from the host's side: the fixture-driven version of this is in
+    // `diagnostic.test.ts`; this is the one that proves the *entry* survives it.
+    const vs = host();
+    const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+    const count = problems.reportCompileFailure(
+      { workingDirectory: "/project", schematic: SHEET as never },
+      "a producer newer than this consumer reported something",
+      {
+        record: "diagnostic",
+        stage: "a-stage-from-the-future",
+        code: "a-code-this-consumer-has-never-heard-of",
+        severity: "warning",
+        fields: { anything: "at all" },
+        message: "a producer newer than this consumer reported something",
+      },
+    );
+    expect(count).toBe(1);
+    const diagnostics = vs.collection.entries.get("file:///project/sheet.gsim_sch") as Diagnostic[];
+    expect(diagnostics[0]?.code).toBe("a-code-this-consumer-has-never-heard-of");
+    expect(diagnostics[0]?.message).toContain("anything: at all");
   });
 
   it("replaces the last run's entries rather than adding to them", () => {
