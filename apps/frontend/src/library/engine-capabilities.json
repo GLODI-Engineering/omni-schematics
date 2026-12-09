@@ -2115,6 +2115,18 @@
       "vector_output": false,
       "params": [
         {
+          "param": "structure",
+          "field": "kp,ki,kd",
+          "required": false,
+          "form": "scalar"
+        },
+        {
+          "param": "form",
+          "field": "ki,kd",
+          "required": false,
+          "form": "scalar"
+        },
+        {
           "param": "kp",
           "field": "kp",
           "required": true,
@@ -2123,19 +2135,31 @@
         {
           "param": "ki",
           "field": "ki",
-          "required": true,
+          "required": false,
           "form": "scalar"
         },
         {
           "param": "kd",
           "field": "kd",
-          "required": true,
+          "required": false,
+          "form": "scalar"
+        },
+        {
+          "param": "ti",
+          "field": "ki",
+          "required": false,
+          "form": "scalar"
+        },
+        {
+          "param": "td",
+          "field": "kd",
+          "required": false,
           "form": "scalar"
         },
         {
           "param": "n",
           "field": "n",
-          "required": true,
+          "required": false,
           "form": "scalar"
         },
         {
