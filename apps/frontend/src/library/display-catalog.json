@@ -558,6 +558,36 @@
         "text": "PS-PWM"
       }
     },
+    "routing.bus_assignment": {
+      "label": "Bus Assignment",
+      "description": "Takes a whole bus in, replaces the members it names, and passes every other member through unchanged.",
+      "tags": ["routing", "signal-flow", "bus"],
+      "symbol": {
+        "bbox": [70, 40],
+        "shape": "rect",
+        "text": "Bus :="
+      }
+    },
+    "routing.bus_creator": {
+      "label": "Bus Creator",
+      "description": "Bundles one signal per member of a declared bus type onto a single bus wire, in the order the type declares.",
+      "tags": ["routing", "signal-flow", "bus"],
+      "symbol": {
+        "bbox": [70, 40],
+        "shape": "rect",
+        "text": "Bus"
+      }
+    },
+    "routing.bus_selector": {
+      "label": "Bus Selector",
+      "description": "Breaks the named members out of a bus, one output per name. Selection is by name, never by position.",
+      "tags": ["routing", "signal-flow", "bus"],
+      "symbol": {
+        "bbox": [70, 40],
+        "shape": "rect",
+        "text": "Bus →"
+      }
+    },
     "routing.from": {
       "label": "From",
       "description": "Receives a signal from a matching Goto tag.",

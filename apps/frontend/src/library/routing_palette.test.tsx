@@ -23,7 +23,7 @@ describe("FE-64: routing_palette", () => {
     expect(routing.length).toBeGreaterThan(0);
   });
 
-  it("Routing sub-group is the goto/from pair from FE-57", () => {
+  it("Routing sub-group is the goto/from pair from FE-57 and the bus trio from gsim-core#166", () => {
     const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf-8")) as Array<{
       metadata: { name?: string; paradigm?: string };
     }>;
@@ -35,11 +35,18 @@ describe("FE-64: routing_palette", () => {
     // Signal Routing palette transcribed into the library, and no `TypeSpec` emitted either, so
     // gsim-core#59 removed them -- a mux *computes* an output from a select input, which is a
     // block an engine has to implement rather than connectivity the pipeline can resolve away.
-    // What is left under this paradigm is exactly the universal pair, which every target must
-    // support by construction (gsim-core#54).
+    // What is left under this paradigm is the universal pair, which every target must support
+    // by construction (gsim-core#54), and the bus trio of gsim-core decision 0011 (#166): all
+    // three are structural and resolve away before the netlist, so they are connectivity too.
     const routing = manifest
       .filter((e) => e.metadata?.paradigm === "routing")
       .map((e) => e.metadata?.name);
-    expect([...new Set(routing)].sort()).toEqual(["routing.from", "routing.goto"]);
+    expect([...new Set(routing)].sort()).toEqual([
+      "routing.bus_assignment",
+      "routing.bus_creator",
+      "routing.bus_selector",
+      "routing.from",
+      "routing.goto",
+    ]);
   });
 });

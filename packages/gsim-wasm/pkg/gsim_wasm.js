@@ -667,7 +667,8 @@ export function resolveParams(declarations_json, values_json) {
 }
 
 /**
- * Wraps a `Model` JSON into `{"schema_version": 2, "model": ...}`, pretty-printed.
+ * Wraps a `Model` JSON into `{"schema_version": 2, "model": ...}`, written in the
+ * `.gsim_sch` canonical form -- see `gsim_core::document::canonical_json` (gsim-core#168).
  * @param {string} model_json
  * @returns {string}
  */
