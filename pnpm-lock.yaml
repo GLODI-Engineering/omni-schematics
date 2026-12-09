@@ -21,8 +21,8 @@ importers:
         specifier: ^3.0.1
         version: 3.0.1(ajv@8.20.0)
       gs-ui-probe:
-        specifier: github:GLODI-Engineering/gs-ui-probe#v0.2.2
-        version: https://codeload.github.com/GLODI-Engineering/gs-ui-probe/tar.gz/aae62cb0136aac42196b2fcccf6ef237c4c0668f(@playwright/test@1.65.1)
+        specifier: github:GLODI-Engineering/gs-ui-probe#v0.4.3
+        version: https://codeload.github.com/GLODI-Engineering/gs-ui-probe/tar.gz/a9fd4d002ab1c24ad1ad2f4ccecaffab0437101f(@playwright/test@1.65.1)
 
   apps/frontend:
     dependencies:
@@ -1741,9 +1741,9 @@ packages:
   graceful-fs@4.2.11:
     resolution: {integrity: sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ==}
 
-  gs-ui-probe@https://codeload.github.com/GLODI-Engineering/gs-ui-probe/tar.gz/aae62cb0136aac42196b2fcccf6ef237c4c0668f:
-    resolution: {tarball: https://codeload.github.com/GLODI-Engineering/gs-ui-probe/tar.gz/aae62cb0136aac42196b2fcccf6ef237c4c0668f}
-    version: 0.2.2
+  gs-ui-probe@https://codeload.github.com/GLODI-Engineering/gs-ui-probe/tar.gz/a9fd4d002ab1c24ad1ad2f4ccecaffab0437101f:
+    resolution: {tarball: https://codeload.github.com/GLODI-Engineering/gs-ui-probe/tar.gz/a9fd4d002ab1c24ad1ad2f4ccecaffab0437101f}
+    version: 0.4.1
     peerDependencies:
       '@playwright/test': '>=1.40'
 
@@ -4615,7 +4615,7 @@ snapshots:
 
   graceful-fs@4.2.11: {}
 
-  gs-ui-probe@https://codeload.github.com/GLODI-Engineering/gs-ui-probe/tar.gz/aae62cb0136aac42196b2fcccf6ef237c4c0668f(@playwright/test@1.65.1):
+  gs-ui-probe@https://codeload.github.com/GLODI-Engineering/gs-ui-probe/tar.gz/a9fd4d002ab1c24ad1ad2f4ccecaffab0437101f(@playwright/test@1.65.1):
     dependencies:
       '@playwright/test': 1.65.1
 
