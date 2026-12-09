@@ -1,0 +1,533 @@
+{
+  "schema_version": 2,
+  "model": {
+    "id": "grouped_subsystem",
+    "name": "Grouped subsystems",
+    "grid": 20,
+    "params": [],
+    "blocks": [
+      {
+        "id": "V1",
+        "type": "source.voltage.dc",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          60,
+          160
+        ],
+        "rotation": 90,
+        "mirror": "none",
+        "params": {
+          "V": 5
+        },
+        "ic": {},
+        "label": "V1",
+        "subsystem": null
+      },
+      {
+        "id": "G1",
+        "type": "routing.ground",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          60,
+          320
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {},
+        "subsystem": null
+      },
+      {
+        "id": "G2",
+        "type": "routing.ground",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          620,
+          260
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {},
+        "subsystem": null
+      },
+      {
+        "id": "rc_filter",
+        "type": "hierarchy.subsystem.virtual",
+        "paradigm": "hierarchy",
+        "domain": "signal",
+        "fidelity": "n_a",
+        "position": [
+          300,
+          100
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {},
+        "label": "RC filter",
+        "subsystem": {
+          "id": "rc_filter-inner",
+          "name": "Subsystem",
+          "grid": 20,
+          "params": [],
+          "blocks": [
+            {
+              "id": "R1",
+              "type": "passive.resistor",
+              "paradigm": "physical-network",
+              "domain": "physical-electrical",
+              "fidelity": "ideal",
+              "position": [
+                300,
+                100
+              ],
+              "rotation": 0,
+              "mirror": "none",
+              "params": {
+                "R": 1000
+              },
+              "ic": {},
+              "label": "R1",
+              "subsystem": null
+            },
+            {
+              "id": "C1",
+              "type": "passive.capacitor",
+              "paradigm": "physical-network",
+              "domain": "physical-electrical",
+              "fidelity": "ideal",
+              "position": [
+                500,
+                100
+              ],
+              "rotation": 0,
+              "mirror": "none",
+              "params": {
+                "C": 1e-06,
+                "IC": 0
+              },
+              "ic": {},
+              "label": "C1",
+              "subsystem": null
+            },
+            {
+              "id": "rc_in1",
+              "type": "hierarchy.inport",
+              "paradigm": "signal-flow",
+              "domain": "signal",
+              "fidelity": "ideal",
+              "position": [
+                200,
+                100
+              ],
+              "rotation": 0,
+              "mirror": "none",
+              "params": {
+                "id": "in1",
+                "kind": "physical-electrical"
+              },
+              "ic": {},
+              "label": "in1",
+              "subsystem": null
+            },
+            {
+              "id": "rc_out1",
+              "type": "hierarchy.outport",
+              "paradigm": "signal-flow",
+              "domain": "signal",
+              "fidelity": "ideal",
+              "position": [
+                600,
+                100
+              ],
+              "rotation": 0,
+              "mirror": "none",
+              "params": {
+                "id": "out1",
+                "kind": "physical-electrical"
+              },
+              "ic": {},
+              "label": "out1",
+              "subsystem": null
+            }
+          ],
+          "wires": [
+            {
+              "id": "w_r1_c1",
+              "from": {
+                "block": "R1",
+                "port": "n"
+              },
+              "to": {
+                "block": "C1",
+                "port": "p"
+              },
+              "waypoints": [],
+              "pinned": false,
+              "net": null,
+              "kind": "physical-electrical"
+            },
+            {
+              "id": "w_in_r1",
+              "from": {
+                "block": "rc_in1",
+                "port": "out"
+              },
+              "to": {
+                "block": "R1",
+                "port": "p"
+              },
+              "waypoints": [],
+              "pinned": false,
+              "net": null,
+              "kind": "physical-electrical"
+            },
+            {
+              "id": "w_c1_out",
+              "from": {
+                "block": "C1",
+                "port": "n"
+              },
+              "to": {
+                "block": "rc_out1",
+                "port": "in"
+              },
+              "waypoints": [],
+              "pinned": false,
+              "net": null,
+              "kind": "physical-electrical"
+            }
+          ],
+          "lines": [],
+          "nets": [],
+          "simulation": {},
+          "metadata": {},
+          "ports": [
+            {
+              "id": "in1",
+              "direction": "in",
+              "kind": "physical-electrical",
+              "boundary_block": "rc_in1"
+            },
+            {
+              "id": "out1",
+              "direction": "out",
+              "kind": "physical-electrical",
+              "boundary_block": "rc_out1"
+            }
+          ],
+          "parent_param_aliases": []
+        }
+      },
+      {
+        "id": "S1",
+        "type": "signal.step",
+        "paradigm": "signal-flow",
+        "domain": "signal",
+        "fidelity": "ideal",
+        "position": [
+          40,
+          500
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "t_step": 0.001,
+          "before": 0,
+          "after": 1
+        },
+        "ic": {},
+        "label": "S1",
+        "subsystem": null
+      },
+      {
+        "id": "ramp",
+        "type": "hierarchy.subsystem.virtual",
+        "paradigm": "hierarchy",
+        "domain": "signal",
+        "fidelity": "n_a",
+        "position": [
+          300,
+          500
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {},
+        "label": "Subsystem",
+        "subsystem": {
+          "id": "ramp-inner",
+          "name": "Subsystem",
+          "grid": 20,
+          "params": [],
+          "blocks": [
+            {
+              "id": "K1",
+              "type": "control.gain",
+              "paradigm": "signal-flow",
+              "domain": "signal",
+              "fidelity": "ideal",
+              "position": [
+                300,
+                500
+              ],
+              "rotation": 0,
+              "mirror": "none",
+              "params": {
+                "k": 2
+              },
+              "ic": {},
+              "label": "K1",
+              "subsystem": null
+            },
+            {
+              "id": "I1",
+              "type": "control.integrator",
+              "paradigm": "signal-flow",
+              "domain": "signal",
+              "fidelity": "ideal",
+              "position": [
+                500,
+                500
+              ],
+              "rotation": 0,
+              "mirror": "none",
+              "params": {
+                "x0": 0,
+                "lo": -1e+30,
+                "hi": 1e+30
+              },
+              "ic": {},
+              "label": "I1",
+              "subsystem": null
+            },
+            {
+              "id": "pi_in1",
+              "type": "hierarchy.inport",
+              "paradigm": "signal-flow",
+              "domain": "signal",
+              "fidelity": "ideal",
+              "position": [
+                200,
+                500
+              ],
+              "rotation": 0,
+              "mirror": "none",
+              "params": {
+                "id": "in1",
+                "kind": "signal"
+              },
+              "ic": {},
+              "label": "in1",
+              "subsystem": null
+            },
+            {
+              "id": "pi_out1",
+              "type": "hierarchy.outport",
+              "paradigm": "signal-flow",
+              "domain": "signal",
+              "fidelity": "ideal",
+              "position": [
+                600,
+                500
+              ],
+              "rotation": 0,
+              "mirror": "none",
+              "params": {
+                "id": "out1",
+                "kind": "signal"
+              },
+              "ic": {},
+              "label": "out1",
+              "subsystem": null
+            }
+          ],
+          "wires": [
+            {
+              "id": "w_k1_i1",
+              "from": {
+                "block": "K1",
+                "port": "out"
+              },
+              "to": {
+                "block": "I1",
+                "port": "in"
+              },
+              "waypoints": [],
+              "pinned": false,
+              "net": null,
+              "kind": "signal"
+            },
+            {
+              "id": "w_in_k1",
+              "from": {
+                "block": "pi_in1",
+                "port": "out"
+              },
+              "to": {
+                "block": "K1",
+                "port": "in"
+              },
+              "waypoints": [],
+              "pinned": false,
+              "net": null,
+              "kind": "signal"
+            },
+            {
+              "id": "w_i1_out",
+              "from": {
+                "block": "I1",
+                "port": "out"
+              },
+              "to": {
+                "block": "pi_out1",
+                "port": "in"
+              },
+              "waypoints": [],
+              "pinned": false,
+              "net": null,
+              "kind": "signal"
+            }
+          ],
+          "lines": [],
+          "nets": [],
+          "simulation": {},
+          "metadata": {},
+          "ports": [
+            {
+              "id": "in1",
+              "direction": "in",
+              "kind": "signal",
+              "boundary_block": "pi_in1"
+            },
+            {
+              "id": "out1",
+              "direction": "out",
+              "kind": "signal",
+              "boundary_block": "pi_out1"
+            }
+          ],
+          "parent_param_aliases": []
+        }
+      },
+      {
+        "id": "SC1",
+        "type": "sinks.scope",
+        "paradigm": "signal-flow",
+        "domain": "signal",
+        "fidelity": "ideal",
+        "position": [
+          760,
+          500
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "t_window": 0.01
+        },
+        "ic": {},
+        "label": "SC1",
+        "subsystem": null
+      }
+    ],
+    "wires": [
+      {
+        "id": "w_v1_rc",
+        "from": {
+          "block": "V1",
+          "port": "p"
+        },
+        "to": {
+          "block": "rc_filter",
+          "port": "in1"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w_rc_g2",
+        "from": {
+          "block": "rc_filter",
+          "port": "out1"
+        },
+        "to": {
+          "block": "G2",
+          "port": "gnd"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w_g1_v1",
+        "from": {
+          "block": "G1",
+          "port": "gnd"
+        },
+        "to": {
+          "block": "V1",
+          "port": "n"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w_s1_ramp",
+        "from": {
+          "block": "S1",
+          "port": "out"
+        },
+        "to": {
+          "block": "ramp",
+          "port": "in1"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "signal"
+      },
+      {
+        "id": "w_ramp_sc",
+        "from": {
+          "block": "ramp",
+          "port": "out1"
+        },
+        "to": {
+          "block": "SC1",
+          "port": "in"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "signal"
+      }
+    ],
+    "lines": [],
+    "nets": [],
+    "simulation": {
+      "default_analysis": "tran1",
+      "analyses": [
+        {
+          "id": "tran1",
+          "type": "TRAN",
+          "t_start": 0,
+          "t_end": 0.01,
+          "t_step": 1e-05
+        }
+      ]
+    },
+    "metadata": {}
+  }
+}

@@ -554,9 +554,14 @@ export function BlockSymbol({
   const suppressDuplicateTopLabel = schematic === undefined || schematic.staticLabel !== undefined;
   const labelForTop =
     duplicatesTypeText(label, typeText) && suppressDuplicateTopLabel ? undefined : label;
+  // The catalogue's display name is the last resort, and not when the body already reads the
+  // same words: a subsystem's caption *is* "Subsystem", so naming it again under the box drew
+  // the one word twice on every Ctrl+G (#358).
+  const catalogueLabel =
+    schematic || duplicatesTypeText(metadata.label, typeText) ? undefined : metadata.label;
   const topLabel = bodyLabel
     ? undefined
-    : (labelForTop ?? schematic?.staticLabel ?? (schematic ? undefined : metadata.label));
+    : (labelForTop ?? schematic?.staticLabel ?? catalogueLabel);
   const inlineFallbackLabel = schematic === undefined ? (typeText ?? metadata.label) : undefined;
 
   // A drawing that declares its own band is believed; the derivation below is

@@ -673,7 +673,7 @@ The frontend renders a breadcrumb bar showing the current edit path (e.g. `RC Pl
 
 ### 11.7 Subcircuit definitions (`subckt_defs`) and composite components
 
-A **subsystem** (§11.1) is a grouping the editor draws and no engine simulates: `gsim-core` deliberately does not interpret `blocks[].subsystem`, so a sheet containing one is refused with `block '<id>' has type 'hierarchy.subsystem.virtual', which no netlist emitter knows`. A **subcircuit definition** is the hierarchy that compiles. It emits `.SUBCKT`/`X` cards, it is defined once and instantiated many times, and since gsim-core 0.10.0 it can offer its inner devices' values as parameters of its own — which is what makes it a *component* rather than a group of devices.
+A **virtual subsystem** (§11.1, what Ctrl+G makes) is a grouping: since gsim-core#191 the compiler flattens it back into the sheet before anything else runs, splicing each declared port through to the wires on its boundary block, so it compiles and emits no card of its own. The other `hierarchy.subsystem.*` variants are still refused with `unknown-type`. A **subcircuit definition** is the hierarchy that is *instantiated*. It emits `.SUBCKT`/`X` cards, it is defined once and instantiated many times, and since gsim-core 0.10.0 it can offer its inner devices' values as parameters of its own — which is what makes it a *component* rather than a group of devices.
 
 A definition lives in the top-level `subckt_defs[]`, never on a block:
 
@@ -708,6 +708,27 @@ A definition lives in the top-level `subckt_defs[]`, never on a block:
 | `blocks` / `wires` | Block[] / Wire[] | no | The `.gsim_sch`-native body. A definition with neither is an external subcircuit: legitimate, and not openable, because there is nothing to draw. |
 | `instances` | SubcktInstance[] | no | Definitions this one instantiates, for nesting. |
 | `body` | string | yes | Raw SPICE text, for a definition that has no structured body. Empty when `blocks`/`wires` carry it. |
+
+#### A grouped subsystem and a composite, on the canvas
+
+Until gsim-core#191 the two differed in the way that matters most: a composite compiled and a
+grouped subsystem did not, and nothing on the canvas said so (#358). That difference is gone. Both
+now compile, so the canvas does **not** mark either one as suspect. What still differs is what the
+compile does with them, and that is a modelling choice rather than an error:
+
+| | grouped subsystem (`hierarchy.subsystem.virtual`) | composite (`spice-subckt.instance`) |
+|---|---|---|
+| body lives in | the block itself, `block.subsystem` | `subckt_defs[]`, shared by every instance |
+| compiles to | nothing of its own: its contents are inlined into the sheet | one `.SUBCKT` card, and one `X` card per instance |
+| ports drawn from | `subsystem.ports[]`: inports left, outports right | the definition's `ports[]`: acausal left/right, causal along the bottom |
+| parameters | none (body `params` and `parent_param_aliases` are refused while non-empty, gsim-core#189) | promoted inner values, one set per instance |
+| drawn as | a plain box with its `label` inside, like any block | a box captioned "subcircuit" and the definition's name, over a ghosted preview of the body |
+
+So they already look different, and should: the composite's caption and preview say "this is
+one definition, placed N times", which is true of it and false of a group. A grouped subsystem
+is drawn as an ordinary block because, once compiled, it *is* its contents. Its body's ports are
+synthesised per instance in `canvas/subsystem-metadata.ts`, the same way a composite's are in
+`canvas/subckt-metadata.ts`, because the catalogue entry for the type declares none.
 
 #### The boundary block
 
