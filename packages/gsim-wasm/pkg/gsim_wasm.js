@@ -343,6 +343,54 @@ export function connect(model_json, from_json, to_json, kind, opts_json, contrac
 }
 
 /**
+ * Declares a bus type on the model: `model.bus_types` gains `{"name", "members"}`
+ * (`docs/decisions/0011-the-bus-type.md`). Returns the updated `Model` JSON.
+ *
+ * **Shared JSON contract** (identical to `gsim-py`'s `declare_bus_type`): `members_json` is a
+ * JSON array of member names, kept in the order given -- the order a `routing.bus_creator`'s
+ * `in0`..`in{n-1}` pins are read in. A second declaration of the same name throws with the
+ * stage-`build` record `duplicate` on the `Error`'s `diagnostic`, as `addModelParam` does.
+ * The members are not checked here: a blank or repeated one is the compile-time refusal
+ * `invalid-bus-type`, the same split `ModelBuilder::declare_bus_type` makes.
+ * @param {string} model_json
+ * @param {string} name
+ * @param {string} members_json
+ * @returns {string}
+ */
+export function declareBusType(model_json, name, members_json) {
+    let deferred5_0;
+    let deferred5_1;
+    try {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(model_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(members_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.declareBusType(ptr0, len0, ptr1, len1, ptr2, len2);
+        var ptr4 = ret[0];
+        var len4 = ret[1];
+        if (ret[3]) {
+            ptr4 = 0; len4 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred5_0 = ptr4;
+        deferred5_1 = len4;
+        return getStringFromWasm0(ptr4, len4);
+    } finally {
+        wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+    }
+}
+
+/**
  * Parses `contract_json` as a `ComponentContract` and `params_json` as a JSON object of
  * parameter values, evaluates it, and returns the resulting `EvaluatedSymbol` as JSON.
  * @param {string} contract_json
