@@ -115,6 +115,18 @@
       "params": []
     },
     {
+      "type": "hierarchy.subsystem.virtual",
+      "emits": {
+        "card": "nothing"
+      },
+      "node_ports": [],
+      "unstamped_ports": [],
+      "output_ports": [],
+      "dynamic_outputs": false,
+      "vector_output": false,
+      "params": []
+    },
+    {
       "type": "routing.bus_creator",
       "emits": {
         "card": "nothing"
@@ -2786,6 +2798,7 @@
     "routing.from",
     "hierarchy.inport",
     "hierarchy.outport",
+    "hierarchy.subsystem.virtual",
     "routing.bus_creator",
     "routing.bus_selector",
     "routing.bus_assignment"

@@ -4608,6 +4608,59 @@
     }
   },
   {
+    "filePath": "gsim-core/crates/gsim-core/data/component-library.json#hierarchy.subsystem.virtual",
+    "metadata": {
+      "name": "hierarchy.subsystem.virtual",
+      "aliases": [
+        "subsystem",
+        "virtual subsystem",
+        "group"
+      ],
+      "paradigm": "hierarchy",
+      "domain": "signal",
+      "behavior": {
+        "causality": "causal",
+        "domain": "mixed",
+        "equation_template": "hierarchy.subsystem.virtual",
+        "state_count": 0
+      },
+      "fidelities": [
+        {
+          "doc": "Virtual subsystem — blocks drawn together (spec §11.2). Pure grouping: the compiler inlines its contents and splices its ports through, so it has no card of its own. Its ports are not fixed: each is declared in the block's `subsystem.ports`, one per hierarchy.inport / hierarchy.outport inside the body.",
+          "params": [],
+          "ports": [],
+          "tier": "n_a"
+        }
+      ],
+      "params": [],
+      "ports": {
+        "inputs": [],
+        "outputs": []
+      },
+      "version": 1,
+      "label": "Subsystem",
+      "category": "subsystems",
+      "description": "Virtual subsystem — a group of blocks drawn as one box (Ctrl+G). Its ports are the hierarchy.inport / hierarchy.outport blocks inside it, so the symbol is drawn per instance from the block's own subsystem body; this entry is only the fallback. The engine flattens it into the sheet at compile time.",
+      "tags": [
+        "hierarchy",
+        "subsystem",
+        "group",
+        "virtual"
+      ],
+      "symbol": {
+        "bbox": [
+          112,
+          48
+        ],
+        "shape": "rect",
+        "text": "Subsystem"
+      },
+      "engineId": "hierarchy.subsystem.virtual",
+      "engineType": "hierarchy.subsystem.virtual",
+      "compilable": true
+    }
+  },
+  {
     "filePath": "gsim-core/crates/gsim-core/data/component-library.json#ideal.diode",
     "metadata": {
       "name": "ideal.diode",
