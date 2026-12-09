@@ -23,6 +23,7 @@
 
 import type { ModelDocument } from "../model/types";
 import { writeJson } from "./json-writer";
+import { DOCUMENT_DEFINITION, childDefinition, orderedKeys } from "./key-order";
 import { numberFormAt } from "./number-form";
 
 function assertInteger(value: number, label: string): void {
@@ -48,16 +49,28 @@ function assertSerializableDocument(document: ModelDocument): void {
   }
 }
 
-function canonicalize(value: unknown): unknown {
+/**
+ * The document with every object's keys in the order §17.4 requires — see `./key-order.ts`.
+ *
+ * `definition` is the schema definition of the object being visited, carried down as the walk
+ * descends. An array passes its own definition through to its elements, because an array index
+ * declares nothing: `model.blocks` and `model.blocks[3]` are both `Block` as far as this is
+ * concerned, and the element is the one that has keys.
+ *
+ * This used to sort every key alphabetically with `localeCompare`, and the result was a second
+ * canonical form for a format that already had one (#272).
+ */
+function canonicalize(value: unknown, definition: string | undefined): unknown {
   if (Array.isArray(value)) {
-    return value.map(canonicalize);
+    return value.map((item) => canonicalize(item, definition));
   }
   if (value && typeof value === "object") {
     const record = value as Record<string, unknown>;
     return Object.fromEntries(
-      Object.keys(record)
-        .sort((left, right) => left.localeCompare(right))
-        .map((key) => [key, canonicalize(record[key])]),
+      orderedKeys(Object.keys(record), definition).map((key) => [
+        key,
+        canonicalize(record[key], childDefinition(definition, key)),
+      ]),
     );
   }
   return value;
@@ -81,13 +94,11 @@ function canonicalize(value: unknown): unknown {
  * so this roughly 1.9x's both -- about 36 KB for a 19 KB sheet, in a `postMessage` on the same
  * machine. That is the right trade against a permanent file nobody can read a diff of.
  *
- * Note this still does not make a saved sheet byte-identical to the one its generator emits:
- * Python and Rust write a float as `48.0` and JavaScript writes `48`, so the two differ at
- * every float-valued parameter whatever the indentation. That is its own issue.
- *
  * ## A float stays a float, because something declares it one (#268)
  *
- * That issue is the paragraph above, and it is answered here. `JSON.stringify` is gone: the
+ * Python and Rust write a float as `48.0` and JavaScript writes `48`, which used to make a saved
+ * sheet differ from its generator's output at every float-valued parameter. `JSON.stringify` is
+ * gone: the
  * writer is `./json-writer.ts`, which is the same output byte for byte except that it can
  * write `48.0`, and `./number-form.ts` is what tells it which numbers those are. The
  * declaration comes from the component — the engine's own library says `V` is a `number` and
@@ -99,29 +110,26 @@ function canonicalize(value: unknown): unknown {
  * undeclared parameter -- a subsystem alias, a `.SUBCKT` instance's, a key this engine has no
  * opinion about -- keeps the behaviour it had before this change rather than being guessed at.
  *
- * ## What a saved sheet still differs by, measured
+ * ## One canonical form, and where it is declared (#272)
  *
- * Two things, and neither is the form of a number. Both were measured against the five
- * committed examples; neither is settled, and saying so here is cheaper than letting the next
- * reader rediscover it.
+ * #268 settled what a number *is* and left two things the three writers still disagreed about:
+ * key order and the spelling of an exponent. Both are settled now, and neither is settled here.
  *
- * 1. **Key order.** `canonicalize` above sorts a document's keys alphabetically, while
- *    `examples/_builder.py` and the engine's `save_document` both write them in the order the
- *    schema declares — so `"model"` lands before `"schema_version"` here and after it there,
- *    and the first difference in every example is at byte 5.
- * 2. **The spelling of an exponent.** The three writers agree on the digits and disagree on
- *    how to present them: `1e-9` is Python's `1e-09`, Rust's `1e-9` and JavaScript's `1e-9`,
- *    while 1e-5 is `1e-05`, `0.00001` and `0.00001`, and 4.000000000000001e-6 is
- *    `4.000000000000001e-06`, `4.000000000000001e-6` and `0.000004000000000000001`. 72 numbers
- *    across the five examples.
+ * 1. **Key order** is the schema's declared property order, read from
+ *    `../generated/canonical-form.ts` by `./key-order.ts`. `canonicalize` above used to sort
+ *    alphabetically, which put `"model"` before `"schema_version"` and made the first byte
+ *    difference between a shipped example and the same example saved byte 5 of every one of them.
+ * 2. **Number text** is ECMAScript's `Number::toString`, which `./json-writer.ts` already
+ *    emitted, because `String(value)` *is* that algorithm. Nothing changed in this writer for
+ *    it; what changed is that `one-canonical-form-272.test.ts` now verifies it against the
+ *    format's own vectors instead of it being true by accident.
  *
- * Either one would be a choice of canonical form for the format rather than a fix, which is
- * why #268 settled float-ness alone. `./a-float-stays-a-float-268.test.ts` pins the numeric
- * residue to (2), so a regression into any other class fails there.
+ * The contract both halves come from is `docs/contract/gsim-sch-canonical-form/`, read by all
+ * three writers' tests, and `docs/specs/gsim-sch-format.md` §17.4–§17.5 is the prose.
  */
 export function serialize(document: ModelDocument): string {
   assertSerializableDocument(document);
-  const canonical = canonicalize(document);
+  const canonical = canonicalize(document, DOCUMENT_DEFINITION);
   return `${writeJson(canonical, (path) => numberFormAt(path, document))}\n`;
 }
 
