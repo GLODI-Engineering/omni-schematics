@@ -110,6 +110,19 @@ export function compile(model_json: string, target: string): string;
 export function connect(model_json: string, from_json: string, to_json: string, kind: string, opts_json: string, contracts_json?: string | null): string;
 
 /**
+ * Declares a bus type on the model: `model.bus_types` gains `{"name", "members"}`
+ * (`docs/decisions/0011-the-bus-type.md`). Returns the updated `Model` JSON.
+ *
+ * **Shared JSON contract** (identical to `gsim-py`'s `declare_bus_type`): `members_json` is a
+ * JSON array of member names, kept in the order given -- the order a `routing.bus_creator`'s
+ * `in0`..`in{n-1}` pins are read in. A second declaration of the same name throws with the
+ * stage-`build` record `duplicate` on the `Error`'s `diagnostic`, as `addModelParam` does.
+ * The members are not checked here: a blank or repeated one is the compile-time refusal
+ * `invalid-bus-type`, the same split `ModelBuilder::declare_bus_type` makes.
+ */
+export function declareBusType(model_json: string, name: string, members_json: string): string;
+
+/**
  * Parses `contract_json` as a `ComponentContract` and `params_json` as a JSON object of
  * parameter values, evaluates it, and returns the resulting `EvaluatedSymbol` as JSON.
  */
@@ -214,6 +227,7 @@ export interface InitOutput {
     readonly catalog: () => [number, number];
     readonly compile: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly connect: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => [number, number, number, number];
+    readonly declareBusType: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly evaluateComponent: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly instantiateSubckt: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly layeredLayout: (a: number, b: number, c: number, d: number, e: bigint, f: bigint, g: bigint) => [number, number, number, number];
