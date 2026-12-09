@@ -123,6 +123,7 @@ The loader is the engine's own `load_document` — `gsim_py.load_document` from 
 | `nets` | Net[] | yes | User-named nets. May be empty `[]`. See §9. |
 | `simulation` | object | yes | Simulation directives. May be `{}` for models that are not directly runnable. See §13. |
 | `metadata` | object | yes | Free-form key/value bag. `{}` when unused. Solver/writer must round-trip unknown keys untouched. |
+| `bus_types` | BusType[] | no | Bus types declared at document level (gsim-core decision 0011), referenced by name from a `routing.bus_*` block's `bus_type` parameter. Top-level model only. Absent when empty. See §4.2. |
 
 The model object is **also** the shape used recursively inside a subsystem (§11). At the subsystem level only, the optional fields `ports`, `parent_param_aliases` may appear; see §11. Conversely `role` (§4.1) is a **top-level-only** field.
 
@@ -180,6 +181,24 @@ That is a guarantee the engine makes, not merely an intention, and it was not al
 - Absent `role` is not an error and is not rewritten on save; a writer emits `role` only if the loaded document carried it.
 
 ---
+
+### 4.2 Bus types (`bus_types`)
+
+A bus type is a named, **ordered** list of members. The three `routing.bus_*` blocks refer to one
+by name in their `bus_type` parameter; the engine resolves every bus away before the netlist is
+written (gsim-core decision 0011).
+
+```json
+"bus_types": [
+  { "name": "abc", "members": ["a", "b", "c"], "doc": "three-phase set" }
+]
+```
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `name` | string (non-empty) | yes | The name a block's `bus_type` refers to. |
+| `members` | string[] | yes | Member names, in declared order, unique and non-blank. The order is part of the type: it fixes the bus creator's input pin order and the canonical form. Selection is always by name. |
+| `doc` | string | no | Free text. |
 
 ## 5. Parameter table (`params`)
 
@@ -271,7 +290,10 @@ Param names do **not** appear in coordinate fields (`position`, `waypoints`), ne
 | `mirror` | `"none" \| "x" \| "y"` | yes | Flip axis, or `"none"`. |
 | `params` | object | yes | Type-specific parameter bag. Values may be numeric, expression, or param-reference (§5.1). `{}` when the type has no parameters. |
 | `ic` | object | yes | Initial condition bag. `{}` when none. Keys are block-internal state names (e.g. `v`, `i`, `x`). Values follow §5.1. |
+| `ratings` | object | no | Datasheet limits written on this component: `i_max`, `i_sat`, `v_max` and the `hold` / `on_violation` / `severity` modifiers, emitted as trailing `key=value` tokens on its element card. A sibling of `params`, not an entry in it: a rating stays true when the model under it changes, and a fidelity switch removes the params the target tier does not declare. Which keys a device accepts is checked by the engine at compile time. Absent when empty. |
 | `label` | string | no | Free-form display label. Defaults to `id` when absent. |
+| `comment_before` | string \| string[] | no | Authoring comment emitted **above** this block's card(s) in a compiled netlist, one entry per line (a single string may contain newlines). Annotation only: never affects nets, params or validation. Writers emit the array form; absent when empty. |
+| `comment_after` | string \| string[] | no | As `comment_before`, emitted **below** the card(s). Independent of it. |
 | `subsystem` | Model \| null | no | Only meaningful when `type` is `hierarchy.subsystem.*`. See §11. |
 
 ### 6.1 Type namespace
@@ -1337,7 +1359,7 @@ that field existed.
 
 The order is not restated here, because a prose list is what three writers read three ways (#272).
 It is generated from `packages/schemas/definitions/model/gsim_sch.schema.json` into
-**`docs/contract/gsim-sch-canonical-form/key-order.json`**, which is the normative artefact: 36
+**`docs/contract/gsim-sch-canonical-form/key-order.json`**, which is the normative artefact: 37
 object types, each with its declared key order and what its object-valued keys hold. The schema's
 three variant unions (`Analysis`, `Sweep`, `ICEntry`) are resolved there into one order each, which
 is sound because a union is one site in a document — an analysis entry is a TRAN or an AC, never
@@ -1345,9 +1367,10 @@ both. For orientation, the six orders this section used to list by hand are:
 
 - Top (`Document`): `schema_version`, `model`.
 - `Model`: `id`, `name`, `role`, `grid`, `params`, `blocks`, `wires`, `lines`, `nets`,
-  `simulation`, `metadata`, `subckt_defs`, `code_build`.
+  `simulation`, `metadata`, `subckt_defs`, `bus_types`, `code_build`.
 - `Block`: `id`, `type`, `paradigm`, `domain`, `fidelity`, `position`, `rotation`, `mirror`,
-  `params`, `ic`, `label`, `subckt_ref`, `source`, `build`, `subsystem`.
+  `params`, `ic`, `ratings`, `label`, `comment_before`, `comment_after`, `subckt_ref`, `source`,
+  `build`, `subsystem`.
 - `Wire`: `id`, `from`, `to`, `waypoints`, `pinned`, `net`, `kind`, `label`.
 - `ParamEntry`: `name`, `value`, `unit`, `doc`.
 - `NetEntry`: `name`, `kind`, `scope`, `is_reference`.

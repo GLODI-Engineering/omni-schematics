@@ -126,7 +126,10 @@ export const CANONICAL_OBJECTS: Readonly<Record<string, CanonicalObject>> = {
       "mirror",
       "params",
       "ic",
+      "ratings",
       "label",
+      "comment_before",
+      "comment_after",
       "subckt_ref",
       "source",
       "build",
@@ -135,6 +138,14 @@ export const CANONICAL_OBJECTS: Readonly<Record<string, CanonicalObject>> = {
     "children": {
       "subsystem": "SubsystemModel"
     }
+  },
+  "BusType": {
+    "keys": [
+      "name",
+      "members",
+      "doc"
+    ],
+    "children": {}
   },
   "CodeBuild": {
     "keys": [
@@ -222,6 +233,7 @@ export const CANONICAL_OBJECTS: Readonly<Record<string, CanonicalObject>> = {
       "simulation",
       "metadata",
       "subckt_defs",
+      "bus_types",
       "code_build"
     ],
     "children": {
@@ -232,6 +244,7 @@ export const CANONICAL_OBJECTS: Readonly<Record<string, CanonicalObject>> = {
       "nets": "NetEntry",
       "simulation": "SimulationDirective",
       "subckt_defs": "SubcktDef",
+      "bus_types": "BusType",
       "code_build": "CodeBuild"
     }
   },

@@ -78,6 +78,19 @@ export interface ParamEntry {
   doc?: string;
 }
 
+/** One string per line, or one string that may contain newlines. Writers emit the array. */
+export type BlockComment = string | string[];
+
+/**
+ * A named, ordered list of bus members (gsim-core decision 0011). The order is part of the
+ * type: it fixes the bus creator's pin order and the canonical form.
+ */
+export interface BusType {
+  name: string;
+  members: string[];
+  doc?: string;
+}
+
 export interface Block {
   id: string;
   type: string;
@@ -89,7 +102,16 @@ export interface Block {
   mirror: Mirror;
   params: Record<string, ParamValue>;
   ic: Record<string, ParamValue>;
+  /**
+   * Datasheet limits (i_max, i_sat, v_max, hold / on_violation / severity), a sibling of
+   * params so a fidelity switch cannot drop them. Validated by the engine at compile time.
+   */
+  ratings?: Record<string, ParamValue>;
   label?: string;
+  /** Authoring comment emitted above this block's card(s); annotation only. */
+  comment_before?: BlockComment;
+  /** Authoring comment emitted below this block's card(s); annotation only. */
+  comment_after?: BlockComment;
   /**
    * For a spice-subckt.* block: the id of the SubcktDef in model.subckt_defs
    * this block instantiates. This is the serialized field name — def_ref is
@@ -262,6 +284,11 @@ export interface Model {
   ports?: SubsystemPort[];
   parent_param_aliases?: ParamAlias[];
   subckt_defs?: SubcktDef[];
+  /**
+   * Bus types declared at document level (gsim-core decision 0011), referenced by name from a
+   * routing.bus_* block's bus_type parameter. Top-level models only; absent when empty.
+   */
+  bus_types?: BusType[];
   /**
    * How this sheet's code blocks are built (spec 20, gsim-core decision 0009).
    *
