@@ -107,6 +107,17 @@ the terminal there. Two wires merely crossing get no dot.
   text's own anchor.
 - Imported artwork that draws its own leads and labels sets
   `selfDrawnPorts`, so the generic port overlay does not double them.
+- **A block whose ports are per instance draws them from the document.** A
+  composite takes its terminals from its definition (`subckt-metadata.ts`),
+  and a grouped subsystem from `block.subsystem.ports` (`subsystem-metadata.ts`):
+  inports on the left, outports on the right, every offset a multiple of 20
+  symbol units so each terminal is on grid. Its catalogue entry has no ports,
+  and drawing from the catalogue alone gave a box no wire could reach. Until
+  #358 it was worse, a red "unknown block" box, and every test passed, because
+  they read the saved document and the document was right. Render
+  `tests/fixtures/gsim_sch/grouped_subsystem.gsim_sch` to look at both kinds of
+  promoted port; the e2e test "what grouping draws" in
+  `tests/e2e/schematic-subsystem.spec.ts` reads the pixels of a fresh Ctrl+G.
 
 ---
 

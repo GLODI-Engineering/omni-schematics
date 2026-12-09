@@ -85,10 +85,19 @@ describe("catalog port domains", () => {
     // one of those declares at least one port -- a component with no port is
     // not something the engine can emit a card for. So this is now an equality
     // rather than a share, which is the stronger statement anyway.
+    //
+    // One exception, and only one: a virtual subsystem (gsim-core#191) emits no
+    // card -- the compiler flattens it away -- and its ports are declared per
+    // instance in `block.subsystem.ports`, so its catalogue entry has none.
+    const perInstancePorts = new Set(["hierarchy.subsystem.virtual"]);
     const withPorts = entries.filter(
       (e) => (e.metadata.ports?.inputs?.length ?? 0) + (e.metadata.ports?.outputs?.length ?? 0) > 0,
     );
+    const portless = entries
+      .filter((e) => !withPorts.includes(e))
+      .map((e) => e.metadata.name)
+      .sort();
     expect(entries.length).toBeGreaterThan(0);
-    expect(withPorts.length).toBe(entries.length);
+    expect(portless).toEqual([...perInstancePorts]);
   });
 });

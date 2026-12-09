@@ -28,6 +28,7 @@
 import type { Block, BlockMetadata, GsfPrimitive, SubcktDef, Wire } from "../model/types";
 import { isCausalDomain } from "./edges/wire-color";
 import { SYMBOL_SCALE, getMetadataPortCenters } from "./nodes/port-hit-test";
+import { isVirtualSubsystem, synthesizeSubsystemMetadata } from "./subsystem-metadata";
 
 /**
  * The only `spice-subckt.*` block type gsim-core emits today
@@ -568,19 +569,27 @@ export function synthesizeUnresolvedSubcktMetadata(ref: string): BlockMetadata {
  * The single metadata lookup for any block on the canvas.
  *
  * Ordinary blocks resolve through the catalog; `spice-subckt` blocks resolve
- * through `subcktDefs`. Returns `null` only when nothing at all can be shown —
- * an unknown catalog type, or a subckt instance carrying no `subckt_ref` —
- * which BlockNode renders as an explicit broken-reference box.
+ * through `subcktDefs`; a grouped subsystem takes its ports from its own body.
+ * Returns `null` only when nothing at all can be shown — an unknown catalog
+ * type, or a subckt instance carrying no `subckt_ref` — which BlockNode renders as an explicit broken-reference box.
  *
  * Every call site that previously read `catalog[block.type]` must go through
  * this: leaving a bare catalog read on a hit-testing or wiring path yields a
  * block that renders but silently cannot be wired.
  */
 export function resolveBlockMetadata(
-  block: Pick<Block, "paradigm" | "type" | "subckt_ref"> & { id?: string },
+  block: Pick<Block, "paradigm" | "type" | "subckt_ref"> & {
+    id?: string;
+    subsystem?: Block["subsystem"];
+  },
   catalog: Record<string, BlockMetadata>,
   subcktDefs?: StructuredSubcktDef[] | null,
 ): BlockMetadata | null {
+  // A grouped subsystem's ports are its body's, per instance (#358). The catalogue entry has
+  // none, so a bare catalogue read gave a box no wire could reach.
+  if (isVirtualSubsystem(block)) {
+    return synthesizeSubsystemMetadata(block.subsystem?.ports ?? [], catalog[block.type]);
+  }
   // The boundary first, because it shares the `spice-subckt` paradigm with an instance and
   // would otherwise be sent down the instance path, find no `subckt_ref`, and draw as a broken
   // reference -- which is what opening a composite showed until #275.

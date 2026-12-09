@@ -336,6 +336,17 @@
         "text": "Out"
       }
     },
+    "hierarchy.subsystem.virtual": {
+      "label": "Subsystem",
+      "category": "subsystems",
+      "description": "Virtual subsystem — a group of blocks drawn as one box (Ctrl+G). Its ports are the hierarchy.inport / hierarchy.outport blocks inside it, so the symbol is drawn per instance from the block's own subsystem body; this entry is only the fallback. The engine flattens it into the sheet at compile time.",
+      "tags": ["hierarchy", "subsystem", "group", "virtual"],
+      "symbol": {
+        "bbox": [112, 48],
+        "shape": "rect",
+        "text": "Subsystem"
+      }
+    },
     "ideal.diode": {
       "label": "Ideal Diode",
       "category": "ideal",
