@@ -66,7 +66,6 @@ export default defineConfig({
       // "src/inspector/UnitConversionInspector.test.tsx", // FE-66 implemented
       // library — FE-62 through FE-66
       "src/library/fidelity-swap.test.ts",
-      // "src/library/signal_attributes_palette.test.tsx", // FE-66 implemented
       // file — FE-63
       // "src/file/roundtrip.test.ts", // FE-63 implemented
       // simulation — scaffold tests (re-enable as epics land)
