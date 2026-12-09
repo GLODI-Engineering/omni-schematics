@@ -27,15 +27,11 @@
  * The first assertion is the property #268 asks for: at every position, the
  * saved literal is a real-form literal exactly where the committed one is.
  *
- * The second is the numeric residue. Both assertions are keyed by position, so
- * neither is confounded by the *other* reason `expect(saved).toBe(committed)` is
- * not written instead: this writer sorts a document's keys and the other two
- * write them in the schema's order, which puts the first byte difference in
- * every example at byte 5 and has nothing to do with numbers (see
- * `./serializer.ts`).
- *
- * The residue itself is that Python, Rust and JavaScript each spell the *same*
- * double differently —
+ * The second used to allow a residue and no longer does. #268 left two things
+ * the three writers disagreed about — key order, which put the first byte
+ * difference in every example at byte 5, and the spelling of an exponent, which
+ * was 72 of the 110 differences measured on these five documents against the 38
+ * #268 removed:
  *
  *     1e-9   Python `1e-09`   Rust `1e-9`      JavaScript `1e-9`
  *     1e-5   Python `1e-05`   Rust `0.00001`   JavaScript `0.00001`
@@ -44,11 +40,15 @@
  *            Rust   `4.000000000000001e-6`
  *            JS     `0.000004000000000000001`
  *
- * — which is 72 of the 110 differences measured on these five documents
- * against the 38 this change removes. That is a choice of canonical number
- * *text* for the format, not a question about float-ness, and it is nobody's
- * to make in passing. Until it is made, this test pins the residue to that one
- * class: a difference of any other kind fails here.
+ * #272 settled both: the format's number text is ECMAScript's `Number::toString`
+ * and its key order is the schema's, declared once in
+ * `docs/contract/gsim-sch-canonical-form/` and read by all three writers. So
+ * every literal is now identical and not merely equal in value, which is what
+ * the second assertion says. The stronger statement that makes — the whole file
+ * is byte-identical after a round trip — is in
+ * `./one-canonical-form-272.test.ts`; this one stays keyed by position, because
+ * what it is *for* is naming which number moved and in which direction, and
+ * `expect(saved).toBe(committed)` cannot do that.
  */
 
 import { readFileSync, readdirSync } from "node:fs";
@@ -211,23 +211,23 @@ describe("a saved sheet keeps every float a float (#268)", () => {
     expect(changed).toEqual([]);
   });
 
-  it.each(files)("%s: what still differs is only how an exponent is spelled", (name) => {
+  it.each(files)("%s: no number's text differs either, since #272", (name) => {
     const committed = readFileSync(join(EXAMPLES, name), "utf8");
     const saved = serialize(deserialize(committed));
 
     const before = literalForms(committed);
     const after = literalForms(saved);
 
-    const unexplained: string[] = [];
+    // Literal against literal, not value against value. `1e-09` and `1e-9` are
+    // the same double and were the residue #268 left; they are a failure now,
+    // and the message names the path so the next reader is told which number
+    // and which direction rather than that five files differ.
+    const differing: string[] = [];
     for (const [path, literal] of before) {
       const written = after.get(path) as string;
-      if (literal === written) continue;
-      // Same value, same form, different spelling -- `1e-09` against `1e-9`.
-      // Anything else is a difference this change was supposed to have removed.
-      if (Number(literal) === Number(written) && isReal(literal) && isReal(written)) continue;
-      unexplained.push(`${path}: ${literal} -> ${written}`);
+      if (literal !== written) differing.push(`${path}: ${literal} -> ${written}`);
     }
-    expect(unexplained).toEqual([]);
+    expect(differing).toEqual([]);
   });
 });
 

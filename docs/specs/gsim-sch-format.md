@@ -68,7 +68,7 @@ Secondary goals:
 | Encoding | UTF-8, no BOM |
 | Indentation (writer) | 2 spaces |
 | Line endings (writer) | `\n` (LF), regardless of host platform |
-| Key ordering | Canonical (see §17.4) |
+| Key ordering | Canonical (see §17.4); number text canonical too (see §17.5) |
 
 The first non-whitespace bytes of every valid file are `{"schema_version":2` so a stream-aware loader can detect the format without parsing the whole document.
 
@@ -165,7 +165,7 @@ Fields that become advisory under `role: "library"`:
 
 | Field | Behaviour in `"library"` mode |
 |---|---|
-| `simulation` | **Still allowed and still validated** per §13 and §17.5 — a stamp extracted from a working schematic legitimately carries the analyses it was cut from. But it is advisory: no consumer may auto-run a library document, and `simulation.default_analysis` has no addressee. Authors who want no ambiguity should write `{}`. |
+| `simulation` | **Still allowed and still validated** per §13 and §17.6 — a stamp extracted from a working schematic legitimately carries the analyses it was cut from. But it is advisory: no consumer may auto-run a library document, and `simulation.default_analysis` has no addressee. Authors who want no ambiguity should write `{}`. |
 | `nets` (`is_reference`) | A stamp is a fragment, so it commonly declares no reference net. The compiler's heuristic reference selection (§9) is not applied to a library document, because it is never compiled on its own. |
 | everything else (`id`, `name`, `grid`, `params`, `blocks`, `wires`, `lines`, `metadata`, `subckt_defs`) | Unchanged. These are the payload. |
 
@@ -1326,20 +1326,74 @@ The loader rejects a file unless **all** of the following hold.
 
 ### 17.4 Canonical key ordering (writer)
 
-A `.gsim_sch` writer **must** emit keys in this order at each level:
+A `.gsim_sch` writer **must** emit, in every object:
 
-- Top: `schema_version`, `model`.
-- Model: `id`, `name`, `role`, `grid`, `params`, `blocks`, `wires`, `lines`, `nets`, `simulation`, `metadata`. `role` is emitted only when present in the source document — a writer never materialises the `"schematic"` default, so byte-exact roundtrip holds for pre-`role` files.
-- Block: `id`, `type`, `paradigm`, `domain`, `fidelity`, `position`, `rotation`, `mirror`, `params`, `ic`, `label`, `subsystem`.
-- Wire: `id`, `from`, `to`, `waypoints`, `pinned`, `net`, `kind`, `label`.
-- Param entry: `name`, `value`, `unit`, `doc`.
-- Net: `name`, `kind`, `scope`, `is_reference`.
+1. every key the object's schema definition declares, in **the order the schema declares it**;
+2. then every key it does not declare, in **lexicographic order** (by code point).
 
-Within `params` (block) and `ic` objects, keys are emitted in lexicographic order. Wire `waypoints` arrays retain insertion order. Block `subsystem` (when present) recursively follows the Model order.
+A key the document does not carry is skipped, never materialised to a default — so `role` appears
+only when the source document has it, and byte-exact roundtrip holds for a file written before
+that field existed.
 
-A roundtrip CI gate (FE-RT-01 / BE-RT-01) reads a file, writes it back, and asserts byte-exact equality.
+The order is not restated here, because a prose list is what three writers read three ways (#272).
+It is generated from `packages/schemas/definitions/model/gsim_sch.schema.json` into
+**`docs/contract/gsim-sch-canonical-form/key-order.json`**, which is the normative artefact: 36
+object types, each with its declared key order and what its object-valued keys hold. The schema's
+three variant unions (`Analysis`, `Sweep`, `ICEntry`) are resolved there into one order each, which
+is sound because a union is one site in a document — an analysis entry is a TRAN or an AC, never
+both. For orientation, the six orders this section used to list by hand are:
 
-### 17.5 Simulation directives
+- Top (`Document`): `schema_version`, `model`.
+- `Model`: `id`, `name`, `role`, `grid`, `params`, `blocks`, `wires`, `lines`, `nets`,
+  `simulation`, `metadata`, `subckt_defs`, `code_build`.
+- `Block`: `id`, `type`, `paradigm`, `domain`, `fidelity`, `position`, `rotation`, `mirror`,
+  `params`, `ic`, `label`, `subckt_ref`, `source`, `build`, `subsystem`.
+- `Wire`: `id`, `from`, `to`, `waypoints`, `pinned`, `net`, `kind`, `label`.
+- `ParamEntry`: `name`, `value`, `unit`, `doc`.
+- `NetEntry`: `name`, `kind`, `scope`, `is_reference`.
+
+Rule 2 covers the objects whose keys are *data*: a block's `params` and `ic`, `model.metadata`, a
+solver's `method_options`, an annotation's `style`. No schema can declare a parameter's name, so
+only an order on the names themselves is available. Wire `waypoints` and every other array retain
+their own order, which is part of the document's meaning rather than of its presentation. A
+`subsystem` follows `SubsystemModel`'s order, recursively.
+
+Pretty-printed with **two spaces** of indent and a trailing newline.
+
+### 17.5 Canonical number text (writer)
+
+A JSON number is written with the shortest decimal digits that read back as the same IEEE-754
+double — which every modern shortest-repr implementation gives for free — presented by
+**ECMAScript's `Number::toString`**, ECMA-262 clause 6.1.6.1.20 at radix 10. Exponential form when
+and only when
+
+$$|x| < 10^{-6} \quad\text{or}\quad |x| \geq 10^{21},$$
+
+equivalently when that algorithm's decimal exponent $n$ satisfies $n < -6$ or $n \geq 21$; then a
+lowercase `e`, a `+` or `-` according to the exponent's sign, and the exponent's decimal digits
+**with no zero padding**. Both $+0$ and $-0$ are written `0`: the sign of a zero is not part of the
+format. There is no form for NaN or an infinity, and a writer must refuse rather than invent one.
+
+So `1e-9`, `0.00001`, `0.000005`, `0.000004000000000000001`, `1e+21`, `1.7976931348623157e+308`.
+
+ECMA-262 was chosen for one reason: of the three writers' native behaviours it is **the only one
+normatively specified in a public standard**. Python's two-digit exponent padding (`1e-09`) is an
+artifact of the C library under `PyOS_double_to_string`; Rust's threshold is `ryu`'s choice of when
+a digit count has got long enough. Neither is a rule you could hand someone writing a fourth
+writer. Measured on the five committed examples before #272, the three writers disagreed about 72
+numbers, all of them in nothing but this presentation.
+
+Whether a given number must *look* real — `48.0` rather than `48`, so a Python reader is not told
+the author meant an integer — is a separate question, decided per value by the declaration
+(§5.1, §6, and the component library) rather than by this rule. Where the answer is "real" and the
+text above carries no `.` and no `e`, a `.0` is appended. The vectors in
+**`docs/contract/gsim-sch-canonical-form/numbers.json`** carry both texts for each value, so the
+composition is tested rather than assumed.
+
+This is **not** the `.param`/netlist number grammar, where `M` is milli and mega is `MEG`. That
+grammar governs the text of a netlist; this one governs the text of a JSON number in a `.gsim_sch`.
+
+### 17.6 Simulation directives
 
 1. `simulation.analyses[*].id` is unique within the list.
 2. `simulation.default_analysis`, if present, references an analysis id.

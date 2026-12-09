@@ -17,7 +17,9 @@
       "packages/waveform-wasm/pkg",
       "**/provenance.json",
       "**/engine-catalog.json",
-      "**/engine-capabilities.json"
+      "**/engine-capabilities.json",
+      "docs/contract",
+      "tests/fixtures/l4-diagnostics"
     ]
   },
   "formatter": {

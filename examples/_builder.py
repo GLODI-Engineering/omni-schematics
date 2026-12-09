@@ -25,6 +25,7 @@ palette and fail to compile.
 
 from __future__ import annotations
 
+import decimal
 import functools
 import json
 import pathlib
@@ -48,6 +49,18 @@ _SCHEMA_PATH = (
     / "definitions"
     / "model"
     / "gsim_sch.schema.json"
+)
+
+#: The canonical key order of the format, generated from the schema above by
+#: `scripts/gen-canonical-form.mjs`. Read rather than restated: this generator is
+#: one of three writers of `.gsim_sch`, and three readings of one paragraph is
+#: how the format acquired two canonical forms (#272).
+_KEY_ORDER_PATH = (
+    pathlib.Path(__file__).resolve().parent.parent
+    / "docs"
+    / "contract"
+    / "gsim-sch-canonical-form"
+    / "key-order.json"
 )
 
 
@@ -209,6 +222,156 @@ def apply_declared_number_forms(model: dict[str, Any]) -> int:
     return changed
 
 
+@functools.lru_cache(maxsize=1)
+def _canonical_objects() -> dict[str, dict[str, Any]]:
+    """Every object type of the format: its declared key order and its children.
+
+    See `docs/contract/gsim-sch-canonical-form/README.md`. Generated from the
+    schema, read by all three writers, copied into `gsim-core` byte for byte.
+    """
+    contract = json.loads(_KEY_ORDER_PATH.read_text())
+    objects = contract.get("objects")
+    if not objects:
+        raise RuntimeError(
+            f"{_KEY_ORDER_PATH} declares no object types; run "
+            "`node scripts/gen-canonical-form.mjs` rather than letting this "
+            "writer fall back to an order of its own"
+        )
+    return objects
+
+
+def ecma_number_text(value: float) -> str:
+    """`value` as ECMAScript's `Number::toString` writes it.
+
+    The format's number text (§17.5), and the one of the three writers'
+    behaviours that a public standard specifies: ECMA-262 clause 6.1.6.1.20.
+    Exponential form when and only when the algorithm's decimal exponent `n`
+    satisfies `n < -6` or `n >= 21`; a lowercase `e`; a signed exponent with no
+    zero padding.
+
+    Python's own `repr` gives the right *digits* -- it is a shortest
+    round-trip repr, as every modern implementation's is -- and the wrong
+    presentation twice over: it switches to exponential form below 1e-4 instead
+    of below 1e-6, and it pads the exponent to two digits (`1e-09`), which is an
+    artifact of the C library underneath `PyOS_double_to_string` and not a rule
+    anyone could implement from a specification. So the digits come from `repr`
+    and the layout is written out here.
+
+    Raises on a non-finite value: JSON has no form for one, and a writer that
+    invents `NaN` produces a file no other reader of this format accepts.
+    """
+    if value != value or value in (float("inf"), float("-inf")):
+        raise ValueError(f"{value!r} has no JSON form; a .gsim_sch cannot carry it")
+    if value == 0:
+        # Both zeros, and the one case the algorithm states outright. The sign of
+        # a zero is not part of the format: -0.0 is written 0.
+        return "0"
+
+    sign = "-" if value < 0 else ""
+    # `Decimal(repr(x))` is exact, and `normalize()` strips the trailing zeros
+    # `repr` leaves on an integral value (`100.0` -> digits `1`, exponent 2), so
+    # that `digits` below is the shortest round-trip digit string and nothing
+    # else. Going through `Decimal(x)` instead would expand the double's full
+    # binary value and defeat the whole point.
+    _, digits, exponent = decimal.Decimal(repr(abs(value))).normalize().as_tuple()
+    text = "".join(str(digit) for digit in digits)
+    count = len(text)
+    # ECMA-262's `n`: the value is `0.<digits> * 10**n`.
+    n = count + int(exponent)
+
+    if count <= n <= 21:
+        return f"{sign}{text}{'0' * (n - count)}"
+    if 0 < n <= 21:
+        return f"{sign}{text[:n]}.{text[n:]}"
+    if -6 < n <= 0:
+        return f"{sign}0.{'0' * -n}{text}"
+    power = n - 1
+    mantissa = text if count == 1 else f"{text[0]}.{text[1:]}"
+    return f"{sign}{mantissa}e{'+' if power >= 0 else '-'}{abs(power)}"
+
+
+def _real_number_text(value: float) -> str:
+    """`ecma_number_text`, kept readable as a real.
+
+    The second layer, and a separate question: this generator knows a value is a
+    `float` and so must write something a `json.loads` reads back as one, which
+    the ECMAScript text alone does not do for an integral value (`48`). The
+    trailing `.0` goes on when and only when the text carries no `.` and no `e`
+    -- which is #268's rule, and the reason `numbers.json` has two text columns.
+    """
+    text = ecma_number_text(value)
+    return text if ("." in text or "e" in text) else f"{text}.0"
+
+
+#: Marks where a number went while the document is handed to `json.dumps`.
+#:
+#: `json`'s float formatting is not reachable: with an `indent` the pure-Python
+#: encoder runs, and its `floatstr` closes over `float.__repr__` as a default
+#: argument, so neither a subclass nor an encoder subclass can replace it
+#: (`json.encoder.FLOAT_REPR` was removed years ago). Substituting a token and
+#: putting the number text back is what keeps every *other* byte exactly what
+#: `json.dumps(indent=2)` produces -- which matters more here than elegance,
+#: because the editor's writer is held to those bytes.
+#:
+#: NUL cannot appear unescaped in JSON text, so `json.dumps` writes this token as
+#: `"\u0000gsim-number:0\u0000"` and the substitution below cannot collide with
+#: any other construct. A document carrying a NUL in a string of its own is
+#: refused rather than risked.
+_NUMBER_MARK = "\x00gsim-number:{}\x00"
+
+
+def _canonicalise(value: Any, definition: str | None, numbers: list[str]) -> Any:
+    """`value` with its keys in canonical order and its floats marked.
+
+    One walk, because both halves need the same traversal and a second one is a
+    second chance to disagree with the first.
+    """
+    if isinstance(value, dict):
+        declared = (_canonical_objects().get(definition) or {}) if definition else {}
+        order: list[str] = declared.get("keys") or []
+        children: dict[str, str] = declared.get("children") or {}
+        present = list(value)
+        for key in present:
+            if not isinstance(key, str):
+                raise TypeError(f"non-string key {key!r} in a .gsim_sch document")
+            if "\x00" in key:
+                raise ValueError(f"key {key!r} carries a NUL, which this writer cannot mark around")
+        keys = [key for key in order if key in value]
+        keys += sorted(key for key in present if key not in order)
+        return {key: _canonicalise(value[key], children.get(key), numbers) for key in keys}
+    if isinstance(value, list):
+        return [_canonicalise(item, definition, numbers) for item in value]
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, float):
+        numbers.append(_real_number_text(value))
+        return _NUMBER_MARK.format(len(numbers) - 1)
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and "\x00" in value:
+        raise ValueError(f"string {value!r} carries a NUL, which this writer cannot mark around")
+    return value
+
+
+def dumps_canonical(document: dict[str, Any]) -> str:
+    """`document` as a `.gsim_sch`: the format's key order, the format's numbers.
+
+    `json.dumps(document, indent=2)` for everything that is not a number, which
+    is what makes this writer's output comparable byte for byte with the
+    editor's `apps/frontend/src/file/json-writer.ts`.
+    """
+    root = "Document" if "schema_version" in document else "Model"
+    numbers: list[str] = []
+    marked = _canonicalise(document, root, numbers)
+    text = json.dumps(marked, indent=2)
+    for index, number in enumerate(numbers):
+        token = json.dumps(_NUMBER_MARK.format(index))
+        if text.count(token) != 1:
+            raise RuntimeError(f"number marker {token} appears {text.count(token)} times")
+        text = text.replace(token, number)
+    return text + "\n"
+
+
 def placement_for(type_name: str) -> dict[str, str]:
     r"""The paradigm the schema requires and the domain the engine declares.
 
@@ -347,6 +510,6 @@ def write_document(
         ],
     }
     apply_declared_number_forms(model)
-    text = json.dumps(document, indent=2) + "\n"
+    text = dumps_canonical(document)
     pathlib.Path(path).write_text(text)
     return text

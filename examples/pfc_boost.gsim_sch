@@ -42,7 +42,7 @@
         "mirror": "none",
         "params": {
           "g_breakdown": 0.0,
-          "g_off": 1e-09,
+          "g_off": 1e-9,
           "g_on": 5.0,
           "v_breakdown": -100.0,
           "v_f": 0.6
@@ -63,7 +63,7 @@
         "mirror": "none",
         "params": {
           "g_breakdown": 0.0,
-          "g_off": 1e-09,
+          "g_off": 1e-9,
           "g_on": 5.0,
           "v_breakdown": -100.0,
           "v_f": 0.6
@@ -84,7 +84,7 @@
         "mirror": "none",
         "params": {
           "g_breakdown": 0.0,
-          "g_off": 1e-09,
+          "g_off": 1e-9,
           "g_on": 5.0,
           "v_breakdown": -100.0,
           "v_f": 0.6
@@ -105,7 +105,7 @@
         "mirror": "none",
         "params": {
           "g_breakdown": 0.0,
-          "g_off": 1e-09,
+          "g_off": 1e-9,
           "g_on": 5.0,
           "v_breakdown": -100.0,
           "v_f": 0.6
@@ -144,7 +144,7 @@
         "mirror": "none",
         "params": {
           "body_g_breakdown": 0.0,
-          "body_g_off": 1e-09,
+          "body_g_off": 1e-9,
           "body_g_on": 5.0,
           "body_v_breakdown": -100.0,
           "body_v_f": 0.6,
@@ -166,11 +166,11 @@
         "rotation": 0,
         "mirror": "none",
         "params": {
-          "per": 1e-05,
-          "pw": 5e-06,
+          "per": 0.00001,
+          "pw": 0.000005,
           "td": 0.0,
-          "tf": 1.0000000000000001e-07,
-          "tr": 1.0000000000000001e-07,
+          "tf": 1.0000000000000001e-7,
+          "tr": 1.0000000000000001e-7,
           "v1": 0.0,
           "v2": 5.0
         },
@@ -207,7 +207,7 @@
         "mirror": "none",
         "params": {
           "g_breakdown": 0.0,
-          "g_off": 1e-09,
+          "g_off": 1e-9,
           "g_on": 5.0,
           "v_breakdown": -100.0,
           "v_f": 0.6
@@ -276,10 +276,10 @@
           "block": "d1",
           "port": "a"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       },
       {
         "id": "wire2",
@@ -291,10 +291,10 @@
           "block": "d2",
           "port": "k"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       },
       {
         "id": "wire3",
@@ -306,10 +306,10 @@
           "block": "d3",
           "port": "a"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       },
       {
         "id": "wire4",
@@ -321,10 +321,10 @@
           "block": "d4",
           "port": "k"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       },
       {
         "id": "wire5",
@@ -336,10 +336,10 @@
           "block": "lboost",
           "port": "p"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       },
       {
         "id": "wire6",
@@ -351,10 +351,10 @@
           "block": "lboost",
           "port": "p"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       },
       {
         "id": "wire7",
@@ -366,10 +366,10 @@
           "block": "gnd",
           "port": "gnd"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       },
       {
         "id": "wire8",
@@ -381,10 +381,10 @@
           "block": "gnd",
           "port": "gnd"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       },
       {
         "id": "wire9",
@@ -396,10 +396,10 @@
           "block": "sw",
           "port": "d"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       },
       {
         "id": "wire10",
@@ -411,10 +411,10 @@
           "block": "gnd",
           "port": "gnd"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       },
       {
         "id": "wire11",
@@ -426,10 +426,10 @@
           "block": "lboost",
           "port": "n"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       },
       {
         "id": "wire12",
@@ -441,10 +441,10 @@
           "block": "cbus",
           "port": "p"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       },
       {
         "id": "wire13",
@@ -456,10 +456,10 @@
           "block": "rload",
           "port": "p"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       },
       {
         "id": "wire14",
@@ -471,10 +471,10 @@
           "block": "gate_drive",
           "port": "in"
         },
-        "kind": "signal",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "signal"
       },
       {
         "id": "wire15",
@@ -486,10 +486,10 @@
           "block": "sw",
           "port": "g"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       },
       {
         "id": "wire16",
@@ -501,10 +501,10 @@
           "block": "gnd",
           "port": "gnd"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       },
       {
         "id": "wire17",
@@ -516,13 +516,12 @@
           "block": "gnd",
           "port": "gnd"
         },
-        "kind": "physical-electrical",
         "waypoints": [],
         "pinned": false,
-        "net": null
+        "net": null,
+        "kind": "physical-electrical"
       }
     ],
-    "subckt_defs": [],
     "lines": [],
     "nets": [],
     "simulation": {
@@ -533,10 +532,11 @@
           "type": "TRAN",
           "t_start": 0.0,
           "t_end": 0.04,
-          "t_step": 2e-07
+          "t_step": 2e-7
         }
       ]
     },
-    "metadata": {}
+    "metadata": {},
+    "subckt_defs": []
   }
 }

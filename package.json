@@ -21,7 +21,9 @@
     "e2e:ui": "playwright test --ui",
     "package": "pnpm build && pnpm bundle:webviews && pnpm bundle:examples && pnpm --filter omni-schematics package",
     "bundle:webviews": "node scripts/bundle-webviews.mjs",
-    "bundle:examples": "node scripts/bundle-examples.mjs"
+    "bundle:examples": "node scripts/bundle-examples.mjs",
+    "gen:canonical-form": "node scripts/gen-canonical-form.mjs",
+    "gen:canonical-form:check": "node scripts/gen-canonical-form.mjs --check"
   },
   "devDependencies": {
     "@biomejs/biome": "1.9.4",
