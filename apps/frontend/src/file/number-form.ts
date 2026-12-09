@@ -76,6 +76,10 @@ export const DOCUMENT_SITES: Record<string, SiteDeclaration> = {
     form: "undeclared",
     why: "keyed by a block variable name that nothing declares — an initial current is real, a counter's initial count is not",
   },
+  "Block.ratings": {
+    form: "undeclared",
+    why: "keyed by a rating name: i_max, i_sat and v_max are limits but hold, on_violation and severity are modifiers, and the engine (gsim-core RATING_FIELDS) stores each value as it was written (#368)",
+  },
   "ParamEntry.value": {
     form: "undeclared",
     why: "a model-level parameter is whatever its author meant it to be; the document carries no type for it",
