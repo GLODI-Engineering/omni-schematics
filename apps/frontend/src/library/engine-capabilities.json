@@ -115,6 +115,46 @@
       "params": []
     },
     {
+      "type": "routing.bus_creator",
+      "emits": {
+        "card": "nothing"
+      },
+      "node_ports": [],
+      "unstamped_ports": [],
+      "output_ports": [
+        "out"
+      ],
+      "dynamic_outputs": false,
+      "vector_output": false,
+      "params": []
+    },
+    {
+      "type": "routing.bus_selector",
+      "emits": {
+        "card": "nothing"
+      },
+      "node_ports": [],
+      "unstamped_ports": [],
+      "output_ports": [],
+      "dynamic_outputs": true,
+      "vector_output": false,
+      "params": []
+    },
+    {
+      "type": "routing.bus_assignment",
+      "emits": {
+        "card": "nothing"
+      },
+      "node_ports": [],
+      "unstamped_ports": [],
+      "output_ports": [
+        "out"
+      ],
+      "dynamic_outputs": false,
+      "vector_output": false,
+      "params": []
+    },
+    {
       "type": "passive.resistor",
       "emits": {
         "card": "element",
@@ -2721,6 +2761,9 @@
     "routing.goto",
     "routing.from",
     "hierarchy.inport",
-    "hierarchy.outport"
+    "hierarchy.outport",
+    "routing.bus_creator",
+    "routing.bus_selector",
+    "routing.bus_assignment"
   ]
 }

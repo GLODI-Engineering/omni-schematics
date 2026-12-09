@@ -8209,6 +8209,335 @@
     }
   },
   {
+    "filePath": "gsim-core/crates/gsim-core/data/component-library.json#routing.bus_assignment",
+    "metadata": {
+      "name": "routing.bus_assignment",
+      "aliases": [
+        "bus assignment",
+        "bus_assignment"
+      ],
+      "paradigm": "routing",
+      "domain": "signal",
+      "behavior": {
+        "causality": "causal",
+        "domain": "signal",
+        "equation_template": "routing.bus_assignment",
+        "state_count": 0
+      },
+      "fidelities": [
+        {
+          "doc": "Bus assignment -- takes a whole bundle in, replaces the members it names, and passes the rest through from that same input (decision 0011, answer 3).",
+          "params": [
+            {
+              "default": "",
+              "doc": "Name of a bus type declared at document level (model.bus_types). Its ordered member list is the bundle's membership.",
+              "id": "bus_type",
+              "type": "string"
+            },
+            {
+              "default": [],
+              "doc": "Member names to replace, one input pin each. Every other member passes through from the bundle on `in`; none is fabricated or defaulted.",
+              "id": "assign",
+              "type": "list"
+            }
+          ],
+          "ports": [
+            {
+              "direction": "in",
+              "id": "in",
+              "kind": "signal-bus",
+              "label": "",
+              "offset": 20,
+              "side": "left"
+            },
+            {
+              "direction": "out",
+              "id": "out",
+              "kind": "signal-bus",
+              "label": "",
+              "offset": 20,
+              "side": "right"
+            }
+          ],
+          "tier": "n_a"
+        }
+      ],
+      "params": [
+        {
+          "default": "",
+          "description": "Name of a bus type declared at document level (model.bus_types). Its ordered member list is the bundle's membership.",
+          "label": "Bus type",
+          "name": "bus_type",
+          "type": "string"
+        },
+        {
+          "default": [],
+          "description": "Member names to replace, one input pin each. Every other member passes through from the bundle on `in`; none is fabricated or defaulted.",
+          "label": "Assign",
+          "name": "assign",
+          "type": "list"
+        }
+      ],
+      "port_sigs": {
+        "set*": "[1]"
+      },
+      "ports": {
+        "inputs": [
+          {
+            "id": "in",
+            "kind": {
+              "domain": "signal-bus"
+            },
+            "label": "",
+            "offset": 20,
+            "side": "left"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "out",
+            "kind": {
+              "domain": "signal-bus"
+            },
+            "label": "",
+            "offset": 20,
+            "side": "right"
+          }
+        ],
+        "variadic_inputs": {
+          "count_from": "assign",
+          "template": {
+            "id": "set",
+            "kind": {
+              "dims": "scalar",
+              "domain": "signal"
+            },
+            "label": "",
+            "offset": 0,
+            "side": "left"
+          }
+        }
+      },
+      "version": 1,
+      "label": "Bus Assignment",
+      "description": "Takes a whole bus in, replaces the members it names, and passes every other member through unchanged.",
+      "tags": [
+        "routing",
+        "signal-flow",
+        "bus"
+      ],
+      "symbol": {
+        "bbox": [
+          70,
+          40
+        ],
+        "shape": "rect",
+        "text": "Bus :="
+      },
+      "engineId": "routing.bus_assignment",
+      "engineType": "routing.bus_assignment",
+      "compilable": true
+    }
+  },
+  {
+    "filePath": "gsim-core/crates/gsim-core/data/component-library.json#routing.bus_creator",
+    "metadata": {
+      "name": "routing.bus_creator",
+      "aliases": [
+        "bus creator",
+        "bus_creator",
+        "bus creator (mux-free)"
+      ],
+      "paradigm": "routing",
+      "domain": "signal",
+      "behavior": {
+        "causality": "causal",
+        "domain": "signal",
+        "equation_template": "routing.bus_creator",
+        "state_count": 0
+      },
+      "fidelities": [
+        {
+          "doc": "Bus creator -- bundles one signal per member of the bus type it names onto a single signal-bus wire, in the order that type declares. Resolved into the separate signals before any netlist is emitted (decision 0011); the engine has no bundle.",
+          "params": [
+            {
+              "default": "",
+              "doc": "Name of a bus type declared at document level (model.bus_types). Its ordered member list is the bundle's membership.",
+              "id": "bus_type",
+              "type": "string"
+            }
+          ],
+          "ports": [
+            {
+              "direction": "out",
+              "id": "out",
+              "kind": "signal-bus",
+              "label": "",
+              "offset": 20,
+              "side": "right"
+            }
+          ],
+          "tier": "n_a"
+        }
+      ],
+      "params": [
+        {
+          "default": "",
+          "description": "Name of a bus type declared at document level (model.bus_types). Its ordered member list is the bundle's membership.",
+          "label": "Bus type",
+          "name": "bus_type",
+          "type": "string"
+        }
+      ],
+      "ports": {
+        "inputs": [],
+        "outputs": [
+          {
+            "id": "out",
+            "kind": {
+              "domain": "signal-bus"
+            },
+            "label": "",
+            "offset": 20,
+            "side": "right"
+          }
+        ]
+      },
+      "version": 1,
+      "label": "Bus Creator",
+      "description": "Bundles one signal per member of a declared bus type onto a single bus wire, in the order the type declares.",
+      "tags": [
+        "routing",
+        "signal-flow",
+        "bus"
+      ],
+      "symbol": {
+        "bbox": [
+          70,
+          40
+        ],
+        "shape": "rect",
+        "text": "Bus"
+      },
+      "engineId": "routing.bus_creator",
+      "engineType": "routing.bus_creator",
+      "compilable": true
+    }
+  },
+  {
+    "filePath": "gsim-core/crates/gsim-core/data/component-library.json#routing.bus_selector",
+    "metadata": {
+      "name": "routing.bus_selector",
+      "aliases": [
+        "bus selector",
+        "bus_selector"
+      ],
+      "paradigm": "routing",
+      "domain": "signal",
+      "behavior": {
+        "causality": "causal",
+        "domain": "signal",
+        "equation_template": "routing.bus_selector",
+        "state_count": 0
+      },
+      "fidelities": [
+        {
+          "doc": "Bus selector -- breaks the named members out of a bundle, one output pin per name. Never selects by position (decision 0011, answer 1).",
+          "params": [
+            {
+              "default": "",
+              "doc": "Name of a bus type declared at document level (model.bus_types). Its ordered member list is the bundle's membership.",
+              "id": "bus_type",
+              "type": "string"
+            },
+            {
+              "default": [],
+              "doc": "Member names to break out, one output pin each. Selection is by name; a name the bus type does not declare is refused.",
+              "id": "select",
+              "type": "list"
+            }
+          ],
+          "ports": [
+            {
+              "direction": "in",
+              "id": "in",
+              "kind": "signal-bus",
+              "label": "",
+              "offset": 20,
+              "side": "left"
+            }
+          ],
+          "tier": "n_a"
+        }
+      ],
+      "params": [
+        {
+          "default": "",
+          "description": "Name of a bus type declared at document level (model.bus_types). Its ordered member list is the bundle's membership.",
+          "label": "Bus type",
+          "name": "bus_type",
+          "type": "string"
+        },
+        {
+          "default": [],
+          "description": "Member names to break out, one output pin each. Selection is by name; a name the bus type does not declare is refused.",
+          "label": "Select",
+          "name": "select",
+          "type": "list"
+        }
+      ],
+      "port_sigs": {
+        "out*": "[1]"
+      },
+      "ports": {
+        "inputs": [
+          {
+            "id": "in",
+            "kind": {
+              "domain": "signal-bus"
+            },
+            "label": "",
+            "offset": 20,
+            "side": "left"
+          }
+        ],
+        "outputs": [],
+        "variadic_outputs": {
+          "count_from": "select",
+          "template": {
+            "id": "out",
+            "kind": {
+              "dims": "scalar",
+              "domain": "signal"
+            },
+            "label": "",
+            "offset": 0,
+            "side": "right"
+          }
+        }
+      },
+      "version": 1,
+      "label": "Bus Selector",
+      "description": "Breaks the named members out of a bus, one output per name. Selection is by name, never by position.",
+      "tags": [
+        "routing",
+        "signal-flow",
+        "bus"
+      ],
+      "symbol": {
+        "bbox": [
+          70,
+          40
+        ],
+        "shape": "rect",
+        "text": "Bus →"
+      },
+      "engineId": "routing.bus_selector",
+      "engineType": "routing.bus_selector",
+      "compilable": true
+    }
+  },
+  {
     "filePath": "gsim-core/crates/gsim-core/data/component-library.json#routing.from",
     "metadata": {
       "name": "routing.from",

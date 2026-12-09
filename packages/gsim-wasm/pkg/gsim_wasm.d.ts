@@ -182,7 +182,8 @@ export function removeBlock(model_json: string, block_id: string): string;
 export function resolveParams(declarations_json: string, values_json: string): string;
 
 /**
- * Wraps a `Model` JSON into `{"schema_version": 2, "model": ...}`, pretty-printed.
+ * Wraps a `Model` JSON into `{"schema_version": 2, "model": ...}`, written in the
+ * `.gsim_sch` canonical form -- see `gsim_core::document::canonical_json` (gsim-core#168).
  */
 export function saveDocument(model_json: string): string;
 
