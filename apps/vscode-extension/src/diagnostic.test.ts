@@ -201,6 +201,7 @@ describe("the records the copy was missing", () => {
         where?: Record<string, unknown>;
         when?: { step?: number };
         fields?: Record<string, unknown>;
+        hint?: string;
       };
       const text = describeDiagnostic(readDiagnostic(record) as never);
       expect(text.split("\n")[0]).toBe(record.message);
@@ -212,6 +213,8 @@ describe("the records the copy was missing", () => {
       }
       if (record.when?.step !== undefined) expect(text).toContain(`step ${record.when.step}`);
       for (const field of Object.keys(record.fields ?? {})) expect(text).toContain(`${field}: `);
+      // gsim-core#219: the advice is the record's `hint`, shown after the message.
+      if (typeof record.hint === "string") expect(text).toContain(record.hint);
     },
   );
 
@@ -273,6 +276,10 @@ describe("every code the producers declare", () => {
         "subsystem-code-build-clash",
         "subsystem-bus-type-clash",
         "unknown-port",
+        "duplicate-subckt-def",
+        "duplicate-param",
+        "duplicate-bus-type",
+        "duplicate-wire",
       ]),
     );
   });

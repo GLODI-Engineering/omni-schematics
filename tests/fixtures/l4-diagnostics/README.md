@@ -53,9 +53,10 @@ does not redden this repository.
 - `unknown-code-from-a-newer-producer.json` — **rule 4**: a code no consumer has heard of, with
   nested `fields`, must render rather than crash or be dropped.
 
-Codes with no recorded fixture yet — `non-finite-state` and the subsystem refusals of
-gsim-core#191/#192 among them — are covered through `registry/`: every declared code is read and
-rendered by the tests, and two subsystem refusals are taken from the committed WebAssembly bundle.
+Codes with no recorded fixture yet are covered through `registry/`. Among them are
+`non-finite-state`, the subsystem refusals of gsim-core#191/#192, and the four `duplicate-*` build
+refusals of gsim-core#217. Every declared code is read and rendered by the tests. Two subsystem
+refusals and the four `duplicate-*` refusals are also taken from the committed WebAssembly bundle.
 
 ## Who reads them
 

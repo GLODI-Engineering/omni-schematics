@@ -522,7 +522,21 @@
             "offset": 20,
             "side": "right"
           }
-        ]
+        ],
+        "variadic_inputs": {
+          "count_from": "b",
+          "count_of": "columns",
+          "template": {
+            "id": "in",
+            "kind": {
+              "dims": "scalar",
+              "domain": "signal"
+            },
+            "label": "u",
+            "offset": 0,
+            "side": "left"
+          }
+        }
       },
       "version": 1,
       "label": "Discrete State Space",
@@ -1616,7 +1630,21 @@
             "offset": 20,
             "side": "right"
           }
-        ]
+        ],
+        "variadic_inputs": {
+          "count_from": "b",
+          "count_of": "columns",
+          "template": {
+            "id": "in",
+            "kind": {
+              "dims": "scalar",
+              "domain": "signal"
+            },
+            "label": "u",
+            "offset": 0,
+            "side": "left"
+          }
+        }
       },
       "version": 1,
       "label": "State Space",
