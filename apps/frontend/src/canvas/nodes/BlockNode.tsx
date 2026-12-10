@@ -1,6 +1,8 @@
 import { memo } from "react";
 import { Handle, type NodeProps, Position } from "reactflow";
 
+import { unknownTypeHint } from "../../engine/unknown-type-hint";
+import { useParamEngine } from "../../params/readout";
 import { showProblems } from "../../shell/show-problems";
 import { useGraphStore, useUiStore } from "../../store";
 import { faultsAtLevel, useFaultStore } from "../../store/faults";
@@ -9,6 +11,41 @@ import { isSubcktInstance } from "../subckt-metadata";
 import { BlockSymbol } from "./BlockSymbol";
 import { SYMBOL_SCALE, getMetadataPortCenters } from "./port-hit-test";
 import { resolveBlockBbox } from "./resolve-ports";
+
+/**
+ * A block whose type the library does not have (#126).
+ *
+ * It stays unsupported: no alias carries an old spelling forward (owner's
+ * decision). The placeholder says what the engine suggests instead, which is
+ * the engine's own `unknown-type` hint, not a table kept here.
+ */
+function UnknownBlock({
+  type,
+  blockId,
+  selected,
+}: {
+  type: string;
+  blockId: string;
+  selected: boolean;
+}) {
+  // Re-render once the engine lands, so the hint appears without a reload.
+  useParamEngine();
+  const hint = unknownTypeHint(type);
+  const message = `unknown block "${type}"`;
+  return (
+    <div
+      className={
+        selected ? "canvas-node canvas-node--broken is-selected" : "canvas-node canvas-node--broken"
+      }
+      data-block-type={type}
+      data-block-id={blockId}
+      title={hint ? `${message}. ${hint}` : message}
+    >
+      <span>{message}</span>
+      {hint ? <span className="canvas-node__hint">{hint}</span> : null}
+    </div>
+  );
+}
 
 function BlockNodeImpl({ data, selected }: NodeProps<FlowBlockData>) {
   const metadata = data.metadata;
@@ -76,9 +113,10 @@ function BlockNodeImpl({ data, selected }: NodeProps<FlowBlockData>) {
     // with no `subckt_ref` at all. (A `subckt_ref` that names no def still
     // resolves — to a plain "subcircuit" box captioned with the raw ref.)
     // Explicit broken state rather than a silent bare box.
-    const message = isSubcktInstance(data.block)
-      ? "subcircuit: missing subckt_ref"
-      : `unknown block "${data.block.type}"`;
+    if (!isSubcktInstance(data.block)) {
+      return <UnknownBlock type={data.block.type} blockId={data.block.id} selected={selected} />;
+    }
+    const message = "subcircuit: missing subckt_ref";
     return (
       <div
         className={
