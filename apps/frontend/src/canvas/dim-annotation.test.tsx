@@ -8,14 +8,29 @@
  *   the underlying showDimLabels toggle and its keyboard shortcut intact.)
  */
 
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { initEngine } from "../engine/engine";
 import type { Block, Wire } from "../model/types";
 import { ShellDialogs } from "../shell/ShellDialogs";
 import { useUiStore } from "../store";
 import { CanvasOverlay } from "./CanvasOverlay";
 
 afterEach(cleanup);
+
+// The overlay's dims are the engine's reading of each port signature (#421).
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+beforeAll(async () => {
+  await initEngine(
+    new Uint8Array(
+      readFileSync(join(REPO_ROOT, "packages", "gsim-wasm", "pkg", "gsim_wasm_bg.wasm")),
+    ),
+  );
+});
 
 function makeSignalBlocks(): Block[] {
   return [
