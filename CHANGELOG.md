@@ -1,5 +1,83 @@
 # Changelog
 
+## 2026-12-11 — Omni Schematics (0.18.0)
+
+**Every finding reaches VS Code's Problems panel, and the drawing tells the truth about wires.**
+
+### The engine and the solver
+
+The engine in this package is
+[gsim-core 0.19.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.19.0).
+It refuses more mistakes by name: a duplicated wire, parameter or subcircuit definition
+(`duplicate-wire`, `duplicate-param`, `duplicate-subckt-def`), and a bus type declared twice
+in one sheet (`duplicate-bus-type`). Every malformed bus type is now refused, including one
+that no block uses, and `invalid-bus-type` names every block that uses the type. Every
+compile refusal carries a hint written for the person who drew the sheet, not for the
+compiler's author.
+
+The solver is
+[general-simulator 0.18.0](https://github.com/GLODI-Engineering/general-simulator/releases/tag/v0.18.0).
+
+### Buses
+
+- A sheet's bus types are declared and edited in a Bus Types drawer, opened from a bus
+  block's inspector (#452).
+- The bus blocks' inspector edits what the engine reads: `bus_type` on all three, `select`
+  on the selector and `assign` on the assignment, chosen from the declared type's members
+  (#448).
+- A bus creator draws one input pin per member of its bus type, labelled with the member's
+  name, as the engine declares it (#367, #450).
+- The six bus diagnostics mark the blocks they name (#367).
+
+### Problems
+
+- Every finding, whether a compile refusal, a solve record or a run's event log, reaches
+  VS Code's own Problems panel as well as the webview's Problems tab (#430, #400, #412).
+- A compile refusal is read from the engine's structured record, no longer parsed out of
+  its message (#363).
+- A solve record marks the block its element came from (#403), and the block holding a
+  fault is marked at every level of the hierarchy (#428).
+- The webview's Problems tab follows the VS Code theme, so an entry is legible in a dark
+  theme, and a record's paragraphs stay apart (#410).
+
+### Running
+
+- Run is a split button that picks the analysis (#424).
+- An imported deck runs the window its `.tran` card declares (#398), and the running
+  tooltip names the window of the run in flight (#406).
+- The elapsed time is no longer cut off while a run is in flight (#405).
+- A signal in the results resolves to the block the user drew (#359), and so does a result
+  opened later from the Explorer, which now records each signal's block (#360).
+
+### Drawing
+
+- Signal widths come from the engine. A state-space block draws one input per column of
+  its `b` matrix (#432, #431).
+- A From binds only a Goto of its own port kind, the one it sees (#433, #419).
+- A grouped subsystem is drawn with its ports and label (#382), and grouping drops the
+  selection box of the blocks it replaced (#387).
+- An opened subcircuit is framed in view (#434), and its preview routes wires the same way
+  as the opened body (#440).
+- An auto-routed wire leaves and enters along its pins instead of doubling back (#441).
+- Ctrl+click (Command+click on a Mac) takes a selected block out of the selection (#386).
+- No junction dot is drawn where only two leads meet (#383).
+- A DC source's `+` sits beside its positive terminal at every rotation (#380).
+- A port's name no longer runs into the arrowhead of the wire landing on it (#379).
+- A block whose type the engine no longer knows stays on the sheet as a red placeholder, which
+  suggests the closest types the engine does compile (#126).
+
+### The palette and the file
+
+- The palette offers what the engine declares, and nothing listed by hand (#366). Inspectors
+  and port signatures written for blocks the engine does not declare are gone (#365).
+- A `.gsim_sch` has one canonical form, written the same by every writer (#370), and the
+  schema declares every field the engine writes (#375).
+
+### Licence
+
+The licence names GLODI-Engineering, and a contributor licence agreement records the
+grant from each contributor (#372).
+
 ## 2026-12-02 — Omni Schematics (0.17.0)
 
 **A solver that stops re-deriving the step before it, and a refusal that gained a name.**

@@ -24,7 +24,7 @@
     {
       "repository": "GLODI-Engineering/general-simulator",
       "branch": "main",
-      "commit": "c9b87fee991eda84949eeed6824a7eb3a7333f69",
+      "commit": "7d4e0053be1d82cd1c52dd84005257e03c3c012b",
       "kind": "file",
       "from": "docs/contract/solve-codes.json",
       "to": "registry/solve-codes.json"
