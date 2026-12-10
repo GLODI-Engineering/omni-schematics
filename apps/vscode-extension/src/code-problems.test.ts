@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import { CodeProblems } from "./code-problems";
 import { readDiagnostic } from "./diagnostic";
+import { liftRecordsToBlocks } from "./solve-records";
 import { type Diagnostic, createRecordingDiagnosticCollection } from "./test-support/vscode-stub";
 
 /** The two slices of `vscode` `CodeProblems` touches, recording what it was handed. */
@@ -474,5 +475,77 @@ describe("a run's L4 records", () => {
     );
     expect(count).toBe(2);
     expect(entries(vs).map((entry) => entry.code)).toEqual([undefined, "lcp"]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A run's L4 record, marked on the block it is about (#399)
+// ---------------------------------------------------------------------------
+
+describe("a run's L4 record on the canvas", () => {
+  const fixture = (name: string) => {
+    const read = readDiagnostic(
+      JSON.parse(
+        readFileSync(
+          join(__dirname, "..", "..", "..", "tests", "fixtures", "l4-diagnostics", `${name}.json`),
+          "utf8",
+        ),
+      ),
+    );
+    if (read === null) throw new Error(`${name} is not a record`);
+    return read;
+  };
+  const entries = (vs: ReturnType<typeof host>) =>
+    vs.collection.entries.get("file:///project/sheet.gsim_sch") as Diagnostic[];
+  const MAP = {
+    elements: [
+      { element: "CTRL", blocks: ["ctrl"] },
+      { element: "BAD", blocks: ["bad"] },
+      { element: "XSUB.TBL", blocks: ["XSUB", "TBL"] },
+    ],
+  };
+
+  it("marks the block a warning is about, as a warning", () => {
+    const record = fixture("solve-sample-period-below-step");
+    const vs = host();
+    const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+    const lifted = liftRecordsToBlocks([record], MAP);
+    expect(problems.faultsIn([`warning: ${record.message}`], [], lifted)).toEqual([
+      { id: "ctrl", severity: "warning" },
+    ]);
+  });
+
+  it("marks the block a failed run's record is about, as an error, joined to its stderr line", () => {
+    const record = fixture("solve-non-finite-block-output");
+    const vs = host();
+    const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+    const lifted = liftRecordsToBlocks([record], MAP);
+    expect(problems.faultsIn([`error: ${record.message}`], [], lifted)).toEqual([
+      { id: "bad", severity: "error" },
+    ]);
+    problems.report(
+      { workingDirectory: "/project", schematic: SHEET as never },
+      [`error: ${record.message}`],
+      lifted,
+    );
+    expect(entries(vs)).toHaveLength(1);
+    expect(entries(vs)[0]?.message).toContain("Affects block bad, element BAD.");
+  });
+
+  it("marks nothing for an element the map does not name, and still lists the record", () => {
+    // An imported deck has no map at all. The entry in Problems is what says where; a mark
+    // guessed from the name could land on a block that is fine.
+    const record = fixture("solve-table-input-out-of-range");
+    for (const provenance of [MAP, undefined]) {
+      const vs = host();
+      const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+      const lifted = liftRecordsToBlocks([record], provenance);
+      expect(problems.faultsIn([], [], lifted)).toEqual([]);
+      expect(
+        problems.report({ workingDirectory: "/project", schematic: SHEET as never }, [], lifted),
+      ).toBe(1);
+      expect(entries(vs)[0]?.message).toContain("Affects element TBL.");
+      expect(entries(vs)[0]?.severity).toBe(1);
+    }
   });
 });

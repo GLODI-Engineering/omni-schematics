@@ -49,6 +49,7 @@ import { type EventLog, emptyEventLog, parseEventLogText, worstSeverity } from "
 import { buildManifest, serializeManifest } from "./result-manifest";
 import { workingDirectoryFor } from "./run-working-directory";
 import { type SamplesIndex, readSamplesIndex } from "./samples-index";
+import { liftRecordsToBlocks } from "./solve-records";
 import { type ResolvedSolver, SolverNotFound } from "./solver-path";
 import { type SolverOutcome, describeOutcome, runTransient, transientArgs } from "./solver-run";
 import {
@@ -322,19 +323,24 @@ export function readEventLog(file: string, onOutput: (lines: RunOutputLine[]) =>
  * results are there to be read, and showing it as an error says the opposite (#371). The code
  * leads the line because the Output channel, unlike the Problems panel, has no field for it.
  *
+ * Each record's `where.element` is lifted to the drawn block first, through the compile's map
+ * (#399), so Output, the Problems entry and the canvas mark all name the same block.
+ *
  * Returns the first error-severity record, which is the one a failed run wrote about its failure.
  */
 function reportDiagnostics(
   log: EventLog,
   deps: Pick<RunDependencies, "onOutput" | "onDiagnostics">,
+  provenance: RunRequest["provenance"],
 ): Diagnostic | undefined {
-  for (const diagnostic of log.diagnostics) {
+  const records = liftRecordsToBlocks(log.diagnostics, provenance);
+  for (const diagnostic of records) {
     deps.onOutput([
       line(diagnostic.severity, `${diagnostic.code}: ${describeDiagnostic(diagnostic)}`),
     ]);
   }
-  deps.onDiagnostics?.(log.diagnostics);
-  return log.diagnostics.find((diagnostic) => diagnostic.severity === "error");
+  deps.onDiagnostics?.(records);
+  return records.find((diagnostic) => diagnostic.severity === "error");
 }
 
 /**
@@ -648,7 +654,9 @@ export async function runSimulation(
     // here, before returning, or the one record that explains the failure is never seen: its
     // `code`, its element and its instant would stay in a file nobody opens.
     const failed = outcome.kind === "failed" && !outcome.signal;
-    const record = failed ? reportDiagnostics(readEventLog(eventsPath, onOutput), deps) : undefined;
+    const record = failed
+      ? reportDiagnostics(readEventLog(eventsPath, onOutput), deps, request.provenance)
+      : undefined;
     return {
       ok: false,
       // The three remaining outcomes are the three failure kinds by the same
@@ -704,7 +712,7 @@ export async function runSimulation(
       ),
     ]);
   }
-  reportDiagnostics(log, deps);
+  reportDiagnostics(log, deps, request.provenance);
   // Which file each code block's `lib=` loaded (#391): for a bare stem the engine chose among
   // candidates, and this is the only place that choice is written down for the user.
   for (const library of log.libraries) {
