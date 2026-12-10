@@ -1,0 +1,252 @@
+{
+  "schema_version": 2,
+  "model": {
+    "id": "problems-agree",
+    "name": "Problems agree",
+    "grid": 20,
+    "params": [],
+    "blocks": [
+      {
+        "id": "vin",
+        "type": "source.voltage.dc",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          100,
+          200
+        ],
+        "rotation": 90,
+        "mirror": "none",
+        "params": {
+          "V": 10.0
+        },
+        "ic": {}
+      },
+      {
+        "id": "r1",
+        "type": "passive.resistor",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          300,
+          140
+        ],
+        "rotation": 90,
+        "mirror": "none",
+        "params": {
+          "R": 1000.0
+        },
+        "ic": {},
+        "ratings": {
+          "v_max": 1
+        }
+      },
+      {
+        "id": "r2",
+        "type": "passive.resistor",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          300,
+          300
+        ],
+        "rotation": 90,
+        "mirror": "none",
+        "params": {
+          "R": 1000.0
+        },
+        "ic": {}
+      },
+      {
+        "id": "gnd",
+        "type": "routing.ground",
+        "paradigm": "routing",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          100,
+          380
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {}
+      },
+      {
+        "id": "c1",
+        "type": "passive.capacitor",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          500,
+          140
+        ],
+        "rotation": 90,
+        "mirror": "none",
+        "params": {
+          "C": 1e-06
+        },
+        "ic": {}
+      },
+      {
+        "id": "c2",
+        "type": "passive.capacitor",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          500,
+          300
+        ],
+        "rotation": 90,
+        "mirror": "none",
+        "params": {
+          "C": 1e-06
+        },
+        "ic": {}
+      }
+    ],
+    "wires": [
+      {
+        "id": "w1",
+        "from": {
+          "block": "vin",
+          "port": "p"
+        },
+        "to": {
+          "block": "r1",
+          "port": "p"
+        },
+        "kind": "physical-electrical",
+        "waypoints": [],
+        "pinned": false,
+        "net": null
+      },
+      {
+        "id": "w2",
+        "from": {
+          "block": "r1",
+          "port": "n"
+        },
+        "to": {
+          "block": "r2",
+          "port": "p"
+        },
+        "kind": "physical-electrical",
+        "waypoints": [],
+        "pinned": false,
+        "net": null
+      },
+      {
+        "id": "w3",
+        "from": {
+          "block": "r2",
+          "port": "n"
+        },
+        "to": {
+          "block": "gnd",
+          "port": "gnd"
+        },
+        "kind": "physical-electrical",
+        "waypoints": [],
+        "pinned": false,
+        "net": null
+      },
+      {
+        "id": "w4",
+        "from": {
+          "block": "vin",
+          "port": "n"
+        },
+        "to": {
+          "block": "gnd",
+          "port": "gnd"
+        },
+        "kind": "physical-electrical",
+        "waypoints": [],
+        "pinned": false,
+        "net": null
+      },
+      {
+        "id": "w5",
+        "from": {
+          "block": "r1",
+          "port": "n"
+        },
+        "to": {
+          "block": "c1",
+          "port": "p"
+        },
+        "kind": "physical-electrical",
+        "waypoints": [],
+        "pinned": false,
+        "net": null
+      },
+      {
+        "id": "w6",
+        "from": {
+          "block": "c1",
+          "port": "n"
+        },
+        "to": {
+          "block": "c2",
+          "port": "p"
+        },
+        "kind": "physical-electrical",
+        "waypoints": [],
+        "pinned": false,
+        "net": null
+      },
+      {
+        "id": "w7",
+        "from": {
+          "block": "c2",
+          "port": "n"
+        },
+        "to": {
+          "block": "gnd",
+          "port": "gnd"
+        },
+        "kind": "physical-electrical",
+        "waypoints": [],
+        "pinned": false,
+        "net": null
+      },
+      {
+        "id": "w8",
+        "from": {
+          "block": "r2",
+          "port": "n"
+        },
+        "to": {
+          "block": "gnd",
+          "port": "p"
+        },
+        "kind": "physical-electrical",
+        "waypoints": [],
+        "pinned": false,
+        "net": null
+      }
+    ],
+    "subckt_defs": [],
+    "lines": [],
+    "nets": [],
+    "simulation": {
+      "default_analysis": "tran",
+      "analyses": [
+        {
+          "id": "tran",
+          "type": "TRAN",
+          "t_start": 0.0,
+          "t_end": 0.0001,
+          "t_step": 1e-06
+        }
+      ]
+    },
+    "metadata": {}
+  }
+}

@@ -198,6 +198,28 @@ mark this is about.
 **No `SOLVER` is needed**, deliberately: the compile is in the editor (#158), ahead of
 everything the host does, so this is a path a machine with no engine installed still takes.
 
+**`problems-agree.mjs`** checks that the webview's Problems tab and VS Code's Problems panel list
+the same findings, and that `omniSchematics.problems.showEditorTab` hides the tab live (#409).
+
+The sheet is a 10 V source across two 1 kΩ resistors, with three faults built in:
+- r1 carries a 1 V rating, so the run fires a rule;
+- two series capacitors leave a node with no DC path, so the compiler adds a reference and
+  says so;
+- a wire lands on the ground's port `p`, which the ground does not have.
+
+The engine refuses that last wire, so the scenario checks it first and then deletes it on the
+canvas before the run. The setting is changed by rewriting the profile's `settings.json`, which is
+how a user's edit reaches a running VS Code. It needs `SOLVER`.
+
+| step | what is actually checked |
+|---|---|
+| the broken wire is in both views | the port check's entry is in the webview tab and in VS Code's panel |
+| deleting it clears both | neither view lists it any more |
+| a run's note and rule event are in both | every entry of the webview tab is in VS Code's panel |
+| the setting hides the tab live | no Problems tab, no panel, and the canvas is taller |
+| the shortcut cannot reopen it | tab 2 is not Problems, and VS Code still lists the findings |
+| the setting restores it live | the tab is back, and the canvas is its old height again |
+
 **`solve-record-mark.mjs`** is the run-time half of the same mark (#399). A solve record names
 the netlist card, `where.element`, never the drawn block: the engine never saw the sheet. The
 host lifts it to `where.blocks` through the compile's identity map (#70) and marks it the way a

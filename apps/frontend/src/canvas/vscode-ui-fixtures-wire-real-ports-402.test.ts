@@ -24,6 +24,15 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURES = join(resolve(HERE, "../../../.."), "tests", "vscode-ui", "fixtures");
 const SHEETS = readdirSync(FIXTURES).filter((name) => name.endsWith(".gsim_sch"));
 
+/**
+ * The one fixture whose broken wire is the point: `problems-agree.mjs` checks that the port
+ * check's entry reaches both Problems views, then deletes the wire (#409). Named down to the
+ * wire end, so a copy of this sheet that grows another bad wire still fails here.
+ */
+const DELIBERATE: Record<string, string[]> = {
+  "problems-agree.gsim_sch": ["unknown-port:w8:to"],
+};
+
 describe("the vscode-ui fixtures wire only ports their blocks have (#402)", () => {
   const catalog = loadCatalogFromManifest();
 
@@ -34,6 +43,7 @@ describe("the vscode-ui fixtures wire only ports their blocks have (#402)", () =
   it.each(SHEETS)("%s", (name) => {
     const document = JSON.parse(readFileSync(join(FIXTURES, name), "utf8"));
     const issues = findUnknownPortRefs(document.model, catalog);
-    expect(issues.map((issue) => issue.summary)).toEqual([]);
+    const deliberate = DELIBERATE[name] ?? [];
+    expect(issues.map((issue) => issue.id)).toEqual(deliberate);
   });
 });

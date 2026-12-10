@@ -64,6 +64,14 @@ export interface UiStoreState {
   primarySideBarVisible: boolean;
   secondarySideBarVisible: boolean;
   bottomPanelVisible: boolean;
+  /**
+   * Whether the bottom panel offers its own Problems tab (#409). Inside VS Code the
+   * `omniSchematics.problems.showEditorTab` setting decides; the browser harness always shows
+   * it, as it is the only Problems view there. Hidden, the tab is gone rather than empty, so
+   * its space belongs to the canvas.
+   */
+  problemsTabShown: boolean;
+  setProblemsTabShown: (shown: boolean) => void;
   activeActivityId: ActivityId;
   activeBottomTabId: BottomTabId;
   primarySideBarWidth: number;
@@ -140,6 +148,18 @@ export const useUiStore = create<UiStoreState>((set) => ({
   primarySideBarVisible: true,
   secondarySideBarVisible: false,
   bottomPanelVisible: false,
+  problemsTabShown: true,
+  setProblemsTabShown: (shown) => {
+    set((state) => ({
+      problemsTabShown: shown,
+      // A panel left open on the tab that just went away closes, and gives the canvas its
+      // height back: the owner's point for the setting is room for the schematic, and a panel
+      // falling back to another tab would keep that room taken by something not asked for.
+      ...(!shown && state.bottomPanelVisible && state.activeBottomTabId === "core.problems"
+        ? { bottomPanelVisible: false, activeBottomTabId: "core.output" as const }
+        : {}),
+    }));
+  },
   activeActivityId: "core.library",
   // Output, because it is the one that exists. This defaulted to `core.waveform`, which no
   // one registers, and `BottomPanel` renders nothing when the active id has no registration —
@@ -282,7 +302,13 @@ export const useUiStore = create<UiStoreState>((set) => ({
     set({ activeActivityId: id, primarySideBarVisible: true });
   },
   focusBottomTab: (id) => {
-    set({ activeBottomTabId: id, bottomPanelVisible: true });
+    // A hidden Problems tab is not opened by a run that found something: the finding is in
+    // VS Code's Problems panel, which is where the user chose to read it (#409).
+    set((state) =>
+      id === "core.problems" && !state.problemsTabShown
+        ? state
+        : { activeBottomTabId: id, bottomPanelVisible: true },
+    );
   },
   setPrimarySideBarWidth: (width) => {
     set({ primarySideBarWidth: clampSize(width, 200) });
