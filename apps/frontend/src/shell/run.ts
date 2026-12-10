@@ -172,12 +172,6 @@ function documentUri(): string | undefined {
   return getWebviewInit()?.documentUri;
 }
 
-function directNetlistFromMetadata(): string | null {
-  const metadata = useGraphStore.getState().document.model.metadata as Record<string, unknown>;
-  const netlist = metadata?.spice_netlist;
-  return typeof netlist === "string" && netlist.trim().length > 0 ? netlist : null;
-}
-
 function hasValidationErrors(): boolean {
   const document = useGraphStore.getState().document;
   return document.model.wires.some((wire) => wire.from.block === wire.to.block);
@@ -338,9 +332,10 @@ export function samplesReadLine(report: {
 /**
  * Send one request to the host and report whatever comes back.
  *
- * The only place a run's outcome is turned into words, so `triggerRun` and
- * `triggerRunAnalysis` cannot drift apart in what they tell the user — which
- * they had, one of them reporting a failed run as an empty plot.
+ * The only place a run's outcome is turned into words. It was written when
+ * there were two ways to start a run, which had drifted apart in what they told
+ * the user — one reported a failed run as an empty plot — and then drifted in
+ * what they asked for (#361); `runRequestFor` is the same idea one layer down.
  */
 async function runOnHost(request: RunRequest): Promise<void> {
   const ipc = useIpcStore.getState();
@@ -401,13 +396,33 @@ async function runOnHost(request: RunRequest): Promise<void> {
 }
 
 /**
- * Trigger a simulation run using the default analysis (or fall back to v1
- * settings).
+ * Run the sheet: the Run button, F5, and every test hook that starts a run.
+ *
+ * `analysisId` names one of the sheet's declared analyses; without it the sheet's default (or
+ * its first) is run. There is one way to start a run and one place that says what it asks for
+ * (`runRequestFor`), because there used to be two: a `triggerRunAnalysis(analysisId)` written
+ * for a Run dropdown that this repository never had, which compiled the sheet's code-block
+ * build plan and then sent the solver a request without it (#361). Two ways of starting the
+ * same analysis simulated two different circuits; one way cannot.
  */
-export async function triggerRun(): Promise<void> {
+export async function triggerRun(analysisId?: string): Promise<void> {
   // The marks describe a run that is now over (#256). Cleared here rather than when the next
   // result arrives, so the canvas does not keep claiming a fault while the fix is being run.
   useFaultStore.getState().clearFaults();
+  const request = await runRequestFor(analysisId);
+  if (request !== null) {
+    await runOnHost(request);
+  }
+}
+
+/**
+ * The request a run sends the host, or `null` when the run stops here -- having already said
+ * why: an empty sheet, a sheet that does not compile, an analysis this solver cannot run.
+ *
+ * Everything the host is told comes from here: the netlist, the window, the code blocks and
+ * their build plan (#235, #261), the provenance map (#70).
+ */
+async function runRequestFor(analysisId?: string): Promise<RunRequest | null> {
   const importedNetlist = useIpcStore.getState().importedNetlist;
 
   // Checked before anything is started: there is no point spawning a solver to
@@ -418,7 +433,7 @@ export async function triggerRun(): Promise<void> {
       .getState()
       .pushToast("Nothing to simulate — the schematic is empty. Add a component first.");
     reportRunLine("editor", "warning", "Nothing to simulate — the schematic is empty.");
-    return;
+    return null;
   }
 
   if (!importedNetlist && hasValidationErrors()) {
@@ -426,7 +441,7 @@ export async function triggerRun(): Promise<void> {
     useIpcStore
       .getState()
       .setProblems([{ id: "validation-1", severity: "error", message: "Incompatible port types" }]);
-    return;
+    return null;
   }
 
   const settings = useSimSettingsStore.getState().settings;
@@ -471,7 +486,7 @@ export async function triggerRun(): Promise<void> {
     // compiled to WebAssembly (#158).
     const compiled = await netlistForRun();
     if (compiled === null) {
-      return;
+      return null;
     }
     netlist = compiled.netlist;
     codeBuild = compiled.codeBuild;
@@ -486,16 +501,15 @@ export async function triggerRun(): Promise<void> {
     // and no indication that its own declaration had been passed over. It also
     // meant #193's period-aware step, which lives in `namedAnalysis`, never
     // reached the Run button. Part of #184.
-    const declared = namedAnalysis();
+    const declared = namedAnalysis(analysisId);
     if (!declared.ok) {
-      // Same refusal as the Run-dropdown path (#244), and it has to be here
-      // too: this is the button a person presses. A sheet whose `t_step` the
+      // Refused rather than run (#244): a sheet whose `t_step` the
       // editor cannot read would otherwise run at the settings panel's step --
       // 10 us against a declared 100 ns is a 100 kHz converter sampled once per
       // switching period, always at the same phase, which draws the flat line
       // of a converged run of a dead circuit.
       reportRunFailure("This sheet does not say how long to run", declared.reason, "editor");
-      return;
+      return null;
     }
     analysis = declared.type;
     window = { tEnd: declared.tEnd, tStep: declared.tStep };
@@ -504,7 +518,7 @@ export async function triggerRun(): Promise<void> {
   const route = routeAnalysis(analysis);
   if (!route.ok) {
     reportRunFailure("This solver cannot run that analysis", route.reason);
-    return;
+    return null;
   }
 
   // The sheet's code blocks and where their sources are, so the host can refuse a run whose
@@ -515,7 +529,7 @@ export async function triggerRun(): Promise<void> {
     ? []
     : runCodeBlocksFor(useGraphStore.getState().document.model.blocks);
 
-  await runOnHost({
+  return {
     mode: route.mode,
     netlist,
     ...(route.mode === "transient" ? { tEnd: window.tEnd, tStep: window.tStep } : {}),
@@ -530,65 +544,7 @@ export async function triggerRun(): Promise<void> {
     // from (#70). `null` for an imported deck, which has no document behind it and therefore
     // no map at all -- a run with none shows names and claims no component.
     ...(provenance === null ? {} : { provenance }),
-  });
-}
-
-/**
- * Trigger a simulation run for a specific analysis id.
- * The Run dropdown in TopBar uses this.
- */
-export async function triggerRunAnalysis(analysisId: string): Promise<void> {
-  if (!useIpcStore.getState().importedNetlist && !hasAnythingToSimulate()) {
-    useToastStore
-      .getState()
-      .pushToast("Nothing to simulate — the schematic is empty. Add a component first.");
-    reportRunLine("editor", "warning", "Nothing to simulate — the schematic is empty.");
-    return;
-  }
-
-  if (hasValidationErrors()) {
-    useUiStore.getState().focusBottomTab("core.problems");
-    useIpcStore
-      .getState()
-      .setProblems([{ id: "validation-1", severity: "error", message: "Incompatible port types" }]);
-    return;
-  }
-
-  // Compiled before the solver, same as `triggerRun` and for the same reason.
-  // `metadata.spice_netlist` still wins when it is there: a document carrying
-  // one is an imported deck, and there is nothing for the engine to compile.
-  const directNetlist = directNetlistFromMetadata();
-  const compiled = directNetlist === null ? await netlistForRun() : null;
-  if (directNetlist === null && compiled === null) {
-    return;
-  }
-  const netlist = directNetlist ?? (compiled as { netlist: string }).netlist;
-  const codeBuild = compiled?.codeBuild ?? null;
-  const provenance = compiled?.provenance ?? null;
-
-  const analysis = namedAnalysis(analysisId);
-  if (!analysis.ok) {
-    // Not a solver failure: the sheet does not say, readably, how long to run.
-    // Reported from the editor, which is where the answer is (#244).
-    reportRunFailure("This sheet does not say how long to run", analysis.reason, "editor");
-    return;
-  }
-  const route = routeAnalysis(analysis.type);
-  if (!route.ok) {
-    reportRunFailure("This solver cannot run that analysis", route.reason);
-    return;
-  }
-
-  await runOnHost({
-    mode: route.mode,
-    netlist,
-    // An operating point has no window, and sending one would put `--tfinal`
-    // on a command line that ignores it.
-    ...(route.mode === "transient" ? { tEnd: analysis.tEnd, tStep: analysis.tStep } : {}),
-    analysis: route.analysis,
-    source: documentUri(),
-    ...(provenance === null ? {} : { provenance }),
-  });
+  };
 }
 
 /**
