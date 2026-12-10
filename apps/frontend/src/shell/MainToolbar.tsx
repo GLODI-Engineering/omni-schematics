@@ -3,6 +3,7 @@ import { AnalysisPanel } from "../simulation/AnalysisPanel";
 import { useIpcStore } from "../store";
 import type { RunWindow } from "../store/ipc";
 import { ActiveTabToolbar } from "./ActiveTabToolbar";
+import { RunAnalysisMenu, formatSimTime } from "./RunAnalysisMenu";
 import {
   Btn,
   FilePlusIcon,
@@ -16,16 +17,6 @@ import {
 } from "./ToolbarControls";
 import { ToolbarOverflow } from "./ToolbarOverflow";
 import { triggerCancel, triggerRun } from "./run";
-
-// ── Time formatting ───────────────────────────────────────────────────────────
-
-function formatSimTime(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds <= 0) return "0s";
-  if (seconds >= 1) return `${+seconds.toPrecision(3)}s`;
-  if (seconds >= 1e-3) return `${+(seconds * 1e3).toPrecision(3)}ms`;
-  if (seconds >= 1e-6) return `${+(seconds * 1e6).toPrecision(3)}µs`;
-  return `${+(seconds * 1e9).toPrecision(3)}ns`;
-}
 
 /**
  * What the run in flight simulates, as the request put it (#397). Not the sim-settings store's
@@ -129,6 +120,9 @@ export function MainToolbar({ onAction }: MainToolbarProps) {
       >
         {busy ? <StopIcon /> : <PlayIcon />}
       </Btn>
+      {/* Run's other half (#393): the sheet's declared analyses. Gone while a run is in flight,
+          when the face is Stop and there is nothing to choose. */}
+      {busy ? null : <RunAnalysisMenu />}
       {busy ? (
         <div className="main-toolbar__sim-status" aria-live="polite">
           <div className="main-toolbar__sim-status-row">

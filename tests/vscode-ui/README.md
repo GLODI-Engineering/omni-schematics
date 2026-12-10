@@ -213,6 +213,23 @@ a **warning**, about `lut`. It needs `SOLVER`.
 
 Measured both ways: **3/5 on `main`**, where nothing is marked, and **5/5 on the fix**.
 
+**`run-analysis.mjs`** drives the split Run button (#393) with the pointer. The sheet is
+`code-block-journey`'s, a C block built by the sheet's own plan, given two transients that differ
+only in length: `tran` (50 µs, the default) and `tran_long` (1 ms). It needs `SOLVER` and a C
+compiler.
+
+| step | what is actually checked |
+|---|---|
+| the sheet opens | the cscript block renders, no library exists yet |
+| the arrow is beside Run | the next control after Run, on its row, pinned against the overflow |
+| it lists the analyses | both, in order, named by id and window; the default marked; the list is a body portal hanging below Run |
+| choosing `tran_long` runs it | that run builds the library, and its toast reports ~100 samples |
+| Run's face still runs the default | a new run whose sample container is under a third the size of `tran_long`'s |
+
+The last step reads its run from disk, not from the window. Under Xvfb the VS Code window stops
+painting once a second run re-lays out the Waveforms pane, as `code-block-journey`'s second run
+shows too, and a webview that does not paint cannot be asked for its toast.
+
 **`theme.mjs`** is the only test that can see #221 at all. It runs VS Code with
 `workbench.colorTheme: "Default Dark Modern"` and reads **both** answers out of the live
 webview — the `vscode-dark` class VS Code put on the body, and the `data-theme` the app wrote
