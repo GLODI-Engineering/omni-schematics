@@ -4071,3 +4071,56 @@ textarea:focus-visible {
   color: var(--vscode-errorForeground, #b91c1c);
   font-size: 11px;
 }
+
+/* #367: the sheet's bus types drawer. */
+.bus-types__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.bus-types__row {
+  display: grid;
+  grid-template-columns: 8em 1fr auto;
+  gap: 4px 8px;
+  align-items: end;
+}
+
+.bus-types__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+}
+
+.bus-types__usage,
+.bus-types__row .inspector-error {
+  grid-column: 1 / -1;
+  font-size: 11px;
+}
+
+.bus-types__usage {
+  color: var(--vscode-descriptionForeground, #6b7280);
+}
+
+.bus-types .inspector-hint {
+  color: var(--vscode-descriptionForeground, #6b7280);
+}
+
+.bus-types .inspector-error {
+  color: var(--vscode-errorForeground, #b91c1c);
+}
+
+.params-drawer-backdrop--over-modal {
+  z-index: 1600;
+}
+
+.bus-inspector__edit-types {
+  align-self: flex-start;
+  width: auto;
+  margin-top: 4px;
+  font-size: 11px;
+}
