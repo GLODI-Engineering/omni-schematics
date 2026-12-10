@@ -1,3 +1,4 @@
+import type { RunRequest } from "@gensim/webview-protocol";
 import { create } from "zustand";
 
 import type { DcOpEntry, SimulationManifest, WaveformSlice } from "../ipc/types";
@@ -12,6 +13,9 @@ export interface ProblemEntry {
   severity: "error" | "warning" | "info";
   message: string;
 }
+
+/** A run's analysis as the request put it: a transient's window, or an operating point. */
+export type RunWindow = Pick<RunRequest, "mode" | "tEnd">;
 
 export interface IpcStoreState {
   pendingIds: Map<string, PendingRequest>;
@@ -30,6 +34,15 @@ export interface IpcStoreState {
    * sets on its way out of `triggerRun`.
    */
   runStartedAt: number | null;
+  /**
+   * What the run in flight was asked to simulate, or null when none is (#397).
+   *
+   * The request's own `mode` and `tEnd`, set with `runStartedAt` and cleared with it. The
+   * sim-settings store is not this: nothing in the UI writes it, a sheet runs its declared
+   * analysis and an imported deck runs its `.tran` card (#394), so the store's 10 ms named a
+   * window no run used.
+   */
+  runWindow: RunWindow | null;
   /** The exact netlist text last sent to the backend (schematic-generated or imported). */
   lastNetlist: string | null;
   /**
@@ -51,7 +64,8 @@ export interface IpcStoreState {
   appendOutput: (line: string) => void;
   setProblems: (problems: ProblemEntry[]) => void;
   setActiveEditorTab: (id: string) => void;
-  setRunStartedAt: (at: number | null) => void;
+  /** Marks a run started, with what it simulates, or (with `null`) none in flight. */
+  setRunStartedAt: (at: number | null, window?: RunWindow) => void;
   setLastNetlist: (netlist: string | null) => void;
   setImportedNetlist: (netlist: string | null, name?: string | null) => void;
   /**
@@ -79,6 +93,7 @@ export const useIpcStore = create<IpcStoreState>((set) => ({
   problems: [],
   activeEditorTabId: "core.schematic",
   runStartedAt: null,
+  runWindow: null,
   lastNetlist: null,
   importedNetlist: null,
   importedNetlistName: null,
@@ -114,8 +129,8 @@ export const useIpcStore = create<IpcStoreState>((set) => ({
   setActiveEditorTab: (id) => {
     set({ activeEditorTabId: id });
   },
-  setRunStartedAt: (runStartedAt) => {
-    set({ runStartedAt });
+  setRunStartedAt: (runStartedAt, window) => {
+    set({ runStartedAt, runWindow: runStartedAt === null ? null : (window ?? null) });
   },
   setLastNetlist: (lastNetlist) => {
     set({ lastNetlist });
@@ -128,6 +143,7 @@ export const useIpcStore = create<IpcStoreState>((set) => ({
   resetForNewModel: () => {
     set({
       runStartedAt: null,
+      runWindow: null,
       lastManifest: null,
       lastNetlist: null,
       importedNetlist: null,

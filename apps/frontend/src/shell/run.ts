@@ -340,7 +340,11 @@ export function samplesReadLine(report: {
 async function runOnHost(request: RunRequest): Promise<void> {
   const ipc = useIpcStore.getState();
   ipc.appendOutput("── Running the solver… ────────────────────────────");
-  ipc.setRunStartedAt(Date.now());
+  // With the request's own window, which is what the toolbar names while it runs (#397).
+  ipc.setRunStartedAt(Date.now(), {
+    mode: request.mode,
+    ...(request.tEnd === undefined ? {} : { tEnd: request.tEnd }),
+  });
   // The webview's own Output tab, which exists again (#170) and is the only
   // one a browser-hosted shell has.
   useUiStore.getState().focusBottomTab("core.output");

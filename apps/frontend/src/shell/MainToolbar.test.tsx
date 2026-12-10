@@ -207,6 +207,35 @@ describe("FE-155: MainToolbar simulation time display", () => {
   });
 });
 
+describe("#397: the running tooltip names the window of the run in flight", () => {
+  const tooltip = () =>
+    document.querySelector(".main-toolbar__sim-times")?.getAttribute("title") ?? null;
+
+  it("says the request's window, not the sim-settings store's 10 ms", () => {
+    // The store keeps its 10 ms default: nothing in the UI writes it, and an imported deck's
+    // `.tran 0.2u 2m` runs 2 ms (#394). The tooltip used to read the store.
+    useSimSettingsStore.setState((state) => ({ settings: { ...state.settings, tEnd: 0.01 } }));
+    useIpcStore.getState().setRunStartedAt(Date.now(), { mode: "transient", tEnd: 2e-3 });
+    render(<MainToolbar onAction={() => {}} />);
+
+    expect(tooltip()).toBe("Running — elapsed. Simulating 2ms.");
+  });
+
+  it("says an operating point has no window", () => {
+    useIpcStore.getState().setRunStartedAt(Date.now(), { mode: "dc" });
+    render(<MainToolbar onAction={() => {}} />);
+
+    expect(tooltip()).toBe("Running — elapsed. Solving an operating point.");
+  });
+
+  it("forgets the window when the run ends, so the next run cannot inherit it", () => {
+    const ipc = useIpcStore.getState();
+    ipc.setRunStartedAt(Date.now(), { mode: "transient", tEnd: 2e-3 });
+    ipc.setRunStartedAt(null);
+    expect(useIpcStore.getState().runWindow).toBeNull();
+  });
+});
+
 describe("formatElapsed", () => {
   it("shows tenths under ten seconds, where a tenth is noticeable", () => {
     expect(formatElapsed(0)).toBe("0.0 s");
