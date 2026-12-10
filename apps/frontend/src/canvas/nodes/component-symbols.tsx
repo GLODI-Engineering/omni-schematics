@@ -216,7 +216,7 @@ function coupledInductorRender(ctx: SymbolContext): ReactNode {
 }
 
 // ── Source body (circle with leads) ──────────────────────────────────────────
-function sourceCircle(ctx: SymbolContext, glyph: ReactNode): ReactNode {
+function sourceCircle(ctx: SymbolContext, glyph: ReactNode, turnsWithPart?: ReactNode): ReactNode {
   const y = ctx.height / 2;
   return (
     <g>
@@ -229,25 +229,52 @@ function sourceCircle(ctx: SymbolContext, glyph: ReactNode): ReactNode {
           lying on its side. The leads and circle above are rotationally
           symmetric, so only this needs undoing. */}
       <g transform={uprightAbout(30, y, ctx)}>{glyph}</g>
+      {/* Marks tied to a terminal, which must move with it (#380). */}
+      {turnsWithPart}
     </g>
   );
 }
 
 // Voltage glyphs
-function dcVoltageGlyph(y: number, _ctx: SymbolContext): ReactNode {
-  // Plain text: `sourceCircle` already wraps every glyph in the counter-
-  // rotation, so undoing the rotation here as well turned it the wrong way
-  // by twice the angle and put the minus sign back on its side.
-  return (
-    <g>
-      <text x={26} y={y - 1} fontSize={8} fill={STROKE} textAnchor="middle">
-        +
-      </text>
-      <text x={34} y={y + 3} fontSize={10} fill={STROKE} textAnchor="middle">
-        −
-      </text>
-    </g>
-  );
+/**
+ * The DC source's `+` and `−` (#380).
+ *
+ * Unlike a waveform pictogram, these mark *terminals*: `+` belongs beside `p`
+ * (the left lead, x = 0) and `−` beside `n` (the right lead, x = 60). So their
+ * positions turn with the part, and only each glyph's lettering is held
+ * upright, about its own centre. Counter-rotating the pair as one picture, as
+ * `sourceCircle` does for a sine or a pulse, kept them side by side on an
+ * upright source, where they no longer said which terminal is positive.
+ */
+function dcVoltageSource(): SchematicSymbol {
+  return {
+    valueParam: "V",
+    unit: "V",
+    render: (ctx) => {
+      const y = ctx.height / 2;
+      const mark = (x: number, glyph: string, size: number) => (
+        <UprightText
+          ctx={ctx}
+          x={x}
+          y={y}
+          fontSize={size}
+          fill={STROKE}
+          textAnchor="middle"
+          dominantBaseline="central"
+        >
+          {glyph}
+        </UprightText>
+      );
+      return sourceCircle(
+        ctx,
+        null,
+        <g data-polarity="dc">
+          {mark(25, "+", 8)}
+          {mark(35, "−", 10)}
+        </g>,
+      );
+    },
+  };
 }
 
 function sineGlyph(y: number): ReactNode {
@@ -1231,8 +1258,8 @@ export const SCHEMATIC_SYMBOLS: Record<string, SchematicSymbol> = {
   },
 
   // Voltage sources
-  "source.voltage.dc": voltageSource(dcVoltageGlyph),
-  "physical_electrical.source.voltage_dc": voltageSource(dcVoltageGlyph),
+  "source.voltage.dc": dcVoltageSource(),
+  "physical_electrical.source.voltage_dc": dcVoltageSource(),
   "source.voltage.sin": voltageSource(sineGlyph),
   "source.voltage.ac": voltageSource(sineGlyph),
   "physical_electrical.source.voltage_ac": voltageSource(sineGlyph),
