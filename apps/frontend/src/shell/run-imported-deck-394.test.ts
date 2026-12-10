@@ -29,6 +29,7 @@ vi.mock("../engine/engine", () => ({
 
 const deck = vi.hoisted(() => ({ text: "" }));
 const setProblems = vi.hoisted(() => vi.fn());
+const setRunStartedAt = vi.hoisted(() => vi.fn());
 
 vi.mock("../store", () => ({
   useGraphStore: {
@@ -41,7 +42,7 @@ vi.mock("../store", () => ({
       setProblems,
       setActiveEditorTab: vi.fn(),
       appendOutput: vi.fn(),
-      setRunStartedAt: vi.fn(),
+      setRunStartedAt,
       setLastNetlist: vi.fn(),
       importedNetlist: deck.text,
     }),
@@ -60,6 +61,7 @@ async function run(text: string): Promise<void> {
 describe("an imported deck's window (#394)", () => {
   beforeEach(() => {
     setProblems.mockClear();
+    setRunStartedAt.mockClear();
     mockRequestRun.mockReset().mockResolvedValue({
       ok: true as const,
       resultPath: "/w/r/result.gsim_sim_result",
@@ -89,6 +91,20 @@ describe("an imported deck's window (#394)", () => {
     const request = mockRequestRun.mock.calls[0][0];
     expect(request).toMatchObject({ mode: "dc", analysis: "OP" });
     expect(request).not.toHaveProperty("tEnd");
+  });
+
+  it("is the window the toolbar is told is running, not the settings store's (#397)", async () => {
+    await run("V1 in 0 5\nR1 in out 1k\nC1 out 0 1u\n.tran 0.2u 2m\n.end\n");
+    expect(setRunStartedAt).toHaveBeenCalledWith(expect.any(Number), {
+      mode: "transient",
+      tEnd: 2e-3,
+    });
+    expect(setRunStartedAt).toHaveBeenLastCalledWith(null);
+  });
+
+  it("is an operating point to the toolbar for a deck whose card is .op (#397)", async () => {
+    await run("V1 in 0 5\nR1 in 0 1k\n.op\n.end\n");
+    expect(setRunStartedAt).toHaveBeenCalledWith(expect.any(Number), { mode: "dc" });
   });
 
   it("is refused, and nothing is run, when the deck declares no analysis", async () => {

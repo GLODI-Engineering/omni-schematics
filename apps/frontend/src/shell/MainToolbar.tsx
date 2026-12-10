@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnalysisPanel } from "../simulation/AnalysisPanel";
 import { useIpcStore } from "../store";
-import { useSimSettingsStore } from "../store/sim-settings";
+import type { RunWindow } from "../store/ipc";
 import { ActiveTabToolbar } from "./ActiveTabToolbar";
 import {
   Btn,
@@ -28,6 +28,17 @@ function formatSimTime(seconds: number): string {
 }
 
 /**
+ * What the run in flight simulates, as the request put it (#397). Not the sim-settings store's
+ * window: a sheet runs its declared analysis and an imported deck its `.tran` card.
+ */
+export function describeRunWindow(window: RunWindow | null): string {
+  if (window === null) return "";
+  if (window.mode === "dc") return "Solving an operating point.";
+  if (window.tEnd === undefined) return "Simulating a transient.";
+  return `Simulating ${formatSimTime(window.tEnd)}.`;
+}
+
+/**
  * The single, always-visible toolbar row: File actions and Run/Stop +
  * simulation status first, followed by whichever tab-specific segment
  * ActiveTabToolbar.tsx renders for the active editor tab (e.g.
@@ -43,7 +54,7 @@ export interface MainToolbarProps {
 
 export function MainToolbar({ onAction }: MainToolbarProps) {
   const runStartedAt = useIpcStore((state) => state.runStartedAt);
-  const tEnd = useSimSettingsStore((state) => state.settings.tEnd);
+  const runWindow = useIpcStore((state) => state.runWindow);
 
   const [simDialogOpen, setSimDialogOpen] = useState(false);
 
@@ -125,7 +136,7 @@ export function MainToolbar({ onAction }: MainToolbarProps) {
           </div>
           <span
             className="main-toolbar__sim-times"
-            title={`Running — elapsed. Simulating ${formatSimTime(tEnd)}.`}
+            title={`Running — elapsed. ${describeRunWindow(runWindow)}`.trim()}
           >
             {formatElapsed(elapsedMs)}
           </span>
