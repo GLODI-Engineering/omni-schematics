@@ -198,6 +198,11 @@
           "markdownDescription": "Extra environment variables for the `general-simulator` process and everything it starts.\n\nAn escape hatch for anything without its own setting. Applied after the settings above, so an entry here wins.",
           "scope": "machine-overridable"
         },
+        "omniSchematics.problems.showEditorTab": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the schematic editor's own **Problems** tab. Every finding is in VS Code's Problems panel either way; turn this off to give the tab's space to the canvas."
+        },
         "omniSchematics.overrideVsCodeKeybindings": {
           "type": "boolean",
           "default": true,

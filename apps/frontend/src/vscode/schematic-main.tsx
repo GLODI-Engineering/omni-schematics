@@ -18,8 +18,9 @@ import { getWebviewInit, onHostMessage, postToHost } from "../ipc/vscode-host";
 import { followVsCodeTheme } from "../ipc/vscode-theme";
 import { loadCatalogFromManifest } from "../library/catalog";
 import { insertCatalogBlock } from "../library/insert";
+import { forwardEditorProblems } from "../problems/forward-to-host";
 import { ErrorBoundary } from "../shell/ErrorBoundary";
-import { useGraphStore, useIpcStore, useLibraryStore } from "../store";
+import { useGraphStore, useIpcStore, useLibraryStore, useUiStore } from "../store";
 import { useFaultStore } from "../store/faults";
 import { mergeUserSymbols } from "../symbol-editor/save";
 import {
@@ -119,7 +120,23 @@ function boot(): void {
     if (message.type === "gsim/codeBlockFaults") {
       useFaultStore.getState().setFaults(message.blocks);
     }
+    // A setting changed while the editor is open (#409): applied now, not at the next reopen.
+    if (message.type === "gsim/settings") {
+      useUiStore.getState().setProblemsTabShown(message.showProblemsTab);
+    }
   });
+  useUiStore.getState().setProblemsTabShown(getWebviewInit()?.showProblemsTab ?? true);
+
+  // Everything the webview finds wrong reaches VS Code's Problems panel too (#409), whether or
+  // not its own tab is shown: that panel and its status-bar count are the product.
+  forwardEditorProblems(
+    (listener) =>
+      useIpcStore.subscribe((state, previous) => {
+        if (state.problems !== previous.problems) listener(state.problems);
+      }),
+    () => useIpcStore.getState().problems,
+    (problems) => postToHost({ type: "gsim/editorProblems", problems }),
+  );
 
   const init = getWebviewInit();
   if (typeof init?.documentText === "string" && init.documentText.trim().length > 0) {

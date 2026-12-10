@@ -1,5 +1,11 @@
 import { useUiStore } from "../store";
-import { listBottomTabs } from "./registries/BottomTabRegistry";
+import { type BottomTabRegistration, listBottomTabs } from "./registries/BottomTabRegistry";
+
+/** The tabs the panel offers: every registered one, less a hidden Problems tab (#409). */
+export function shownBottomTabs(problemsTabShown: boolean): BottomTabRegistration[] {
+  const tabs = listBottomTabs();
+  return problemsTabShown ? tabs : tabs.filter((tab) => tab.id !== "core.problems");
+}
 
 export function BottomPanel() {
   const visible = useUiStore((state) => state.bottomPanelVisible);
@@ -7,7 +13,8 @@ export function BottomPanel() {
   const focusBottomTab = useUiStore((state) => state.focusBottomTab);
   const height = useUiStore((state) => state.bottomPanelHeight);
   const setHeight = useUiStore((state) => state.setBottomPanelHeight);
-  const tabs = listBottomTabs();
+  const problemsTabShown = useUiStore((state) => state.problemsTabShown);
+  const tabs = shownBottomTabs(problemsTabShown);
   // Fall back to the first registered tab rather than rendering nothing. An active id with no
   // registration used to take the whole panel with it — including the tab strip, so there was
   // no way to click across to a tab that does exist, and the panel simply never appeared (#170).

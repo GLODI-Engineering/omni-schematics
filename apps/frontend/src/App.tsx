@@ -19,7 +19,7 @@ import { registerProblemsSurface } from "./problems/register";
 import { registerSearchActivity } from "./search/register";
 import { useSurfaceId } from "./shell/active-surface";
 import { resetActivityRegistry } from "./shell/registries/ActivityRegistry";
-import { listBottomTabs, resetBottomTabRegistry } from "./shell/registries/BottomTabRegistry";
+import { resetBottomTabRegistry } from "./shell/registries/BottomTabRegistry";
 import { rerouteWiresForBlocks } from "./store/graph";
 import { resolveModelAtPath } from "./store/model";
 import { registerSymbolEditorTab } from "./symbol-editor/register";
@@ -48,7 +48,7 @@ import {
 import { handleHostFileAction } from "./file/host-file-actions";
 import { recordRecentNetlist } from "./file/recent-netlists";
 import { themeChosenByUser } from "./ipc/vscode-theme";
-import { BottomPanel } from "./shell/BottomPanel";
+import { BottomPanel, shownBottomTabs } from "./shell/BottomPanel";
 import { listEditorTabs } from "./shell/EditorTabRegistry";
 import { ErrorBoundary } from "./shell/ErrorBoundary";
 import { MainToolbar } from "./shell/MainToolbar";
@@ -372,7 +372,7 @@ function handleAction(actionId: string, event?: KeyboardEvent): void {
     case "shell.focus-tab-2":
     case "shell.focus-tab-3": {
       const position = Number(actionId.slice(-1)) - 1;
-      const target = listBottomTabs()[position];
+      const target = shownBottomTabs(ui.problemsTabShown)[position];
       if (target) {
         ui.focusBottomTab(target.id);
       }

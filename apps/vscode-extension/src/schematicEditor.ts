@@ -16,6 +16,13 @@
  */
 import * as vscode from "vscode";
 
+import { DIAGNOSTIC_SOURCE } from "./code-diagnostics";
+import {
+  type EditorProblem,
+  SHOW_EDITOR_TAB_SETTING,
+  producerOf,
+  readEditorProblems,
+} from "./editor-problems";
 import type { GsimHost } from "./host";
 import { renderWebview } from "./webview-content";
 
@@ -48,6 +55,32 @@ async function readText(uri: vscode.Uri): Promise<string> {
   }
 }
 
+/** Whether the webview shows its own Problems tab. Shown unless the user turned it off. */
+function showProblemsTab(): boolean {
+  return (
+    vscode.workspace.getConfiguration("omniSchematics").get<boolean>(SHOW_EDITOR_TAB_SETTING) ??
+    true
+  );
+}
+
+/**
+ * One finding on the `.gsim_sch`. Line 0: the sheet is JSON whose lines are no place a user
+ * reads, and the entry's job is to be counted and to open the sheet.
+ */
+function toDiagnostic(problem: EditorProblem): vscode.Diagnostic {
+  const severity =
+    problem.severity === "warning"
+      ? vscode.DiagnosticSeverity.Warning
+      : problem.severity === "info"
+        ? vscode.DiagnosticSeverity.Information
+        : vscode.DiagnosticSeverity.Error;
+  const diagnostic = new vscode.Diagnostic(new vscode.Range(0, 0, 0, 0), problem.message, severity);
+  diagnostic.source = DIAGNOSTIC_SOURCE;
+  const code = producerOf(problem.id);
+  if (code !== "") diagnostic.code = code;
+  return diagnostic;
+}
+
 export class SchematicEditorProvider implements vscode.CustomEditorProvider<SchematicDocument> {
   private readonly onDidChangeEmitter = new vscode.EventEmitter<
     vscode.CustomDocumentContentChangeEvent<SchematicDocument>
@@ -56,6 +89,27 @@ export class SchematicEditorProvider implements vscode.CustomEditorProvider<Sche
 
   /** Live panels per document uri, so revert can push to all of them. */
   private readonly panels = new Map<string, Set<vscode.WebviewPanel>>();
+
+  /**
+   * What each open sheet's webview found wrong with it (#409), on the `.gsim_sch`.
+   *
+   * Its own collection rather than `CodeProblems`'s, because the two have different lifetimes:
+   * a run clears the run's findings when it starts, and a broken wire is still broken after a
+   * run. Cleared for a sheet when its last panel closes, as a squiggle with no editor to fix it
+   * in would outlive what it describes.
+   */
+  private readonly editorProblems = vscode.languages.createDiagnosticCollection(
+    `${DIAGNOSTIC_SOURCE} editor`,
+  );
+
+  /** A setting change reaches every open editor without a reopen (#409). */
+  private readonly settingsWatch = vscode.workspace.onDidChangeConfiguration((event) => {
+    if (!event.affectsConfiguration(`omniSchematics.${SHOW_EDITOR_TAB_SETTING}`)) return;
+    this.host.broadcast(
+      { type: "gsim/settings", showProblemsTab: showProblemsTab() },
+      { role: "schematic" },
+    );
+  });
 
   constructor(
     private readonly extensionUri: vscode.Uri,
@@ -89,6 +143,7 @@ export class SchematicEditorProvider implements vscode.CustomEditorProvider<Sche
       set.delete(panel);
       if (set.size === 0) {
         this.panels.delete(key);
+        this.editorProblems.delete(document.uri);
       }
     });
 
@@ -96,7 +151,11 @@ export class SchematicEditorProvider implements vscode.CustomEditorProvider<Sche
       if (this.host.handleCommonMessage(panel.webview, message)) {
         return;
       }
-      const typed = message as { type?: string; text?: string };
+      const typed = message as { type?: string; text?: string; problems?: unknown };
+      if (typed?.type === "gsim/editorProblems") {
+        this.editorProblems.set(document.uri, readEditorProblems(typed.problems).map(toDiagnostic));
+        return;
+      }
       if (typed?.type === "gsim/documentChanged" && typeof typed.text === "string") {
         document.text = typed.text;
         this.onDidChangeEmitter.fire({ document });
@@ -111,6 +170,7 @@ export class SchematicEditorProvider implements vscode.CustomEditorProvider<Sche
         userSymbols: await this.host.readSymbols(),
         documentUri: document.uri.toString(),
         documentText: document.text,
+        showProblemsTab: showProblemsTab(),
       },
       this.host.log,
     );
@@ -155,6 +215,8 @@ export class SchematicEditorProvider implements vscode.CustomEditorProvider<Sche
 
   dispose(): void {
     this.onDidChangeEmitter.dispose();
+    this.editorProblems.dispose();
+    this.settingsWatch.dispose();
     this.panels.clear();
   }
 }

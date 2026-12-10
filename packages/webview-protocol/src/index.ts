@@ -48,6 +48,13 @@ export interface WebviewInit {
    * real DOM and stores from an integration test.
    */
   testMode?: boolean;
+  /**
+   * Whether the webview shows its own Problems tab (#409), from the
+   * `omniSchematics.problems.showEditorTab` setting. Absent means shown, which is the default
+   * and what the browser harness always does. The findings reach VS Code's Problems panel
+   * either way (`gsim/editorProblems`); this only decides whether the webview repeats them.
+   */
+  showProblemsTab?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -157,6 +164,19 @@ export type HostBoundMessage =
    * two — the webview must not grow a second copy of the Problems panel (Invariant 0).
    */
   | { type: "gsim/showProblems" }
+  /**
+   * What the webview itself found wrong with the sheet (#409): the canvas port check, the
+   * compiler's notes, a run's rule events -- every entry of its Problems list that the host did
+   * not send it. The host publishes them on the `.gsim_sch` in VS Code's Problems panel, so the
+   * two views list the same findings.
+   *
+   * The complete list each time, and an empty one when the sheet is clean: the host replaces
+   * what it published last, so a fixed wire stops being reported.
+   */
+  | {
+      type: "gsim/editorProblems";
+      problems: { id: string; severity: "error" | "warning" | "info"; message: string }[];
+    }
   /**
    * Persist an authored component to `.gsim/symbols/<name>.gsim_sym` in the
    * workspace. Without this the symbol editor's output lived only in the
@@ -640,6 +660,11 @@ export type SamplesReadResult =
 // ---------------------------------------------------------------------------
 
 export type WebviewBoundMessage =
+  /**
+   * The settings a webview reads, sent again whenever one changes (#409), so a change applies
+   * to an open editor without reopening it.
+   */
+  | { type: "gsim/settings"; showProblemsTab: boolean }
   /** Replace the schematic document (initial load, revert, external file change). */
   | { type: "gsim/setDocument"; text: string }
   /** Host asks the webview to serialise its current document (save / backup). */

@@ -160,6 +160,7 @@ what catches a bundle that has quietly reintroduced the need for it.
 | `omniSchematics.pythonPath` | `[]` | Extra directories on the solver's `PYTHONPATH`, so a `pyblock` can import your own modules. Does not choose an interpreter. |
 | `omniSchematics.environment` | `{}` | Extra environment variables for the solver and everything it starts. Applied last, so it wins. |
 | `omniSchematics.overrideVsCodeKeybindings` | `true` | Let the schematic's chords beat VS Code's while a schematic is focused. |
+| `omniSchematics.problems.showEditorTab` | `true` | Show the schematic editor's own **Problems** tab. Every finding is in VS Code's Problems panel either way; turn this off to give the tab's room to the canvas. Applies to open editors at once. |
 
 Two settings are gone (#162): `omniSchematics.kernelPython`, the Python
 environment the kernel ran in, and `omniSchematics.autoStartKernel`, which
