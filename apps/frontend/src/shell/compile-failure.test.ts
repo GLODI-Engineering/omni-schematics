@@ -298,13 +298,22 @@ describe("the committed engine bundle, refusing a real document", () => {
     expect(describeDiagnostic(read as never)).toContain("block vin (port p)");
   });
 
-  it("keeps `message` exactly what it threw before the record existed", () => {
+  it("throws the record's message, then its hint, as the Error's one string", () => {
+    // gsim-core#219 (#162): the advice moved out of `message` into `hint`. An `Error` has room
+    // for one string, so it carries the message, then the hint, and the record keeps them apart.
     const thrown = refusalOf((model) => {
       (model as { blocks: { type: string }[] }).blocks[0].type = "source.voltage.quantum";
     });
+    const read = readDiagnostic(thrown);
 
-    expect((thrown as Error).message).toBe(readDiagnostic(thrown)?.message);
+    expect(read?.hint).toBeTruthy();
+    expect(read?.message).not.toContain(read?.hint as string);
+    expect((thrown as Error).message).toBe(`${read?.message}. ${read?.hint}`);
     expect((thrown as Error).message).toContain("source.voltage.quantum");
+    // Both halves reach the user, the message first.
+    const text = describeDiagnostic(read as never);
+    expect(text.split("\n")[0]).toBe(read?.message);
+    expect(text).toContain(read?.hint as string);
   });
 
   it("carries no record for a document the schema itself rejects", () => {
@@ -400,4 +409,115 @@ describe("the committed engine bundle, refusing a grouped sheet", () => {
     expect(compileCodes).toContain(read?.code);
     expect(read?.severity).toBe("error");
   });
+});
+
+/**
+ * gsim-core#217 (#163). A duplicate that is not a block has its own code and carries its name in
+ * `fields`, not in `where.blocks`: a definition, a sheet parameter, a bus type or a wire is not
+ * something to outline on the canvas. Each record is taken from the committed bundle, refusing
+ * the second declaration through the call the editor makes.
+ */
+describe("the committed engine bundle, refusing a duplicate that is not a block", () => {
+  let engine: Engine;
+  const buildCodes = (
+    JSON.parse(readFileSync(join(FIXTURES, "registry", "codes.json"), "utf8")) as {
+      stages: { build: { codes: string[] } };
+    }
+  ).stages.build.codes;
+
+  beforeAll(async () => {
+    resetEngineForTests();
+    engine = await initEngine(new Uint8Array(readFileSync(WASM)));
+  }, 30_000);
+
+  afterEach(() => {
+    resetEngineForTests();
+  });
+
+  const modelOf = (response: string): string => JSON.stringify(JSON.parse(response).model);
+  const thrownBy = (call: () => unknown): unknown => {
+    try {
+      call();
+    } catch (error) {
+      return error;
+    }
+    throw new Error("the call succeeded; the case under test needs a refusal");
+  };
+  const block = (id: string, type: string) =>
+    JSON.stringify({
+      type,
+      paradigm: "physical-network",
+      domain: "physical-electrical",
+      position: [0, 0],
+      rotation: 0,
+      id,
+      params: {},
+    });
+
+  const cases: Array<[string, () => unknown, string, string]> = [
+    [
+      "duplicate-subckt-def",
+      () => {
+        const def = JSON.stringify({
+          id: "leaf",
+          name: "LEAF",
+          ports: [{ id: "a", kind: "physical-electrical" }],
+        });
+        const model = modelOf(engine.addSubcktDef(engine.newModel("m", "M", 10n), def));
+        return thrownBy(() => engine.addSubcktDef(model, def));
+      },
+      "id",
+      "leaf",
+    ],
+    [
+      "duplicate-param",
+      () => {
+        const model = engine.addModelParam(engine.newModel("m", "M", 10n), "Rload", "10");
+        return thrownBy(() => engine.addModelParam(model, "Rload", "20"));
+      },
+      "name",
+      "Rload",
+    ],
+    [
+      "duplicate-bus-type",
+      () => {
+        const model = engine.declareBusType(engine.newModel("m", "M", 10n), "Meas", '["v","i"]');
+        return thrownBy(() => engine.declareBusType(model, "Meas", '["v"]'));
+      },
+      "name",
+      "Meas",
+    ],
+    [
+      "duplicate-wire",
+      () => {
+        let model = engine.newModel("m", "M", 10n);
+        model = modelOf(engine.addBlock(model, block("r1", "passive.resistor")));
+        model = modelOf(engine.addBlock(model, block("c1", "passive.capacitor")));
+        const from = JSON.stringify({ block: "r1", port: "p" });
+        const to = JSON.stringify({ block: "c1", port: "n" });
+        const opts = JSON.stringify({ id: "w1" });
+        model = modelOf(engine.connect(model, from, to, "physical-electrical", opts));
+        return thrownBy(() => engine.connect(model, from, to, "physical-electrical", opts));
+      },
+      "id",
+      "w1",
+    ],
+  ];
+
+  it.each(cases)(
+    "refuses with %s, naming it in fields and marking no block",
+    (code, refuse, key, name) => {
+      const read = readDiagnostic(refuse());
+
+      expect(read?.code).toBe(code);
+      expect(read?.stage).toBe("build");
+      expect(buildCodes).toContain(code);
+      expect(read?.fields?.[key]).toBe(name);
+      expect(diagnosticBlocks(read)).toEqual([]);
+      const text = describeDiagnostic(read as never);
+      expect(text.split("\n")[0]).toBe(read?.message);
+      expect(text).toContain(`${key}: ${name}`);
+      if (read?.hint !== undefined) expect(text).toContain(read.hint);
+    },
+  );
 });

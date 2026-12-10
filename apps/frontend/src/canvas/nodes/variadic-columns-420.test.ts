@@ -101,3 +101,31 @@ describe("a 3-column b draws three input pins (#420)", () => {
     );
   });
 });
+
+/**
+ * gsim-core#220 now declares the group itself. This check uses the committed catalogue as the
+ * engine wrote it, with no hand-made declaration, so it fails if a rebuild drops the group.
+ */
+describe("the engine's own catalogue declares one input per column of b (gsim-core#220)", () => {
+  it.each(["control.state_space", "control.discrete_state_space"])(
+    "%s draws three input pins for a 3-column b",
+    (type) => {
+      const metadata = CATALOG[type];
+      if (!metadata) throw new Error(`no ${type} in the catalogue`);
+      expect(metadata.ports.variadic_inputs?.count_from).toBe("b");
+      expect(metadata.ports.variadic_inputs?.count_of).toBe("columns");
+      const b = [
+        [1, 0, 0],
+        [0, 1, 0],
+      ];
+      expect(resolveBlockPorts(metadata, { b }).inputs.map((port) => port.id)).toEqual([
+        "in0",
+        "in1",
+        "in2",
+      ]);
+      expect(resolveBlockPorts(metadata, { b: [[1]] }).inputs.map((port) => port.id)).toEqual([
+        "in0",
+      ]);
+    },
+  );
+});

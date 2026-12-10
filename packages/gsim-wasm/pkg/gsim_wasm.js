@@ -349,7 +349,8 @@ export function connect(model_json, from_json, to_json, kind, opts_json, contrac
  * **Shared JSON contract** (identical to `gsim-py`'s `declare_bus_type`): `members_json` is a
  * JSON array of member names, kept in the order given -- the order a `routing.bus_creator`'s
  * `in0`..`in{n-1}` pins are read in. A second declaration of the same name throws with the
- * stage-`build` record `duplicate` on the `Error`'s `diagnostic`, as `addModelParam` does.
+ * stage-`build` record `duplicate-bus-type` on the `Error`'s `diagnostic`, as `addModelParam`
+ * does with `duplicate-param`.
  * The members are not checked here: a blank or repeated one is the compile-time refusal
  * `invalid-bus-type`, the same split `ModelBuilder::declare_bus_type` makes.
  * @param {string} model_json
