@@ -138,10 +138,13 @@ export const emptyEventLog = (): EventLog => ({
 export const isEmpty = (log: EventLog): boolean =>
   log.events.length === 0 && log.summaries.length === 0 && log.diagnostics.length === 0;
 
-/** The highest severity any event reached, or null when nothing was reported. */
+/** The highest severity any event or L4 record reached, or null when nothing was reported. */
 export function worstSeverity(log: EventLog): Severity | null {
   let worst = -1;
-  for (const event of log.events) {
+  // The engine's own records count too (#390): a run that completed with a
+  // `sample-period-below-step` warning has found something, and reporting it as having found
+  // nothing is the failure this fixes.
+  for (const event of [...log.events, ...log.diagnostics]) {
     const rank = (SEVERITY_ORDER as readonly string[]).indexOf(event.severity);
     if (rank > worst) {
       worst = rank;

@@ -314,6 +314,22 @@ describe("what a run found", () => {
     expect(sink.lines.some((line) => line.severity === "error")).toBe(false);
   });
 
+  it("reports a run that completed with only an engine warning as having found one (#390)", async () => {
+    const l4 = path.join(__dirname, "..", "..", "..", "tests", "fixtures", "l4-diagnostics");
+    const record = fs.readFileSync(path.join(l4, "solve-sample-period-below-step.json"), "utf8");
+    const handed: unknown[] = [];
+    const result = await runSimulation(request, {
+      runDirectory: runDirectory(),
+      resolve: () => found,
+      spawn: fakeSolver({ events: `${JSON.stringify(JSON.parse(record))}\n` }),
+      onOutput: collect().onOutput,
+      onDiagnostics: (records) => handed.push(...records),
+    });
+    if (!result.ok) throw new Error(result.summary);
+    expect(result.worstSeverity).toBe("warning");
+    expect(handed).toEqual([expect.objectContaining({ code: "sample-period-below-step" })]);
+  });
+
   it("says which library a code block loaded, and does not call that line unreadable (#391)", async () => {
     // The engine writes one `"record": "library"` line per artifact a run loaded. Until #391 the
     // reader did not know the shape, so every run with a code block ended in a false warning.
@@ -353,6 +369,55 @@ describe("what a run found", () => {
 });
 
 describe("a run that does not work", () => {
+  it("reads a failed run's event stream, and its record explains the failure (#390)", async () => {
+    // The engine writes its failure's record and then exits 1. Until #390 the run returned on
+    // the exit status before the stream was read, so the record's code, element and instant
+    // reached nothing.
+    const l4 = path.join(__dirname, "..", "..", "..", "tests", "fixtures", "l4-diagnostics");
+    const record = JSON.parse(
+      fs.readFileSync(path.join(l4, "solve-non-finite-block-output.json"), "utf8"),
+    );
+    const sink = collect();
+    const handed: unknown[] = [];
+    const result = await runSimulation(request, {
+      runDirectory: runDirectory(),
+      resolve: () => found,
+      spawn: fakeSolver({
+        exit: 1,
+        container: null,
+        stderr: `error: ${record.message}\n`,
+        events: `${JSON.stringify(record)}\n`,
+      }),
+      onOutput: sink.onOutput,
+      onDiagnostics: (records) => handed.push(...records),
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.kind).toBe("failed");
+    expect(result.detail).toContain("At t = 0.0005000000000000056 s, step 499.");
+    expect(handed).toEqual([expect.objectContaining({ code: "non-finite-block-output" })]);
+    const said = sink.lines.filter((line) => line.text.startsWith("non-finite-block-output:"));
+    expect(said.map((line) => line.severity)).toEqual(["error"]);
+  });
+
+  it("reads no stream for a solver that was killed, and keeps saying so", async () => {
+    const handed: unknown[] = [];
+    const result = await runSimulation(request, {
+      runDirectory: runDirectory(),
+      resolve: () => found,
+      spawn: (_binary, args) => {
+        const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 10000)", "--", ...args]);
+        setTimeout(() => child.kill("SIGTERM"), 100);
+        return child;
+      },
+      onOutput: collect().onOutput,
+      onDiagnostics: (records) => handed.push(...records),
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.detail).toBe("killed by SIGTERM");
+    expect(handed).toEqual([]);
+  });
+
   it("surfaces everywhere the solver was looked for, not just 'not found'", async () => {
     // The whole value of `SolverNotFound` is its list: the user's next
     // question is always "where did you look", and the answer tells them which

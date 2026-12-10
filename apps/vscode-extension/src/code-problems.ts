@@ -30,6 +30,7 @@ import {
 // `./diagnostic`, not `@gensim/webview-protocol`: a value import from the package would compile
 // to a `require` that is not in the `.vsix` (`vsce package --no-dependencies`). See that file.
 import { type Diagnostic, describeDiagnostic, diagnosticBlocks } from "./diagnostic";
+import { withSolveRecords } from "./solve-records";
 
 export const DIAGNOSTIC_COLLECTION_NAME = DIAGNOSTIC_SOURCE;
 
@@ -80,8 +81,12 @@ export class CodeProblems implements vscode.Disposable {
    * Both sources at once: a compiler's diagnostic and the solver's own error are different
    * failures with the same destination, and the user does not care which produced the squiggle.
    */
-  report(context: RunContext, lines: readonly string[]): number {
-    const failures = this.failuresIn(lines);
+  report(
+    context: RunContext,
+    lines: readonly string[],
+    records: readonly Diagnostic[] = [],
+  ): number {
+    const failures = this.failuresIn(lines, records);
     const published = publishFailures(
       this.asCollection(),
       {
@@ -110,8 +115,13 @@ export class CodeProblems implements vscode.Disposable {
    * same output eventually drift, and then a block is marked with no entry to explain it, or an
    * entry names a file no block admits to.
    */
-  private failuresIn(lines: readonly string[]): Failure[] {
-    return [...readCompilerDiagnostics(lines), ...readSolverFailures(lines)];
+  private failuresIn(lines: readonly string[], records: readonly Diagnostic[]): Failure[] {
+    // The run's L4 records are the third reading (#390), joined to the stderr line they repeat
+    // rather than listed beside it: see `solve-records.ts`.
+    return withSolveRecords(
+      [...readCompilerDiagnostics(lines), ...readSolverFailures(lines)],
+      records,
+    );
   }
 
   /**
@@ -123,8 +133,12 @@ export class CodeProblems implements vscode.Disposable {
    * An empty list is a real answer and the caller must send it: it is how the marks from the
    * previous run are cleared when this one is clean.
    */
-  faultsIn(lines: readonly string[], codeBlocks: readonly CodeBlockRef[] = []): BlockFault[] {
-    return faultedBlocks(this.failuresIn(lines), codeBlocks);
+  faultsIn(
+    lines: readonly string[],
+    codeBlocks: readonly CodeBlockRef[] = [],
+    records: readonly Diagnostic[] = [],
+  ): BlockFault[] {
+    return faultedBlocks(this.failuresIn(lines, records), codeBlocks);
   }
 
   /**

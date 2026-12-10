@@ -272,6 +272,19 @@ describe("worstSeverity", () => {
     expect(worstSeverity(log)).toBe("info");
   });
 
+  it("counts the engine's own records, so a run with only a warning has found something (#390)", () => {
+    const warning = JSON.stringify({
+      record: "diagnostic",
+      stage: "solve",
+      code: "sample-period-below-step",
+      severity: "warning",
+      message: "block 'CTRL' has a sample period of 1e-6 s, shorter than the solver step",
+    });
+    expect(worstSeverity(parseEventLogText(warning))).toBe("warning");
+    const withInfo = [JSON.stringify({ record: "event", rule: "b", severity: "info" }), warning];
+    expect(worstSeverity(parseEventLogText(withInfo.join("\n")))).toBe("warning");
+  });
+
   it("orders the engine's severities weakest first", () => {
     expect([...SEVERITY_ORDER]).toEqual(["info", "warning", "error", "fatal"]);
   });

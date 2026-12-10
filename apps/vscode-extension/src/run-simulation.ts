@@ -44,7 +44,7 @@ import type {
 
 import { type StaleAction, checkCodeBlockFreshness } from "./code-block-staleness";
 import { type BuildIo, runCodeBuild } from "./code-build";
-import { describeDiagnostic } from "./diagnostic";
+import { type Diagnostic, describeDiagnostic } from "./diagnostic";
 import { type EventLog, emptyEventLog, parseEventLogText, worstSeverity } from "./event-log";
 import { buildManifest, serializeManifest } from "./result-manifest";
 import { workingDirectoryFor } from "./run-working-directory";
@@ -136,6 +136,12 @@ export interface RunDependencies {
   spawn: (binary: string, args: string[], cwd: string) => ChildProcess;
   /** Lines for the Output panel, as they arrive. */
   onOutput: (lines: RunOutputLine[]) => void;
+  /**
+   * The run's L4 records, once the event stream has been read (#390) -- on a completed run and
+   * on one that failed, which is the case that most needs them. Not called when the solver never
+   * ran or was killed, since then there is no stream to read.
+   */
+  onDiagnostics?: (records: readonly Diagnostic[]) => void;
   /** Called once with the child, so Stop can signal it. */
   onChild?: (child: ChildProcess) => void;
   /** Abandon the run after this long. `undefined` waits indefinitely. */
@@ -307,6 +313,28 @@ export function readEventLog(file: string, onOutput: (lines: RunOutputLine[]) =>
     ]);
     return emptyEventLog();
   }
+}
+
+/**
+ * Say each of the run's L4 records in Output and hand them to whoever publishes Problems (#390).
+ *
+ * The record's own severity, never promoted: a warning on a run that completed is a run whose
+ * results are there to be read, and showing it as an error says the opposite (#371). The code
+ * leads the line because the Output channel, unlike the Problems panel, has no field for it.
+ *
+ * Returns the first error-severity record, which is the one a failed run wrote about its failure.
+ */
+function reportDiagnostics(
+  log: EventLog,
+  deps: Pick<RunDependencies, "onOutput" | "onDiagnostics">,
+): Diagnostic | undefined {
+  for (const diagnostic of log.diagnostics) {
+    deps.onOutput([
+      line(diagnostic.severity, `${diagnostic.code}: ${describeDiagnostic(diagnostic)}`),
+    ]);
+  }
+  deps.onDiagnostics?.(log.diagnostics);
+  return log.diagnostics.find((diagnostic) => diagnostic.severity === "error");
 }
 
 /**
@@ -616,14 +644,24 @@ export async function runSimulation(
   if (outcome.kind !== "completed" && !ruleExit) {
     const summary = describeOutcome(outcome);
     onOutput([line("error", summary)]);
+    // A process that exited on its own wrote its failure's record before it did (#390). Read it
+    // here, before returning, or the one record that explains the failure is never seen: its
+    // `code`, its element and its instant would stay in a file nobody opens.
+    const failed = outcome.kind === "failed" && !outcome.signal;
+    const record = failed ? reportDiagnostics(readEventLog(eventsPath, onOutput), deps) : undefined;
     return {
       ok: false,
       // The three remaining outcomes are the three failure kinds by the same
       // names, so this is a widening rather than a translation.
       kind: outcome.kind,
       summary,
+      // The record's text, which is the stderr sentence plus what stderr cannot carry.
       detail:
-        outcome.kind === "failed" && outcome.signal ? `killed by ${outcome.signal}` : undefined,
+        record !== undefined
+          ? describeDiagnostic(record)
+          : outcome.kind === "failed" && outcome.signal
+            ? `killed by ${outcome.signal}`
+            : undefined,
     };
   }
   if (ruleExit && outcome.kind === "failed") {
@@ -666,12 +704,7 @@ export async function runSimulation(
       ),
     ]);
   }
-  // The record's own severity, never promoted: a warning on a run that completed is a run whose
-  // results are there to be read, and showing it as an error says the opposite (#371). The code
-  // leads the line because the Output channel, unlike the Problems panel, has no field for it.
-  for (const diagnostic of log.diagnostics) {
-    onOutput([line(diagnostic.severity, `${diagnostic.code}: ${describeDiagnostic(diagnostic)}`)]);
-  }
+  reportDiagnostics(log, deps);
   // Which file each code block's `lib=` loaded (#391): for a bare stem the engine chose among
   // candidates, and this is the only place that choice is written down for the user.
   for (const library of log.libraries) {
