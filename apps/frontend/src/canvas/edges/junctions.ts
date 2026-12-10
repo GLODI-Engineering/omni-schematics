@@ -66,6 +66,14 @@ export function polyline(wire: Wire, endpointsFor?: EndpointResolver): Point[] {
   return [ends[0], ...middle, ends[1]];
 }
 
+/** Drops each vertex equal to the one before it. */
+function withoutRepeats(line: Point[]): Point[] {
+  return line.filter((point, i) => {
+    const previous = line[i - 1];
+    return !previous || previous[0] !== point[0] || previous[1] !== point[1];
+  });
+}
+
 /** Is `p` strictly inside the axis-aligned segment `a`–`b` (not at either end)? */
 function liesInsideSegment(p: Point, a: Point, b: Point): boolean {
   const [px, py] = p;
@@ -156,7 +164,11 @@ export function computeJunctions(wires: Wire[], endpointsFor?: EndpointResolver)
 
 /** The geometric tests, applied to the wires of a single net. */
 function junctionsWithinNet(wires: Wire[], endpointsFor?: EndpointResolver): Junction[] {
-  const lines = wires.map((wire) => polyline(wire, endpointsFor));
+  // A repeated vertex is one point, not two. A wire whose two pins' lead
+  // tips coincide (a ground symbol placed right on a source's lead, #383) has
+  // zero length: counted twice, its two ends met the `ends >= 2` test and
+  // drew a dot where only the two pins' leads meet.
+  const lines = wires.map((wire) => withoutRepeats(polyline(wire, endpointsFor)));
 
   const counts = new Map<string, { x: number; y: number; n: number; ends: number }>();
   const bump = (x: number, y: number, isEnd: boolean) => {
