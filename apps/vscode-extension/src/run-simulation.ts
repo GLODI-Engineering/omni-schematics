@@ -672,6 +672,18 @@ export async function runSimulation(
   for (const diagnostic of log.diagnostics) {
     onOutput([line(diagnostic.severity, `${diagnostic.code}: ${describeDiagnostic(diagnostic)}`)]);
   }
+  // Which file each code block's `lib=` loaded (#391): for a bare stem the engine chose among
+  // candidates, and this is the only place that choice is written down for the user.
+  for (const library of log.libraries) {
+    onOutput([
+      line(
+        "info",
+        `loaded ${library.declared} from ${library.resolved}${
+          library.buildRecord === undefined ? " (no build record beside it)" : ""
+        }`,
+      ),
+    ]);
+  }
   if (log.unreadableLines > 0) {
     onOutput([line("warning", `${log.unreadableLines} event record(s) could not be read`)]);
   }

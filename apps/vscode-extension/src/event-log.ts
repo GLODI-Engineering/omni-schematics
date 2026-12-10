@@ -29,6 +29,12 @@
  * nowhere else in a form a tool can read, so they are read here with the one
  * L4 reader this extension has (`./diagnostic.ts`) rather than counted as
  * unreadable (#371).
+ *
+ * And a third, `"record": "library"`: one line per shared library the run loaded, naming the
+ * `lib=` the netlist wrote and the file that actually loaded. It is not a finding -- no time,
+ * no severity, never an exit code -- so it is kept apart from the events and does not make a
+ * log non-empty. It used to fall to the unknown-shape arm, so every run that loaded a code block
+ * ended with "N event record(s) could not be read" about a stream that was fine (#391).
  */
 
 import { type Diagnostic, readDiagnostic } from "./diagnostic";
@@ -90,12 +96,29 @@ export interface RuleSummary {
   severity: string;
 }
 
+/**
+ * One `"record": "library"` line: a shared library the run loaded (contract §L3).
+ *
+ * `buildRecord` is the `<artifact>.gsim-build.json` found beside it, as **verbatim text**: the
+ * contract has the engine reproduce it unparsed, and this reader keeps it that way.
+ */
+export interface LoadedLibrary {
+  /** The `lib=` as the netlist wrote it. */
+  declared: string;
+  /** The candidate that actually loaded, which for a bare stem is not the same thing. */
+  resolved: string;
+  /** Absent when no build record was beside the artifact. */
+  buildRecord?: string;
+}
+
 /** Everything one run reported, in the order the engine wrote it. */
 export interface EventLog {
   events: RuleEvent[];
   summaries: RuleSummary[];
   /** The L4 records the run appended, each with the severity its producer gave it. */
   diagnostics: Diagnostic[];
+  /** The shared libraries the run loaded, one per artifact. Not findings: see the module note. */
+  libraries: LoadedLibrary[];
   /**
    * Lines that could not be read. A count rather than a silent drop, so a
    * consumer can say "3 records were unreadable" instead of presenting a short
@@ -108,6 +131,7 @@ export const emptyEventLog = (): EventLog => ({
   events: [],
   summaries: [],
   diagnostics: [],
+  libraries: [],
   unreadableLines: 0,
 });
 
@@ -229,7 +253,7 @@ export interface ParseOptions {
  * Parses the JSONL body of an event log.
  *
  * An unknown `record` value is skipped exactly as a malformed line is: a later
- * engine may add a third shape, and a reader from this version must not fail
+ * engine may add another shape, and a reader from this version must not fail
  * on it.
  */
 export function parseEventLogText(text: string, options: ParseOptions = {}): EventLog {
@@ -308,6 +332,22 @@ export function parseEventLogText(text: string, options: ParseOptions = {}): Eve
           warn(`${source}:${number} is a diagnostic record without its required fields, skipped`);
         } else {
           log.diagnostics.push(diagnostic);
+        }
+        break;
+      }
+      case "library": {
+        // `declared` and `resolved` are the two fields the contract requires; a line without
+        // them does not say which library loaded, which is all it is for.
+        const { declared, resolved, build_record: buildRecord } = fields;
+        if (typeof declared !== "string" || typeof resolved !== "string") {
+          log.unreadableLines += 1;
+          warn(`${source}:${number} is a library record without declared/resolved, skipped`);
+        } else {
+          log.libraries.push({
+            declared,
+            resolved,
+            ...(typeof buildRecord === "string" ? { buildRecord } : {}),
+          });
         }
         break;
       }

@@ -314,6 +314,26 @@ describe("what a run found", () => {
     expect(sink.lines.some((line) => line.severity === "error")).toBe(false);
   });
 
+  it("says which library a code block loaded, and does not call that line unreadable (#391)", async () => {
+    // The engine writes one `"record": "library"` line per artifact a run loaded. Until #391 the
+    // reader did not know the shape, so every run with a code block ended in a false warning.
+    const sink = collect();
+    const result = await runSimulation(request, {
+      runDirectory: runDirectory(),
+      resolve: () => found,
+      spawn: fakeSolver({
+        events: `${JSON.stringify({ record: "library", declared: "./gain", resolved: "/w/libgain.so" })}\n`,
+      }),
+      onOutput: sink.onOutput,
+    });
+    if (!result.ok) throw new Error(result.summary);
+    const said = texts(sink.lines).join("\n");
+    expect(said).not.toContain("could not be read");
+    expect(said).toContain("loaded ./gain from /w/libgain.so");
+    expect(sink.lines.some((line) => line.severity === "warning")).toBe(false);
+    expect(result.eventsTotal).toBe(0);
+  });
+
   it("caps what travels but never the count", async () => {
     const many = Array.from(
       { length: 250 },
