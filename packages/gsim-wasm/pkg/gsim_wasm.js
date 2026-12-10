@@ -621,6 +621,92 @@ export function placeWithoutOverlap(existing_json, w, h, desired_x, desired_y, a
 }
 
 /**
+ * One port signature, parsed and resolved against one block's parameters (gsim-core#203).
+ *
+ * `params_json` is a JSON object of the block's parameter values. Returns
+ * `{"sig", "form", "port"?, "param"?, "width"}`: `form` is the vocabulary's name for the form
+ * (`literal`, `inherit`, `from`, `sum`, `partition`, `shape`, `rows`, `bus`) or `null` for a
+ * string outside it; `port`/`param` are the names the form refers to; `width` is what the
+ * parameters alone give, or `null` when the form needs the wiring. See
+ * [`gsim_core::compile::port_sig::resolve`].
+ *
+ * This is what lets the editor's signal-dimension overlay stop parsing signature strings
+ * itself: each form added to the engine reached it only when someone taught a second parser
+ * by hand. Throws only for malformed `params_json`.
+ * @param {string} sig
+ * @param {string} params_json
+ * @returns {string}
+ */
+export function portSig(sig, params_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(sig, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(params_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.portSig(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * Every port signature the library declares for `type_name` (its id, legacy type or alias),
+ * each resolved as [`port_sig`] resolves one, as a JSON object keyed by `port_sigs` key (`in*`
+ * covers a group). `null` when the library does not describe the type. See
+ * [`gsim_core::compile::port_sig::block_port_sigs`]. Throws only for malformed `params_json`.
+ * @param {string} type_name
+ * @param {string} params_json
+ * @returns {string}
+ */
+export function portSigs(type_name, params_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(type_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(params_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.portSigs(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * Removes a block (and cascades wire deletion) from `model_json`. Returns updated `Model` JSON.
  * @param {string} model_json
  * @param {string} block_id
