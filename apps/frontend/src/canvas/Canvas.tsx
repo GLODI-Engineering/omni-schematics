@@ -31,6 +31,7 @@ import WireEdge from "./edges/WireEdge";
 import { computeHops } from "./edges/hops";
 import { type Junction, computeJunctions } from "./edges/junctions";
 import { applySegDrag } from "./edges/segment-drag";
+import { type PinSide, type WireEnds, buildWirePoints, wireRenderPoints } from "./edges/wire-path";
 import { schematicBounds } from "./fit-bounds";
 import { GridLayer } from "./grid/GridLayer";
 import {
@@ -61,6 +62,8 @@ interface ResolvedPort {
   center: { x: number; y: number };
   /** Axis the port faces after mirror+rotation — seeds the route's first segment. */
   exitDir: Direction;
+  /** Side of the block the port leaves from, after mirror+rotation. */
+  side: PinSide;
 }
 
 interface WireDrawState {
@@ -106,6 +109,7 @@ function resolvePortFromStore(blockId: string, portId: string): ResolvedPort | n
     direction,
     center,
     exitDir: portEntry.exitDir,
+    side: portEntry.rotatedSide,
   };
 }
 
@@ -206,6 +210,7 @@ function routeWithAnchors(
 function resolveEndpointCenterFromStore(endpoint: { block: string; port: string }): {
   x: number;
   y: number;
+  side?: PinSide;
 } | null {
   const model = activeModelFromStore();
   const block = model.blocks.find((candidate) => candidate.id === endpoint.block);
@@ -217,7 +222,7 @@ function resolveEndpointCenterFromStore(endpoint: { block: string; port: string 
   }
   const port = resolvePortFromStore(endpoint.block, endpoint.port);
   if (port) {
-    return port.center;
+    return { ...port.center, side: port.side };
   }
   return { x: block.position[0], y: block.position[1] };
 }
@@ -666,18 +671,11 @@ function CanvasSurface() {
       const from = resolveEndpointCenterFromStore(wire.from);
       const to = resolveEndpointCenterFromStore(wire.to);
       if (!from || !to) return;
-      const fromPt: [number, number] = [Math.round(from.x), Math.round(from.y)];
-      const toPt: [number, number] = [Math.round(to.x), Math.round(to.y)];
-      let origPts: Array<[number, number]>;
-      if (wire.waypoints.length === 0 && fromPt[0] !== toPt[0] && fromPt[1] !== toPt[1]) {
-        origPts = [fromPt, [toPt[0], fromPt[1]], toPt];
-      } else {
-        origPts = [
-          fromPt,
-          ...wire.waypoints.map(([x, y]): [number, number] => [Math.round(x), Math.round(y)]),
-          toPt,
-        ];
-      }
+      // The segments as WireEdge drew them, so `segIdx` names the segment the user grabbed.
+      const origPts = wireRenderPoints(buildWirePoints(from, wire.waypoints, to), {
+        from: from.side,
+        to: to.side,
+      });
       activeSegmentDragRef.current = {
         wireId: wire.id,
         segIdx: detail.segIdx,
@@ -864,22 +862,36 @@ function CanvasSurface() {
   // wires that *end* at the same port is invisible to junction detection.
   const junctions = useMemo(() => {
     const tips = new Map<string, [number, number]>();
+    const sides = new Map<string, PinSide>();
     for (const block of blocks) {
       const metadata = resolveBlockMetadata(block, catalog, activeSubcktDefsFromStore());
       if (!metadata) continue;
       for (const port of getMetadataPortCenters(block, metadata)) {
         tips.set(`${block.id}:${port.id}`, [port.stubTip.x, port.stubTip.y]);
+        sides.set(`${block.id}:${port.id}`, port.rotatedSide);
       }
+    }
+    // Which way each wire's two pins face, so an auto-routed wire leaves and enters along
+    // them rather than doubling back over a symbol (#437).
+    const ends = new Map<string, WireEnds>();
+    for (const wire of wires) {
+      ends.set(wire.id, {
+        from: sides.get(`${wire.from.block}:${wire.from.port}`),
+        to: sides.get(`${wire.to.block}:${wire.to.port}`),
+      });
     }
     const resolve = (wire: (typeof wires)[number]) => {
       const from = tips.get(`${wire.from.block}:${wire.from.port}`);
       const to = tips.get(`${wire.to.block}:${wire.to.port}`);
       return from && to ? ([from, to] as [[number, number], [number, number]]) : null;
     };
-    return { dots: computeJunctions(wires, resolve), hops: computeHops(wires, resolve) };
+    return { dots: computeJunctions(wires, resolve), hops: computeHops(wires, resolve), ends };
   }, [wires, blocks, catalog]);
 
-  const edges = useMemo(() => deriveFlowEdges(wires, junctions.hops), [wires, junctions.hops]);
+  const edges = useMemo(
+    () => deriveFlowEdges(wires, junctions.hops, junctions.ends),
+    [wires, junctions.hops, junctions.ends],
+  );
 
   const applySelection = (updater: (selection: Set<string>) => Set<string>) => {
     setSelection(updater(new Set(selection)));

@@ -1,4 +1,5 @@
 import type { Block, PortKindDomain, Wire } from "../model/types";
+import { type PinSide, buildWirePoints, wireRenderPoints } from "./edges/wire-path";
 
 /**
  * Tapping a wire: landing a new branch on an existing conductor instead of on a port.
@@ -11,29 +12,25 @@ import type { Block, PortKindDomain, Wire } from "../model/types";
 export type ResolveEndpoint = (endpoint: { block: string; port: string }) => {
   x: number;
   y: number;
+  /** Which side of its block the pin faces, when known: it shapes an auto-routed wire (#437). */
+  side?: PinSide;
 } | null;
 
 /**
  * The orthogonal polyline a wire is actually drawn as.
  *
- * A wire with no waypoints whose ends differ on both axes is drawn with one implied elbow.
- * Hit-testing the straight line between the endpoints would miss the wire wherever it bends,
- * which is most of them.
+ * A wire with no waypoints whose ends differ on both axes is drawn with implied bends, routed by
+ * `wireRenderPoints` the way `WireEdge` draws it. Hit-testing the straight line between the
+ * endpoints would miss the wire wherever it bends, which is most of them.
  */
 export function wirePolyline(wire: Wire, resolve: ResolveEndpoint): Array<[number, number]> | null {
   const from = resolve(wire.from);
   const to = resolve(wire.to);
   if (!from || !to) return null;
-  const fromPt: [number, number] = [Math.round(from.x), Math.round(from.y)];
-  const toPt: [number, number] = [Math.round(to.x), Math.round(to.y)];
-  if (wire.waypoints.length === 0 && fromPt[0] !== toPt[0] && fromPt[1] !== toPt[1]) {
-    return [fromPt, [toPt[0], fromPt[1]], toPt];
-  }
-  return [
-    fromPt,
-    ...wire.waypoints.map(([x, y]): [number, number] => [Math.round(x), Math.round(y)]),
-    toPt,
-  ];
+  return wireRenderPoints(buildWirePoints(from, wire.waypoints, to), {
+    from: from.side,
+    to: to.side,
+  });
 }
 
 export interface WireHit {

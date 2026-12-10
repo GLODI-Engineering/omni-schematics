@@ -27,7 +27,7 @@
 
 import type { Block, BlockMetadata, GsfPrimitive, SubcktDef, Wire } from "../model/types";
 import { isCausalDomain } from "./edges/wire-color";
-import { buildWirePoints, wireRenderPoints } from "./edges/wire-path";
+import { type PinSide, buildWirePoints, wireRenderPoints } from "./edges/wire-path";
 import { SYMBOL_SCALE, getMetadataPortCenters } from "./nodes/port-hit-test";
 import { isVirtualSubsystem, synthesizeSubsystemMetadata } from "./subsystem-metadata";
 
@@ -108,15 +108,15 @@ function previewPortPoint(
   block: Block,
   catalog: Record<string, BlockMetadata>,
   portId: string,
-): [number, number] {
+): { at: [number, number]; side?: PinSide } {
   const metadata = catalog[block.type];
   if (metadata) {
     const hit = getMetadataPortCenters(block, metadata).find((p) => p.id === portId);
     if (hit) {
-      return [hit.stubTip.x, hit.stubTip.y];
+      return { at: [hit.stubTip.x, hit.stubTip.y], side: hit.rotatedSide };
     }
   }
-  return [block.position[0], block.position[1]];
+  return { at: [block.position[0], block.position[1]] };
 }
 
 interface PreviewShape {
@@ -171,12 +171,17 @@ function previewPrimitives(
     if (!from || !to) {
       continue;
     }
-    const [ax, ay] = previewPortPoint(from, catalog, wire.from.port);
-    const [bx, by] = previewPortPoint(to, catalog, wire.to.port);
+    const a = previewPortPoint(from, catalog, wire.from.port);
+    const b = previewPortPoint(to, catalog, wire.to.port);
+    const [ax, ay] = a.at;
+    const [bx, by] = b.at;
     // Routed the way `WireEdge` routes it, so a wire with no waypoints between
     // unaligned ports gets the same elbow here as in the opened body (#435).
     const points = buildWirePoints({ x: ax, y: ay }, wire.waypoints, { x: bx, y: by });
-    shapes.push({ kind: "wire", points: wireRenderPoints(points) });
+    shapes.push({
+      kind: "wire",
+      points: wireRenderPoints(points, { from: a.side, to: b.side }),
+    });
   }
 
   const all = shapes.flatMap((shape) => shape.points);

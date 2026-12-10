@@ -8,11 +8,12 @@ import { HOP_RADIUS } from "./hops";
 import { type Junction, computeJunctions } from "./junctions";
 import { REJECT_COLOR, isCausalDomain, wireColorForDomain } from "./wire-color";
 import {
-  autoOrthogonalPath,
+  type WireEnds,
   buildWirePoints,
   isOrthogonalPolyline,
   snapNearOrthogonal,
   wireRenderPoints,
+  wireSvgPath,
   wireSvgPathWithHops,
 } from "./wire-path";
 
@@ -77,16 +78,18 @@ export function WireEdge({
   // Hops come from the canvas, which is the only place that knows where every
   // other wire runs. A wire drawn on its own simply has none.
   const hops = (data as { hops?: Array<{ at: [number, number] }> } | undefined)?.hops ?? [];
+  // Which way each end's pin faces, from the canvas (#437): an auto-routed wire leaves and
+  // enters along its pins instead of cutting back across a symbol.
+  const ends = (data as { ends?: WireEnds } | undefined)?.ends;
+  // The points the wire is drawn through, and the ones its segment handles sit on: when the
+  // wire has no waypoints the route adds bends, and the handles must follow the drawing.
+  const renderPoints: Array<[number, number]> = wireRenderPoints(points, ends);
   const path =
     !orthogonal && !hasWaypoints && source && target
-      ? autoOrthogonalPath(source, target)
+      ? wireSvgPath(renderPoints)
       : wireSvgPathWithHops(snappedPoints, hops, HOP_RADIUS);
 
   const pinned = wire?.pinned === true;
-
-  // Use the actual rendered points for segment handles — when autoOrthogonalPath
-  // inserts a bend, the segments must match the visual L-shape, not the raw 2-point data.
-  const renderPoints: Array<[number, number]> = wireRenderPoints(points);
 
   const segments: Array<{
     index: number;

@@ -35,7 +35,7 @@ function BlockNodeImpl({ data, selected }: NodeProps<FlowBlockData>) {
             overflows it by a couple of px in each direction. ReactFlow then
             reports a connection point that misses the junction on *both* axes,
             `isOrthogonalPolyline` fails its 6px tolerance, and `WireEdge` falls
-            through to `autoOrthogonalPath`: an L invented from two drifted
+            through to its auto-route (`wireRenderPoints`): an L invented from two drifted
             endpoints. That is the little staple standing above a node, and the
             step beside a pin — a detour around nothing, drawn because the two
             ends of a straight wire did not agree where they were.
