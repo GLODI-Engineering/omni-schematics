@@ -52,25 +52,25 @@ describe("the subcircuit body preview routes wires like the opened body (#435)",
     const wire = def.wires[0];
     if (!wire) throw new Error("rc_leaf has no wire");
 
-    const tip = (blockId: string, portId: string): { x: number; y: number } => {
+    const pin = (blockId: string, portId: string) => {
       const block = def.blocks?.find((b) => b.id === blockId);
       const metadata = block ? catalog[block.type] : undefined;
       if (!block || !metadata) throw new Error(`no catalog entry for ${blockId}`);
       const port = getMetadataPortCenters(block, metadata).find((p) => p.id === portId);
       if (!port) throw new Error(`no port ${blockId}.${portId}`);
-      return port.stubTip;
+      return port;
     };
+    const from = pin(wire.from.block, wire.from.port);
+    const to = pin(wire.to.block, wire.to.port);
 
-    // The opened body: what WireEdge draws between the two handles.
-    const body = wireRenderPoints(
-      buildWirePoints(
-        tip(wire.from.block, wire.from.port),
-        wire.waypoints,
-        tip(wire.to.block, wire.to.port),
-      ),
-    );
-    // The pins are not aligned, so the opened body bends once.
-    expect(body).toHaveLength(3);
+    // The opened body: what WireEdge draws between the two handles, given the pins' sides as
+    // the canvas passes them (#437).
+    const body = wireRenderPoints(buildWirePoints(from.stubTip, wire.waypoints, to.stubTip), {
+      from: from.rotatedSide,
+      to: to.rotatedSide,
+    });
+    // The pins are not aligned, so the opened body bends.
+    expect(body.length).toBeGreaterThanOrEqual(3);
     expect(isOrthogonal(body)).toBe(true);
 
     const preview = (synthesizeSubcktMetadata(def, catalog).symbol.primitives ?? []).filter(
@@ -85,8 +85,8 @@ describe("the subcircuit body preview routes wires like the opened body (#435)",
 
     // And the same shape: one uniform scale and a shift map the body route onto the preview,
     // to within the preview's rounding to whole pixels.
-    const [b0, b2] = [body[0] as Pt, body[2] as Pt];
-    const [p0, p2] = [pts[0] as Pt, pts[2] as Pt];
+    const [b0, b2] = [body[0] as Pt, body[body.length - 1] as Pt];
+    const [p0, p2] = [pts[0] as Pt, pts[pts.length - 1] as Pt];
     const spanX = b2[0] - b0[0];
     const spanY = b2[1] - b0[1];
     const scale =

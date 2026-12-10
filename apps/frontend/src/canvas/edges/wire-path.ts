@@ -116,21 +116,121 @@ export function wireSvgPath(points: WirePoint[]): string {
   return [`M ${first[0]} ${first[1]}`, ...rest.map(([x, y]) => `L ${x} ${y}`)].join(" ");
 }
 
+/** The side of its block a pin leaves from, after the block's rotation and mirror. */
+export type PinSide = "left" | "right" | "top" | "bottom";
+
+/** Which way each end of a wire leaves its block, when the caller knows. */
+export interface WireEnds {
+  from?: PinSide;
+  to?: PinSide;
+}
+
+/** How far an auto-routed wire runs straight out of a pin before it may turn: two grid steps. */
+const PIN_LEAD = 20;
+
+const OUTWARD: Record<PinSide, WirePoint> = {
+  left: [-1, 0],
+  right: [1, 0],
+  top: [0, -1],
+  bottom: [0, 1],
+};
+
+function step(a: WirePoint, b: WirePoint): WirePoint {
+  return [Math.sign(b[0] - a[0]), Math.sign(b[1] - a[1])];
+}
+
 /**
- * Build an L-shaped orthogonal path between two points with no stored waypoints.
- * Uses horizontal-first routing (go to target-x at source-y, then drop to target-y).
- * This avoids rendering diagonal wires when the router's waypoints don't exactly
- * match the ReactFlow handle positions.
+ * True when the route never turns back on itself, counting the way it leaves the source pin
+ * (outward) and the way it enters the target pin (inward) as its first and last directions.
+ * A U-turn at a pin is exactly a wire drawn back across its own symbol.
  */
-export function autoOrthogonalPath(source: WirePoint, target: WirePoint): string {
-  const [sx, sy] = source;
-  const [tx, ty] = target;
-  if (sx === tx || sy === ty) {
-    // Already horizontal or vertical — straight line is orthogonal.
-    return `M ${sx} ${sy} L ${tx} ${ty}`;
+function noUTurn(route: WirePoint[], ends: Required<WireEnds>): boolean {
+  const out = OUTWARD[ends.to];
+  const dirs: WirePoint[] = [OUTWARD[ends.from]];
+  for (let i = 0; i < route.length - 1; i += 1) {
+    const a = route[i];
+    const b = route[i + 1];
+    if (a && b && (a[0] !== b[0] || a[1] !== b[1])) dirs.push(step(a, b));
   }
-  // Elbow at (tx, sy): go horizontal to target column, then vertical to target row.
-  return `M ${sx} ${sy} L ${tx} ${sy} L ${tx} ${ty}`;
+  dirs.push([-out[0], -out[1]]);
+  return dirs.every((d, i) => {
+    const next = dirs[i + 1];
+    return !next || d[0] !== -next[0] || d[1] !== -next[1];
+  });
+}
+
+/** True when the first segment leaves along the source pin and the last enters the target pin. */
+function alongPins(route: WirePoint[], ends: Required<WireEnds>): boolean {
+  const first = route[0];
+  const second = route[1];
+  const last = route[route.length - 1];
+  const beforeLast = route[route.length - 2];
+  if (!first || !second || !last || !beforeLast) return false;
+  const out = OUTWARD[ends.from];
+  const into = OUTWARD[ends.to];
+  const a = step(first, second);
+  const b = step(beforeLast, last);
+  return a[0] === out[0] && a[1] === out[1] && b[0] === -into[0] && b[1] === -into[1];
+}
+
+/** The route without repeated points or straight-through corners. */
+function dropCollinear(route: WirePoint[]): WirePoint[] {
+  const distinct = route.filter((p, i) => {
+    const prev = route[i - 1];
+    return !prev || prev[0] !== p[0] || prev[1] !== p[1];
+  });
+  return distinct.filter((p, i) => {
+    const prev = distinct[i - 1];
+    const next = distinct[i + 1];
+    if (!prev || !next) return true;
+    return !((prev[0] === p[0] && p[0] === next[0]) || (prev[1] === p[1] && p[1] === next[1]));
+  });
+}
+
+/**
+ * The route for a wire with no waypoints between two pins that do not line up (#437).
+ *
+ * Without the pins' sides, this is one elbow at (target x, source y), as before. With them:
+ *
+ * 1. One elbow, if one of the two leaves the source pin along its lead and enters the target pin
+ *    along its lead. (target x, source y) is tried first.
+ * 2. Two pins facing each other across a gap get the usual Z, turning halfway between them.
+ * 3. Otherwise each end first runs `PIN_LEAD` straight out of its pin, and the two lead ends are
+ *    joined by whichever elbow never turns back on itself, or by a detour crossing over halfway
+ *    between them when the target is behind the source. Turning back at a pin is what drew the
+ *    wire across its own symbol: the old elbow ran straight down through a capacitor to reach
+ *    the pin on its top.
+ * 4. If neither does, the plain elbow, as before.
+ */
+function elbowRoute(source: WirePoint, target: WirePoint, ends?: WireEnds): WirePoint[] {
+  const plain: WirePoint[] = [source, [target[0], source[1]], target];
+  if (!ends?.from || !ends.to) return plain;
+  const known = { from: ends.from, to: ends.to };
+  const direct: WirePoint[][] = [plain, [source, [source[0], target[1]], target]];
+  const one = direct.find((route) => alongPins(route, known));
+  if (one) return one;
+  // Two pins facing each other across a gap: the usual Z, turning halfway between them.
+  const mx = Math.round((source[0] + target[0]) / 2);
+  const my = Math.round((source[1] + target[1]) / 2);
+  const halfway: WirePoint[][] = [
+    [source, [mx, source[1]], [mx, target[1]], target],
+    [source, [source[0], my], [target[0], my], target],
+  ];
+  const z = halfway.find((route) => alongPins(route, known));
+  if (z) return z;
+  const out = OUTWARD[known.from];
+  const into = OUTWARD[known.to];
+  const s: WirePoint = [source[0] + out[0] * PIN_LEAD, source[1] + out[1] * PIN_LEAD];
+  const t: WirePoint = [target[0] + into[0] * PIN_LEAD, target[1] + into[1] * PIN_LEAD];
+  // One elbow between the two lead ends, or, when the target is behind the source, a detour
+  // that crosses over halfway between them.
+  const led = [
+    [source, s, [t[0], s[1]] as WirePoint, t, target],
+    [source, s, [s[0], t[1]] as WirePoint, t, target],
+    [source, s, [s[0], my] as WirePoint, [t[0], my] as WirePoint, t, target],
+    [source, s, [mx, s[1]] as WirePoint, [mx, t[1]] as WirePoint, t, target],
+  ].map(dropCollinear);
+  return led.find((route) => noUTurn(route, known)) ?? plain;
 }
 
 /**
@@ -138,21 +238,21 @@ export function autoOrthogonalPath(source: WirePoint, target: WirePoint): string
  * canvas renders them.
  *
  * - An orthogonal polyline is drawn as is, its near-miss segments snapped.
- * - A wire with no waypoints whose ends are not aligned gets one elbow at
- *   (target x, source y), the same L-shape `autoOrthogonalPath` draws.
+ * - A wire with no waypoints whose ends are not aligned is routed by `elbowRoute`, which
+ *   respects which way each pin faces when `ends` says.
  * - Anything else is bad model data and is returned unchanged.
  *
  * `WireEdge` and the subcircuit body preview both call this, so the preview
  * routes a wire the way the opened body does (#435).
  */
-export function wireRenderPoints(points: WirePoint[]): WirePoint[] {
+export function wireRenderPoints(points: WirePoint[], ends?: WireEnds): WirePoint[] {
   if (isOrthogonalPolyline(points)) {
     return snapNearOrthogonal(points);
   }
   const source = points[0];
   const target = points[points.length - 1];
   if (points.length === 2 && source && target) {
-    return [source, [target[0], source[1]], target];
+    return elbowRoute(source, target, ends);
   }
   return points;
 }
