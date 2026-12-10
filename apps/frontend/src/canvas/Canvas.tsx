@@ -825,9 +825,9 @@ function CanvasSurface() {
     // React Flow's group-drag box belongs to the rubber-band gesture that made the selection,
     // and React Flow drops it whenever anything else replaces that selection (a node click, a
     // pane click, its own delete). A selection set from outside -- Ctrl+G putting the new
-    // subsystem in place of the boxed blocks -- must drop it too: left up, it sits over the
-    // newly selected block and swallows a double-click on it, which then reaches the pane and
-    // opens Quick Insert instead of the subsystem (#385).
+    // subsystem in place of the boxed blocks -- must drop it too: left up, it is redrawn over
+    // the newly selected block, tints it, and swallows the first plain press on it, so
+    // onNodeClick never fires for that press (#385).
     if (state.nodesSelectionActive) {
       storeApi.setState({ nodesSelectionActive: false });
     }
