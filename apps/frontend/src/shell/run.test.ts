@@ -240,6 +240,37 @@ describe("Simulate flow", () => {
     );
   });
 
+  it("lists the engine's warning in the webview's Problems tab, as VS Code's panel does (#404)", async () => {
+    // The toast says "see Problems". Until #404 this tab did not have the record: only the host
+    // read it, into VS Code's panel, so the two Problems views counted different things.
+    mockRequestRun.mockResolvedValue({
+      ...completed,
+      worstSeverity: "warning",
+      eventsTotal: 0,
+      diagnostics: [
+        {
+          record: "diagnostic",
+          stage: "solve",
+          code: "table-input-out-of-range",
+          severity: "warning",
+          where: { element: "lut", blocks: ["lut"] },
+          message: "block 'lut' was read at x = 4",
+        },
+      ],
+    });
+    await act(async () => {
+      await triggerRun();
+    });
+    const listed = mockSetProblems.mock.calls.flatMap(([problems]) => problems);
+    expect(listed).toContainEqual({
+      id: "run-record:0",
+      severity: "warning",
+      message: expect.stringMatching(
+        /^table-input-out-of-range: block 'lut' was read at x = 4\n\nAffects block lut, element lut\.$/,
+      ),
+    });
+  });
+
   it("a run that found nothing clears the last run's findings", async () => {
     await act(async () => {
       await triggerRun();

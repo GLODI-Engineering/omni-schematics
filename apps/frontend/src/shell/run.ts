@@ -35,6 +35,7 @@ import { analysisOfNetlist } from "../netlist/analysis-card";
 import { runCodeBlocksFor } from "../netlist/run-code-blocks";
 import { publishCompilerNotes } from "../problems/compiler-notes";
 import { publishRunEvents } from "../problems/run-events";
+import { publishRunRecords } from "../problems/run-records";
 import { plotRunContainer } from "../results/container-plot";
 import { useGraphStore, useIpcStore, useUiStore } from "../store";
 import { useFaultStore } from "../store/faults";
@@ -367,6 +368,8 @@ async function runOnHost(request: RunRequest): Promise<void> {
     // the reply is used because that is the one a result-shaped consumer has.
     provenance: result.provenance,
   });
+  // And the engine's own records, which VS Code's Problems panel already lists (#404).
+  publishRunRecords(result.diagnostics ?? []);
 
   const store = useIpcStore.getState();
   for (const text of [

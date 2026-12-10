@@ -557,6 +557,15 @@ export type RunResult =
       events: RunEventSummary[];
       eventsTotal: number;
       /**
+       * The engine's L4 records from the run's event stream (#390), each `where.element` already
+       * lifted to its drawn block where the compile's map names it (#399). Absent when the run
+       * wrote none.
+       *
+       * The host turns them into VS Code's Problems entries; they ride back here so the webview's
+       * own Problems tab lists the same findings (#404). The webview reads no event stream itself.
+       */
+      diagnostics?: Diagnostic[];
+      /**
        * The compiler's map, exactly as `RunRequest.provenance` carried it in (#70).
        *
        * Echoed rather than re-derived or re-read: it is what lets a signal name out of the
