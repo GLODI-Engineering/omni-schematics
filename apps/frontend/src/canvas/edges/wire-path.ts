@@ -134,6 +134,30 @@ export function autoOrthogonalPath(source: WirePoint, target: WirePoint): string
 }
 
 /**
+ * The points a wire is drawn through: its source, waypoints and target, as the
+ * canvas renders them.
+ *
+ * - An orthogonal polyline is drawn as is, its near-miss segments snapped.
+ * - A wire with no waypoints whose ends are not aligned gets one elbow at
+ *   (target x, source y), the same L-shape `autoOrthogonalPath` draws.
+ * - Anything else is bad model data and is returned unchanged.
+ *
+ * `WireEdge` and the subcircuit body preview both call this, so the preview
+ * routes a wire the way the opened body does (#435).
+ */
+export function wireRenderPoints(points: WirePoint[]): WirePoint[] {
+  if (isOrthogonalPolyline(points)) {
+    return snapNearOrthogonal(points);
+  }
+  const source = points[0];
+  const target = points[points.length - 1];
+  if (points.length === 2 && source && target) {
+    return [source, [target[0], source[1]], target];
+  }
+  return points;
+}
+
+/**
  * The wire path, with a small arc wherever it steps over a wire it is not
  * connected to.
  *
