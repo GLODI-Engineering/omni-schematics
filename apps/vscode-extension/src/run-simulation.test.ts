@@ -330,6 +330,45 @@ describe("what a run found", () => {
     expect(handed).toEqual([expect.objectContaining({ code: "sample-period-below-step" })]);
   });
 
+  it("names the drawn block a record's element came from, through the compile's map (#399)", async () => {
+    // The engine names the card, `CTRL`; the user drew the block `ctrl`. The map the compile
+    // emitted is the only thing that knows the two are one, and the run carries it.
+    const l4 = path.join(__dirname, "..", "..", "..", "tests", "fixtures", "l4-diagnostics");
+    const record = fs.readFileSync(path.join(l4, "solve-sample-period-below-step.json"), "utf8");
+    const sink = collect();
+    const handed: Array<{ where?: { blocks?: string[] } }> = [];
+    const result = await runSimulation(
+      { ...request, provenance: { elements: [{ element: "CTRL", blocks: ["ctrl"] }] } },
+      {
+        runDirectory: runDirectory(),
+        resolve: () => found,
+        spawn: fakeSolver({ events: `${JSON.stringify(JSON.parse(record))}\n` }),
+        onOutput: sink.onOutput,
+        onDiagnostics: (records) => handed.push(...records),
+      },
+    );
+    if (!result.ok) throw new Error(result.summary);
+    expect(handed.map((one) => one.where?.blocks)).toEqual([["ctrl"]]);
+    const said = sink.lines.find((line) => line.text.startsWith("sample-period-below-step:"));
+    expect(said?.text).toContain("Affects block ctrl, element CTRL.");
+  });
+
+  it("names no block when the run carries no map, as an imported deck does (#399)", async () => {
+    const l4 = path.join(__dirname, "..", "..", "..", "tests", "fixtures", "l4-diagnostics");
+    const record = fs.readFileSync(path.join(l4, "solve-sample-period-below-step.json"), "utf8");
+    const handed: Array<{ where?: { blocks?: string[] } }> = [];
+    const result = await runSimulation(request, {
+      runDirectory: runDirectory(),
+      resolve: () => found,
+      spawn: fakeSolver({ events: `${JSON.stringify(JSON.parse(record))}\n` }),
+      onOutput: collect().onOutput,
+      onDiagnostics: (records) => handed.push(...records),
+    });
+    if (!result.ok) throw new Error(result.summary);
+    expect(handed).toHaveLength(1);
+    expect(handed[0]?.where).toEqual({ element: "CTRL" });
+  });
+
   it("says which library a code block loaded, and does not call that line unreadable (#391)", async () => {
     // The engine writes one `"record": "library"` line per artifact a run loaded. Until #391 the
     // reader did not know the shape, so every run with a code block ended in a false warning.
@@ -398,6 +437,30 @@ describe("a run that does not work", () => {
     expect(handed).toEqual([expect.objectContaining({ code: "non-finite-block-output" })]);
     const said = sink.lines.filter((line) => line.text.startsWith("non-finite-block-output:"));
     expect(said.map((line) => line.severity)).toEqual(["error"]);
+  });
+
+  it("names the drawn block in a failed run's detail too (#399)", async () => {
+    const l4 = path.join(__dirname, "..", "..", "..", "tests", "fixtures", "l4-diagnostics");
+    const record = JSON.parse(
+      fs.readFileSync(path.join(l4, "solve-non-finite-block-output.json"), "utf8"),
+    );
+    const result = await runSimulation(
+      { ...request, provenance: { elements: [{ element: "BAD", blocks: ["bad"] }] } },
+      {
+        runDirectory: runDirectory(),
+        resolve: () => found,
+        spawn: fakeSolver({
+          exit: 1,
+          container: null,
+          stderr: `error: ${record.message}\n`,
+          events: `${JSON.stringify(record)}\n`,
+        }),
+        onOutput: collect().onOutput,
+      },
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.detail).toContain("Affects block bad, element BAD.");
   });
 
   it("reads no stream for a solver that was killed, and keeps saying so", async () => {

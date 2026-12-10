@@ -394,9 +394,10 @@ export interface RunProvenanceNet {
  *
  * Structurally the same as `@gensim/gsim-wasm/compile`'s `CompileProvenance`, and restated here
  * for the reason `CodeBuildPlan` is: this package is the wire, and the wire may not depend on
- * the engine bundle. The webview hands the map over untouched; **the host does not read it**,
- * it only carries it back on the result so the viewer — which is a different webview, with its
- * own store, and which never saw the compile — can resolve a signal name to a block.
+ * the engine bundle. The webview hands the map over untouched and the host carries it back on the
+ * result, so the viewer — which is a different webview, with its own store, and which never saw
+ * the compile — can resolve a signal name to a block. The host reads only `elements`, to give a
+ * solve record's `where.element` its drawn block (#399).
  *
  * Absent for an imported `.cir`, which has no document behind it and therefore no L0 at all.
  * A consumer that gets none shows names and must not pretend to know components.
@@ -467,7 +468,8 @@ export interface RunRequest {
    * It rides out with the request and back on the result because the webview that compiles is
    * not the webview that draws: inside VS Code the schematic editor runs the compile and a
    * separate panel reads the container, so the map has to cross the host to get there. The host
-   * is a carrier and nothing more.
+   * reads it for one thing only: to lift a solve record's `where.element` to the drawn block the
+   * canvas marks (#399).
    *
    * Absent for an imported `.cir`.
    */

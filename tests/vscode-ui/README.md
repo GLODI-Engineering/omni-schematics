@@ -198,6 +198,21 @@ mark this is about.
 **No `SOLVER` is needed**, deliberately: the compile is in the editor (#158), ahead of
 everything the host does, so this is a path a machine with no engine installed still takes.
 
+**`solve-record-mark.mjs`** is the run-time half of the same mark (#399). A solve record names
+the netlist card, `where.element`, never the drawn block: the engine never saw the sheet. The
+host lifts it to `where.blocks` through the compile's identity map (#70) and marks it the way a
+compile record is marked. The sheet is an RC circuit plus a constant of 4 read by a table whose
+last point is x = 3.5, so the run completes and the engine reports `table-input-out-of-range`,
+a **warning**, about `lut`. It needs `SOLVER`.
+
+| step | what is actually checked |
+|---|---|
+| the sheet opens | the table renders, nothing is marked yet |
+| the block is marked | the badge is on `lut`, at **warning** severity, and on no other block |
+| VS Code's Problems panel | the entry's code `table-input-out-of-range` |
+
+Measured both ways: **3/5 on `main`**, where nothing is marked, and **5/5 on the fix**.
+
 **`theme.mjs`** is the only test that can see #221 at all. It runs VS Code with
 `workbench.colorTheme: "Default Dark Modern"` and reads **both** answers out of the live
 webview — the `vscode-dark` class VS Code put on the body, and the `data-theme` the app wrote
