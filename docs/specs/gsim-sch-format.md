@@ -579,7 +579,7 @@ A `From` block does not declare a visibility. It binds **the one `Goto`** with i
 
 ### 10.2 Tag namespace per port-kind
 
-Tags are partitioned by port-kind. The same tag string may exist for `signal` and for `physical-signal` independently; they do not collide. Acausal kinds (`physical-electrical`, etc.) **cannot** be routed via Goto/From — those signals must be expressed through named nets (§9).
+Tags are partitioned by port-kind. The same tag string may exist for `signal` and for `physical-signal` independently; they do not collide. A routing block's port-kind is the `kind` of the first wire touching it (§8.4), or its own `domain` when no wire does; the compiler and the editor's `resolveFrom` read it the same way (#418). Acausal kinds (`physical-electrical`, etc.) **cannot** be routed via Goto/From — those signals must be expressed through named nets (§9).
 
 ### 10.3 Validation
 
