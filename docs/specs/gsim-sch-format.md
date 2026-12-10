@@ -571,7 +571,11 @@ A `Goto` block is a **signal sink** that broadcasts its input under a tag. A `Fr
 | `scoped` | The same subsystem and all its descendants. |
 | `global` | Any `From` in the entire model file. |
 
-A `From` block does not declare a visibility; it resolves to the nearest enclosing `Goto` with a matching tag whose visibility includes the `From`'s position.
+A `Goto` with no `visibility`, or one this table does not list, is `local`. "Subsystem" means the subsystem a block is drawn inside. A `scoped` `Goto` at the top level is therefore visible everywhere, since every block descends from the top. A subcircuit definition's body (§11.7) is its own tag namespace: a `Goto` inside a definition is never seen from the sheet.
+
+A `From` block does not declare a visibility. It binds **the one `Goto`** with its tag, and with its port-kind (§10.2), whose visibility includes the `From`'s position. There is no nearest-wins rule. Two such `Goto`s are an error (`ambiguous-from-tag`) whatever their depths, even when one is in the `From`'s own subsystem and the other reaches down from an outer level. No `Goto` at all is `unresolved-from-tag`. This is how both the compiler (gsim-core's `routing::resolve_scope`) and the editor's `resolveFrom` resolve a `From` (gsim-core#188).
+
+**`local` tags are per level.** The same tag used by a `local` pair at the top level and by another `local` pair inside a subsystem does not collide: each `From` sees only the `Goto` beside it. Only `scoped` and `global` tags reach other levels, and only they can make a `From` ambiguous across levels.
 
 ### 10.2 Tag namespace per port-kind
 
@@ -579,7 +583,7 @@ Tags are partitioned by port-kind. The same tag string may exist for `signal` an
 
 ### 10.3 Validation
 
-- Every `From` must resolve to exactly one `Goto`. Unresolved or ambiguous `From`s are hard errors at load.
+- Every `From` must resolve to exactly one `Goto` (§10.1). A `From` with none is `unresolved-from-tag`. A `From` that sees two or more is `ambiguous-from-tag`, by §10.1's rule that the nearest one does not win. Both are hard errors at compile.
 - A `Goto` with no matching `From` is a warning, not an error (it may be a stub).
 - Goto/From pairs participate in cycle detection at IR-1 build, the same as direct wires.
 
