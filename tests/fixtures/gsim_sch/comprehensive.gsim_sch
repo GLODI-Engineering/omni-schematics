@@ -17,10 +17,10 @@
     "blocks": [
       {
         "id": "const1",
-        "type": "signal.constant",
+        "type": "source.const",
         "paradigm": "signal-flow",
         "domain": "signal",
-        "fidelity": "n_a",
+        "fidelity": "ideal",
         "position": [
           0,
           0
@@ -40,7 +40,7 @@
         "domain": "signal",
         "fidelity": "n_a",
         "position": [
-          100,
+          250,
           0
         ],
         "rotation": 0,
@@ -58,7 +58,7 @@
         "domain": "signal",
         "fidelity": "n_a",
         "position": [
-          200,
+          500,
           0
         ],
         "rotation": 0,
@@ -75,7 +75,7 @@
         "domain": "signal",
         "fidelity": "n_a",
         "position": [
-          300,
+          750,
           0
         ],
         "rotation": 0,
@@ -93,7 +93,7 @@
         "domain": "signal",
         "fidelity": "n_a",
         "position": [
-          400,
+          1000,
           0
         ],
         "rotation": 0,
@@ -104,13 +104,13 @@
       },
       {
         "id": "const2",
-        "type": "signal.constant",
+        "type": "source.const",
         "paradigm": "signal-flow",
         "domain": "signal",
-        "fidelity": "n_a",
+        "fidelity": "ideal",
         "position": [
           0,
-          100
+          160
         ],
         "rotation": 0,
         "mirror": "none",
@@ -127,8 +127,8 @@
         "domain": "signal",
         "fidelity": "n_a",
         "position": [
-          100,
-          100
+          250,
+          160
         ],
         "rotation": 0,
         "mirror": "none",
@@ -149,8 +149,8 @@
         "domain": "signal",
         "fidelity": "n_a",
         "position": [
-          200,
-          100
+          500,
+          160
         ],
         "rotation": 0,
         "mirror": "none",
@@ -160,13 +160,13 @@
       },
       {
         "id": "const3",
-        "type": "signal.constant",
+        "type": "source.const",
         "paradigm": "signal-flow",
         "domain": "signal",
-        "fidelity": "n_a",
+        "fidelity": "ideal",
         "position": [
           0,
-          200
+          320
         ],
         "rotation": 0,
         "mirror": "none",
@@ -177,35 +177,36 @@
       },
       {
         "id": "conv1",
-        "type": "converter.signal_to_physical_signal",
+        "type": "converter.sig2phys",
         "paradigm": "converter",
-        "domain": "physical-signal",
-        "fidelity": "n_a",
+        "domain": "mixed",
+        "fidelity": "ideal",
         "position": [
-          100,
-          200
+          250,
+          320
         ],
         "rotation": 0,
         "mirror": "none",
         "params": {
-          "gain": 1.0
+          "domain": "voltage"
         },
         "ic": {}
       },
       {
         "id": "conv2",
-        "type": "converter.physical_signal_to_signal",
+        "type": "converter.phys2sig",
         "paradigm": "converter",
-        "domain": "signal",
-        "fidelity": "n_a",
+        "domain": "mixed",
+        "fidelity": "ideal",
         "position": [
-          200,
-          200
+          500,
+          320
         ],
         "rotation": 0,
         "mirror": "none",
         "params": {
-          "gain": 1.0
+          "node": "",
+          "branch": ""
         },
         "ic": {}
       },
@@ -216,8 +217,8 @@
         "domain": "signal",
         "fidelity": "n_a",
         "position": [
-          300,
-          200
+          750,
+          320
         ],
         "rotation": 0,
         "mirror": "none",
@@ -232,7 +233,7 @@
         "fidelity": "n_a",
         "position": [
           0,
-          300
+          480
         ],
         "rotation": 0,
         "mirror": "none",
@@ -438,9 +439,9 @@
         "kind": "text",
         "position": [
           0,
-          400
+          640
         ],
-        "text": "BE-41 comprehensive v2 fixture: goto/from, converters, depth-2 subsystem, OP+TRAN"
+        "text": "Format fixture: params, nets, ICs, OP+TRAN, goto/from, converters, depth-2 subsystem"
       }
     ],
     "nets": [
@@ -473,8 +474,17 @@
       ]
     },
     "metadata": {
-      "description": "Comprehensive v2 fixture shared with FE-63",
-      "epic": "BE-41"
+      "description": "What this fixture covers: the .gsim_sch v2 format, not a circuit to run (#126)",
+      "epic": "BE-41",
+      "covers": [
+        "model params with an expression",
+        "a named net with an initial condition",
+        "OP and TRAN analyses",
+        "global goto/from",
+        "signal/physical converters",
+        "a depth-2 virtual subsystem",
+        "a text annotation"
+      ]
     }
   }
 }

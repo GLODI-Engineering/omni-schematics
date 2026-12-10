@@ -70,7 +70,11 @@ describe("FE-63: .gsim_sch roundtrip", () => {
     const lines = doc?.model?.lines ?? [];
     const analyses = doc?.model?.simulation?.analyses ?? [];
 
-    const hasSignal = blocks.some((b: { type?: string }) => String(b.type).startsWith("signal."));
+    // A signal-flow source, by paradigm: the old `signal.constant` spelling is gone (#126).
+    const hasSignal = blocks.some(
+      (b: { paradigm?: string; domain?: string }) =>
+        b.paradigm === "signal-flow" && b.domain === "signal",
+    );
     const hasControl = blocks.some((b: { type?: string }) => String(b.type).startsWith("control."));
     const hasConverter = blocks.some((b: { type?: string }) =>
       String(b.type).startsWith("converter."),

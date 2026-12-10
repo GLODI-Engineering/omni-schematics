@@ -242,6 +242,15 @@ textarea:focus-visible {
   font-size: 11px;
   text-align: center;
   overflow: hidden;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+/* #126: the engine's suggestion for a type it does not know. */
+.canvas-node__hint {
+  font-size: 9px;
+  opacity: 0.85;
 }
 
 .canvas-node--junction {
