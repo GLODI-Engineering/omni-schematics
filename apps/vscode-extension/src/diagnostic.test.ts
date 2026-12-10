@@ -250,6 +250,7 @@ describe("every code the producers declare", () => {
         "table-input-out-of-range",
         "pid-integral-time-zero",
         "non-finite-state",
+        "non-finite-matrix",
         "subsystem-duplicate-id",
         "subsystem-unknown-port",
         "subsystem-boundary-missing",
