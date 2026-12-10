@@ -6,9 +6,13 @@
  * entry on the right file and line out, and the lifecycle that keeps a fixed error from
  * surviving as a squiggle.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { CodeProblems } from "./code-problems";
+import { readDiagnostic } from "./diagnostic";
 import { type Diagnostic, createRecordingDiagnosticCollection } from "./test-support/vscode-stub";
 
 /** The two slices of `vscode` `CodeProblems` touches, recording what it was handed. */
@@ -338,5 +342,39 @@ describe("a compile refusal", () => {
     const count = problems.reportCompileFailure({ workingDirectory: "/project" }, REFUSAL);
     expect(count).toBe(0);
     expect(vs.collection.entries.size).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The contract's own recorded records, as Problems entries (#371)
+// ---------------------------------------------------------------------------
+
+describe("a recorded L4 record, as a Problems entry", () => {
+  const FIXTURES = join(__dirname, "..", "..", "..", "tests", "fixtures", "l4-diagnostics");
+  const record = (name: string) => JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), "utf8"));
+
+  // `DiagnosticSeverity.Error` is 0 and `.Warning` 1 in VS Code's own enum, which the stub mirrors.
+  it.each([
+    ["solve-sample-period-below-step", 1],
+    ["solve-duty-out-of-range", 1],
+    ["solve-table-input-out-of-range", 1],
+    ["solve-non-finite-block-output", 0],
+    ["solve-wave-capture-too-short", 0],
+    ["compile-pid-integral-time-zero", 0],
+    ["compile-unknown-bus-member", 0],
+  ])("publishes %s at the severity it was recorded with", (name, severity) => {
+    const vs = host();
+    const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+    const recorded = record(name);
+    problems.reportCompileFailure(
+      { workingDirectory: "/project", schematic: SHEET as never },
+      recorded.message,
+      readDiagnostic(recorded),
+    );
+    const diagnostics = vs.collection.entries.get("file:///project/sheet.gsim_sch") as Diagnostic[];
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]?.severity).toBe(severity);
+    expect(diagnostics[0]?.code).toBe(recorded.code);
+    expect(diagnostics[0]?.message.split("\n")[0]).toBe(recorded.message);
   });
 });

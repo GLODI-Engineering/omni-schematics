@@ -36,8 +36,9 @@ const FIXTURES = join(
   "l4-diagnostics",
 );
 
+// `UPSTREAM.json` pins where the copy came from (#371); it is this repository's, not a record.
 const NAMES = readdirSync(FIXTURES)
-  .filter((name) => name.endsWith(".json"))
+  .filter((name) => name.endsWith(".json") && name !== "UPSTREAM.json")
   .map((name) => name.replace(/\.json$/, ""));
 
 function fixture(name: string): Record<string, unknown> {
@@ -142,9 +143,155 @@ describe("the Problems entry's text", () => {
     expect(text).toContain("Affects block sum1 (port in2).");
   });
 
-  it("reads netlist terms when that is all the producer knows", () => {
+  it("reads netlist terms, and the step it happened at, when that is all the producer knows", () => {
+    // This asserted on `solve-lcp-ray-termination` until #371, whose `where`/`when` were invented
+    // (gsim-core#165): `LcpError` is fieldless. The expectation is real, so it moved to a record
+    // the engine does produce with an element and a step.
+    const text = describeDiagnostic(
+      readDiagnostic(fixture("solve-non-finite-block-output")) as never,
+    );
+    expect(text).toContain("Affects element BAD.");
+    expect(text).toContain("At t = 0.0005000000000000056 s, step 499.");
+  });
+
+  it("renders a record that is only a code, a reason and a sentence as just that", () => {
+    // What the engine really emits for a ray termination today: no place and no time, so the
+    // entry claims neither (rule 3).
     const text = describeDiagnostic(readDiagnostic(fixture("solve-lcp-ray-termination")) as never);
-    expect(text).toContain("Affects element D3, net n_sw, netlist line 42.");
-    expect(text).toContain("At t = 0.00049992 s, step 4999.");
+    expect(text).toBe(
+      "the complementarity problem has no solution from this switch configuration\n\n" +
+        "reason: ray-termination",
+    );
+  });
+});
+
+/**
+ * #371. The records upstream added while this copy was stale. Named one by one, so a re-copy that
+ * loses one fails here rather than shrinking the `it.each` above without a word.
+ */
+describe("the records the copy was missing", () => {
+  const WARNINGS = [
+    "solve-sample-period-below-step",
+    "solve-duty-out-of-range",
+    "solve-table-input-out-of-range",
+  ];
+  const ERRORS = [
+    "solve-non-finite-block-output",
+    "solve-wave-capture-too-short",
+    "compile-pid-integral-time-zero",
+    "compile-unknown-bus-member",
+  ];
+
+  it.each(WARNINGS)("keeps %s a warning, because the run it describes completed", (name) => {
+    const record = fixture(name);
+    expect(record.severity).toBe("warning");
+    expect(readDiagnostic(record)?.severity).toBe("warning");
+  });
+
+  it.each(ERRORS)("keeps %s an error", (name) => {
+    expect(readDiagnostic(fixture(name))?.severity).toBe("error");
+  });
+
+  it.each([...WARNINGS, ...ERRORS])(
+    "renders %s as its message first, then its place, time and fields",
+    (name) => {
+      const record = fixture(name) as {
+        code: string;
+        message: string;
+        where?: Record<string, unknown>;
+        when?: { step?: number };
+        fields?: Record<string, unknown>;
+      };
+      const text = describeDiagnostic(readDiagnostic(record) as never);
+      expect(text.split("\n")[0]).toBe(record.message);
+      if (typeof record.where?.element === "string") {
+        expect(text).toContain(`element ${record.where.element}`);
+      }
+      if (Array.isArray(record.where?.blocks)) {
+        expect(text).toContain(`${record.where.blocks.join(", ")}`);
+      }
+      if (record.when?.step !== undefined) expect(text).toContain(`step ${record.when.step}`);
+      for (const field of Object.keys(record.fields ?? {})) expect(text).toContain(`${field}: `);
+    },
+  );
+
+  it("no longer carries the fixture upstream renamed, nor its invented warning severity", () => {
+    // `WaveCaptureTooShort` is an `Err` whenever the capture is short; `after=` has no `warn`.
+    expect(NAMES).not.toContain("solve-warning-wave-capture-too-short");
+  });
+});
+
+/**
+ * The code registries, copied beside the fixtures (#371): `gsim-core`'s `codes.json` is the whole
+ * vocabulary, `general-simulator`'s `solve-codes.json` the part that engine owns. Nothing here
+ * branches on a code (rule 4), so what is tested is that every declared code — including those
+ * no fixture records yet, such as `non-finite-state` and the subsystem refusals — becomes an
+ * entry with its own severity, and that the copied records and the copied vocabulary agree.
+ */
+describe("every code the producers declare", () => {
+  const REGISTRY = join(FIXTURES, "registry");
+  const registry = (file: string) =>
+    JSON.parse(readFileSync(join(REGISTRY, file), "utf8")) as {
+      stages: Record<string, { codes: string[] }>;
+    };
+  const vocabulary = registry("codes.json");
+  const solveOwned = registry("solve-codes.json");
+  const declared = Object.entries(vocabulary.stages).flatMap(([stage, { codes }]) =>
+    codes.map((code) => [stage, code] as const),
+  );
+
+  it("includes the codes added since the copy was stale", () => {
+    const codes = declared.map(([, code]) => code);
+    expect(codes).toEqual(
+      expect.arrayContaining([
+        "sample-period-below-step",
+        "non-finite-block-output",
+        "duty-out-of-range",
+        "table-input-out-of-range",
+        "pid-integral-time-zero",
+        "non-finite-state",
+        "subsystem-duplicate-id",
+        "subsystem-unknown-port",
+        "subsystem-boundary-missing",
+        "subsystem-unsupported-content",
+        "subsystem-wire-crosses-boundary",
+      ]),
+    );
+  });
+
+  it("declares the engine's codes the same way the engine does", () => {
+    for (const [stage, { codes }] of Object.entries(solveOwned.stages)) {
+      expect([...(vocabulary.stages[stage]?.codes ?? [])].sort(), stage).toEqual([...codes].sort());
+    }
+  });
+
+  it("covers every recorded fixture's code, except rule 4's deliberately unknown one", () => {
+    for (const name of NAMES) {
+      const record = fixture(name) as { stage: string; code: string };
+      const known = vocabulary.stages[record.stage]?.codes ?? [];
+      if (name === "unknown-code-from-a-newer-producer") {
+        expect(declared.map(([, code]) => code)).not.toContain(record.code);
+      } else {
+        expect(known, name).toContain(record.code);
+      }
+    }
+  });
+
+  it.each(
+    declared.flatMap(([stage, code]) => [
+      [stage, code, "warning"] as const,
+      [stage, code, "error"] as const,
+    ]),
+  )("%s/%s as a %s keeps that severity and is not repeated in the text", (stage, code, sev) => {
+    const read = readDiagnostic({
+      record: "diagnostic",
+      stage,
+      code,
+      severity: sev,
+      message: "m",
+    });
+    expect(read?.severity).toBe(sev);
+    expect(read?.code).toBe(code);
+    expect(describeDiagnostic(read as never)).toBe("m");
   });
 });

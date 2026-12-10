@@ -285,6 +285,35 @@ describe("what a run found", () => {
     expect(result.eventsTotal).toBe(0);
   });
 
+  it("shows an engine warning on a completed run as a warning, with its code (#371)", async () => {
+    // The engine appends an L4 record to the event stream for a run that completed with
+    // something to say -- here a block sampled faster than the step. Until #371 this reader
+    // counted it as an unreadable line and the user was told only that.
+    const l4 = path.join(__dirname, "..", "..", "..", "tests", "fixtures", "l4-diagnostics");
+    const record = (name: string) =>
+      JSON.stringify(JSON.parse(fs.readFileSync(path.join(l4, `${name}.json`), "utf8")));
+    const sink = collect();
+    const result = await runSimulation(request, {
+      runDirectory: runDirectory(),
+      resolve: () => found,
+      spawn: fakeSolver({
+        events: `${record("solve-sample-period-below-step")}\n${record("solve-duty-out-of-range")}\n`,
+      }),
+      onOutput: sink.onOutput,
+    });
+    if (!result.ok) throw new Error(result.summary);
+    const said = sink.lines.filter(
+      (line) =>
+        line.text.startsWith("sample-period-below-step:") ||
+        line.text.startsWith("duty-out-of-range:"),
+    );
+    expect(said.map((line) => line.severity)).toEqual(["warning", "warning"]);
+    expect(said[0]?.text).toContain("block 'CTRL' has a sample period of 1e-6 s");
+    expect(said[0]?.text).toContain("Affects element CTRL.");
+    expect(texts(sink.lines).join("\n")).not.toContain("could not be read");
+    expect(sink.lines.some((line) => line.severity === "error")).toBe(false);
+  });
+
   it("caps what travels but never the count", async () => {
     const many = Array.from(
       { length: 250 },

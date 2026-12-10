@@ -44,6 +44,7 @@ import type {
 
 import { type StaleAction, checkCodeBlockFreshness } from "./code-block-staleness";
 import { type BuildIo, runCodeBuild } from "./code-build";
+import { describeDiagnostic } from "./diagnostic";
 import { type EventLog, emptyEventLog, parseEventLogText, worstSeverity } from "./event-log";
 import { buildManifest, serializeManifest } from "./result-manifest";
 import { workingDirectoryFor } from "./run-working-directory";
@@ -664,6 +665,12 @@ export async function runSimulation(
         describeEvent(event),
       ),
     ]);
+  }
+  // The record's own severity, never promoted: a warning on a run that completed is a run whose
+  // results are there to be read, and showing it as an error says the opposite (#371). The code
+  // leads the line because the Output channel, unlike the Problems panel, has no field for it.
+  for (const diagnostic of log.diagnostics) {
+    onOutput([line(diagnostic.severity, `${diagnostic.code}: ${describeDiagnostic(diagnostic)}`)]);
   }
   if (log.unreadableLines > 0) {
     onOutput([line("warning", `${log.unreadableLines} event record(s) could not be read`)]);

@@ -4,10 +4,11 @@ Recorded diagnostics from **`gsim-core`'s own contract**, copied here byte for b
 
 | | |
 |---|---|
-| Source | `GLODI-Engineering/gsim-core`, `docs/contract/fixtures/` |
+| Fixtures | `GLODI-Engineering/gsim-core`, `docs/contract/fixtures/` |
+| Vocabulary | `gsim-core`'s `docs/contract/codes.json` and `general-simulator`'s `docs/contract/solve-codes.json`, under `registry/` |
 | Contract | `docs/contract/l4-diagnostics.md` (gsim-core#155) |
-| Commit | `ca18474851968c7c66e32efd4b0e9c91f8d1a837` |
-| `schema_version` | 1 (`docs/contract/codes.json`) |
+| Commits | in `UPSTREAM.json`, one per copied path |
+| `schema_version` | 1 |
 
 ## Why they are copied and not fetched
 
@@ -16,24 +17,55 @@ A contract whose examples are prose is a contract two readers implement two ways
 this project got here."* `gsim-core` is a separate repository and is not checked out in this
 repository's CI, so the bytes are committed here. They are **data, never edited**: a fixture that
 disagrees with the producer is worse than no fixture, so a change upstream is re-copied rather
-than patched, and the commit above is what says which upstream state these are.
+than patched.
+
+## What keeps the copy honest (#371)
+
+The first copy recorded its commit in this README and nothing compared it with anything. It went
+stale within a day, and the editor was tested against two records the engine cannot produce.
+`scripts/check-l4-fixtures.mjs` now does the comparing, against the pins in `UPSTREAM.json`:
+
+```sh
+node scripts/check-l4-fixtures.mjs                     # the copy is upstream at the pinned commits
+node scripts/check-l4-fixtures.mjs --against-upstream  # ... and upstream has not moved since
+node scripts/check-l4-fixtures.mjs --update            # re-copy from each default branch, re-pin
+```
+
+CI runs the second form, so a file added, removed or changed on either side fails it. It
+compares content rather than commit identity: an upstream commit that touches none of these files
+does not redden this repository.
 
 ## What each one pins
 
 - `build-port-kind-mismatch.json` — rule 2's document half, `where.blocks` + `where.port`.
+- `compile-pid-integral-time-zero.json` — a compile refusal naming one block and one parameter.
 - `compile-retired-param.json` — a refusal with structured `fields` and a `hint`.
 - `compile-underivable-define.json` — the refusal the deleted regex existed for (#356).
+- `compile-unknown-bus-member.json` — a refusal whose `fields` include an array.
 - `parse-minimal.json` — rule 3: a record with `where.netlist_line` and nothing else, no `fields`.
-- `solve-lcp-ray-termination.json` — rule 2's netlist half, plus `when`.
-- `solve-warning-wave-capture-too-short.json` — `severity: "warning"`.
+- `solve-duty-out-of-range.json` — `severity: "warning"` on a run that completed.
+- `solve-lcp-ray-termination.json` — what the engine really emits for a ray termination: a
+  `reason` and no place or time, because `LcpError` is fieldless.
+- `solve-non-finite-block-output.json` — rule 2's netlist half, `where.element`, plus `when`.
+- `solve-sample-period-below-step.json` — a warning, reported once per block.
+- `solve-table-input-out-of-range.json` — a warning, reported once per block.
+- `solve-wave-capture-too-short.json` — an error: `after=` offers no `warn`.
 - `unknown-code-from-a-newer-producer.json` — **rule 4**: a code no consumer has heard of, with
   nested `fields`, must render rather than crash or be dropped.
+
+Codes with no recorded fixture yet — `non-finite-state` and the subsystem refusals of
+gsim-core#191/#192 among them — are covered through `registry/`: every declared code is read and
+rendered by the tests, and two subsystem refusals are taken from the committed WebAssembly bundle.
 
 ## Who reads them
 
 - `apps/frontend/src/shell/compile-failure.test.ts` — the webview's reading of a thrown refusal.
-- `apps/vscode-extension/src/diagnostic.test.ts` — the host's Problems entry, and the drift
-  check between the host's local copy of the reader and `@gensim/webview-protocol`'s.
+- `apps/vscode-extension/src/diagnostic.test.ts` — the host's Problems entry text, the drift
+  check between the host's local copy of the reader and `@gensim/webview-protocol`'s, and the
+  agreement between the fixtures and `registry/`.
+- `apps/vscode-extension/src/code-problems.test.ts` — each record's severity as a Problems entry.
+- `apps/vscode-extension/src/event-log.test.ts` and `run-simulation.test.ts` — the same records
+  as lines of a run's event stream, where the engine appends them.
 
 ## One known disagreement with the producer
 

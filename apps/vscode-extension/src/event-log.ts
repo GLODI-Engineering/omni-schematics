@@ -21,7 +21,17 @@
  *
  * A malformed line is counted and skipped rather than thrown: a diagnostic
  * channel must not be able to fail a run that otherwise succeeded.
+ *
+ * The same stream carries a fourth shape, `"record": "diagnostic"` — the L4
+ * record, which the engine appends for a failure and also for a run that
+ * *completed* with a warning (a block sampled faster than the step, a duty
+ * outside [0, 1], a table read past its last point). Those warnings exist
+ * nowhere else in a form a tool can read, so they are read here with the one
+ * L4 reader this extension has (`./diagnostic.ts`) rather than counted as
+ * unreadable (#371).
  */
+
+import { type Diagnostic, readDiagnostic } from "./diagnostic";
 
 /** Severities weakest first -- the engine's own `gsim_rules::Severity` order. */
 export const SEVERITY_ORDER = ["info", "warning", "error", "fatal"] as const;
@@ -84,6 +94,8 @@ export interface RuleSummary {
 export interface EventLog {
   events: RuleEvent[];
   summaries: RuleSummary[];
+  /** The L4 records the run appended, each with the severity its producer gave it. */
+  diagnostics: Diagnostic[];
   /**
    * Lines that could not be read. A count rather than a silent drop, so a
    * consumer can say "3 records were unreadable" instead of presenting a short
@@ -95,11 +107,12 @@ export interface EventLog {
 export const emptyEventLog = (): EventLog => ({
   events: [],
   summaries: [],
+  diagnostics: [],
   unreadableLines: 0,
 });
 
 export const isEmpty = (log: EventLog): boolean =>
-  log.events.length === 0 && log.summaries.length === 0;
+  log.events.length === 0 && log.summaries.length === 0 && log.diagnostics.length === 0;
 
 /** The highest severity any event reached, or null when nothing was reported. */
 export function worstSeverity(log: EventLog): Severity | null {
@@ -286,6 +299,18 @@ export function parseEventLogText(text: string, options: ParseOptions = {}): Eve
           severity: asText(fields.severity),
         });
         break;
+      case "diagnostic": {
+        // A record that does not survive the reading is unreadable like any other line:
+        // contract rule 5, a malformed diagnostic cannot take down its reader.
+        const diagnostic = readDiagnostic(fields);
+        if (diagnostic === null) {
+          log.unreadableLines += 1;
+          warn(`${source}:${number} is a diagnostic record without its required fields, skipped`);
+        } else {
+          log.diagnostics.push(diagnostic);
+        }
+        break;
+      }
       default:
         log.unreadableLines += 1;
         warn(

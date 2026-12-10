@@ -1,0 +1,33 @@
+{
+  "comment": [
+    "Where every file in this directory except README.md and UPSTREAM.json was copied from.",
+    "Written by `node scripts/check-l4-fixtures.mjs --update` and checked by the same script",
+    "without the flag: the copy must be upstream's bytes at `commit`. Never edited by hand."
+  ],
+  "copies": [
+    {
+      "repository": "GLODI-Engineering/gsim-core",
+      "branch": "master",
+      "commit": "23a291a01006009ba0a27bcb8bb0c42b17bff1cf",
+      "kind": "directory",
+      "from": "docs/contract/fixtures",
+      "to": "."
+    },
+    {
+      "repository": "GLODI-Engineering/gsim-core",
+      "branch": "master",
+      "commit": "23a291a01006009ba0a27bcb8bb0c42b17bff1cf",
+      "kind": "file",
+      "from": "docs/contract/codes.json",
+      "to": "registry/codes.json"
+    },
+    {
+      "repository": "GLODI-Engineering/general-simulator",
+      "branch": "main",
+      "commit": "b5087448016778cb50e6423542b3e8266e2458b1",
+      "kind": "file",
+      "from": "docs/contract/solve-codes.json",
+      "to": "registry/solve-codes.json"
+    }
+  ]
+}

@@ -276,3 +276,52 @@ describe("worstSeverity", () => {
     expect([...SEVERITY_ORDER]).toEqual(["info", "warning", "error", "fatal"]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// The fourth shape: an L4 diagnostic record in the same stream (#371)
+// ---------------------------------------------------------------------------
+
+describe('a `"record": "diagnostic"` line', () => {
+  const FIXTURES = path.join(__dirname, "..", "..", "..", "tests", "fixtures", "l4-diagnostics");
+  const line = (name: string) =>
+    JSON.stringify(JSON.parse(fs.readFileSync(path.join(FIXTURES, `${name}.json`), "utf8")));
+
+  it("is read as the record it is, not counted as unreadable", () => {
+    const warnings: string[] = [];
+    const log = parseEventLogText(
+      [
+        line("solve-sample-period-below-step"),
+        JSON.stringify({ record: "summary", rule: "i_max", target: "D1" }),
+        line("solve-duty-out-of-range"),
+        line("solve-table-input-out-of-range"),
+      ].join("\n"),
+      { onWarning: (m) => warnings.push(m) },
+    );
+    expect(log.unreadableLines).toBe(0);
+    expect(warnings).toEqual([]);
+    expect(log.summaries).toHaveLength(1);
+    expect(log.diagnostics.map((d) => [d.code, d.severity])).toEqual([
+      ["sample-period-below-step", "warning"],
+      ["duty-out-of-range", "warning"],
+      ["table-input-out-of-range", "warning"],
+    ]);
+    expect(isEmpty(log)).toBe(false);
+  });
+
+  it("keeps an error an error", () => {
+    const log = parseEventLogText(line("solve-non-finite-block-output"));
+    expect(log.diagnostics[0]?.severity).toBe("error");
+    expect(log.diagnostics[0]?.when).toEqual({ time: 0.0005000000000000056, step: 499 });
+  });
+
+  it("is unreadable, and said to be, when it lacks the fields every record carries", () => {
+    const warnings: string[] = [];
+    const log = parseEventLogText(JSON.stringify({ record: "diagnostic", code: "lcp" }), {
+      source: "run.events.jsonl",
+      onWarning: (m) => warnings.push(m),
+    });
+    expect(log.diagnostics).toEqual([]);
+    expect(log.unreadableLines).toBe(1);
+    expect(warnings[0]).toContain("run.events.jsonl:1");
+  });
+});

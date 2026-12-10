@@ -35,13 +35,15 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", ".."
 const FIXTURES = join(REPO_ROOT, "tests", "fixtures", "l4-diagnostics");
 const WASM = join(REPO_ROOT, "packages", "gsim-wasm", "pkg", "gsim_wasm_bg.wasm");
 const EXAMPLE = join(REPO_ROOT, "examples", "buck_converter.gsim_sch");
+const GROUPED = join(REPO_ROOT, "tests", "fixtures", "gsim_sch", "grouped_subsystem.gsim_sch");
 
 function fixture(name: string): unknown {
   return JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), "utf8"));
 }
 
+// `UPSTREAM.json` pins where the copy came from (#371); it is this repository's, not a record.
 const FIXTURE_NAMES = readdirSync(FIXTURES)
-  .filter((name) => name.endsWith(".json"))
+  .filter((name) => name.endsWith(".json") && name !== "UPSTREAM.json")
   .map((name) => name.replace(/\.json$/, ""));
 
 describe("readDiagnostic, over the contract's own fixtures", () => {
@@ -318,5 +320,84 @@ describe("the committed engine bundle, refusing a real document", () => {
     expect(thrown).toBeInstanceOf(Error);
     expect(readDiagnostic(thrown)).toBeNull();
     expect(diagnosticBlocks(readDiagnostic(thrown))).toEqual([]);
+  });
+});
+
+/**
+ * #371. The subsystem refusals gsim-core#191/#192 added have no recorded fixture upstream, so the
+ * record is taken from the committed bundle itself, refusing a grouped sheet, and held to the
+ * code vocabulary copied beside the fixtures (`registry/codes.json`).
+ */
+describe("the committed engine bundle, refusing a grouped sheet", () => {
+  let engine: Engine;
+  const compileCodes = (
+    JSON.parse(readFileSync(join(FIXTURES, "registry", "codes.json"), "utf8")) as {
+      stages: { compile: { codes: string[] } };
+    }
+  ).stages.compile.codes;
+
+  beforeAll(async () => {
+    resetEngineForTests();
+    engine = await initEngine(new Uint8Array(readFileSync(WASM)));
+  }, 30_000);
+
+  afterEach(() => {
+    resetEngineForTests();
+  });
+
+  type Model = {
+    blocks: { id: string; subsystem?: { blocks: unknown[] } | null }[];
+    wires: unknown[];
+  };
+
+  function refusalOf(mutate: (model: Model) => void): unknown {
+    const document = JSON.parse(readFileSync(GROUPED, "utf8"));
+    mutate(document.model);
+    try {
+      compileSchematic(engine, document);
+    } catch (error) {
+      return error;
+    }
+    throw new Error("the document compiled; the case under test needs one that does not");
+  }
+
+  const body = (model: Model) => {
+    const inner = model.blocks.find((block) => block.id === "rc_filter")?.subsystem;
+    if (!inner) throw new Error("grouped_subsystem.gsim_sch has no rc_filter body");
+    return inner;
+  };
+
+  it("refuses an id used at two levels with a declared code, as an error that renders", () => {
+    const thrown = refusalOf((model) => {
+      const twin = JSON.parse(JSON.stringify(body(model).blocks[0]));
+      twin.id = "V1";
+      body(model).blocks.push(twin);
+    });
+    const read = readDiagnostic(thrown);
+
+    expect(read?.code).toBe("subsystem-duplicate-id");
+    expect(compileCodes).toContain(read?.code);
+    expect(read?.stage).toBe("compile");
+    expect(read?.severity).toBe("error");
+    expect(describeDiagnostic(read as never).split("\n")[0]).toBe((thrown as Error).message);
+  });
+
+  it("refuses a wire to a port the subsystem does not declare, with a declared code", () => {
+    const thrown = refusalOf((model) => {
+      model.wires.push({
+        id: "w_nope",
+        from: { block: "V1", port: "n" },
+        to: { block: "rc_filter", port: "nope" },
+        waypoints: [],
+        pinned: false,
+        net: null,
+        kind: "physical-electrical",
+      });
+    });
+    const read = readDiagnostic(thrown);
+
+    expect(read?.code).toBe("subsystem-unknown-port");
+    expect(compileCodes).toContain(read?.code);
+    expect(read?.severity).toBe("error");
   });
 });

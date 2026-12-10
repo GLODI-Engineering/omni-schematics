@@ -315,6 +315,26 @@ jobs:
       - name: the fresh bundle compiles the examples to the same netlists
         run: node scripts/check-examples.mjs --check --engine "$RUNNER_TEMP/fresh-bundle"
 
+  l4-fixtures-drift:
+    # `tests/fixtures/l4-diagnostics/` is a byte-for-byte copy of gsim-core's contract fixtures
+    # and of both producers' code registries. The first copy recorded its commit in a README and
+    # nothing compared it: it went stale within a day, and the editor was tested against records
+    # the engine cannot produce (#371). This fails when the copy is not upstream at the commits
+    # `UPSTREAM.json` pins, and when upstream's files have changed since -- by content, so an
+    # unrelated upstream commit does not redden this repository. Both repositories are public;
+    # the token is only for the API's rate limit on shared runner addresses.
+    name: The L4 fixture copy is the contract's
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: the copy is upstream's, and upstream has not moved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/check-l4-fixtures.mjs --against-upstream
+
   waveform-wasm-drift:
     # `packages/waveform-wasm/pkg` is a 203 KB binary committed in the tree: the
     # decimator and the `.gsim_samples` reader, which is the only thing in this

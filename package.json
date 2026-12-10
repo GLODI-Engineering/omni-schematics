@@ -23,7 +23,8 @@
     "bundle:webviews": "node scripts/bundle-webviews.mjs",
     "bundle:examples": "node scripts/bundle-examples.mjs",
     "gen:canonical-form": "node scripts/gen-canonical-form.mjs",
-    "gen:canonical-form:check": "node scripts/gen-canonical-form.mjs --check"
+    "gen:canonical-form:check": "node scripts/gen-canonical-form.mjs --check",
+    "check:l4-fixtures": "node scripts/check-l4-fixtures.mjs --against-upstream"
   },
   "devDependencies": {
     "@biomejs/biome": "1.9.4",
