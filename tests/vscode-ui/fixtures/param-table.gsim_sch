@@ -99,7 +99,7 @@
         },
         "to": {
           "block": "GND",
-          "port": "p"
+          "port": "gnd"
         },
         "waypoints": [],
         "pinned": false,
@@ -114,7 +114,7 @@
         },
         "to": {
           "block": "GND",
-          "port": "p"
+          "port": "gnd"
         },
         "waypoints": [],
         "pinned": false,
