@@ -853,6 +853,17 @@ export class SchematicPage {
     );
   }
 
+  /**
+   * Ctrl+click a block: add it to the selection, or take it out if it is already in it. No
+   * retry: whether the toggle took is the thing under test.
+   */
+  async toggleBlock(ref: BlockRef): Promise<void> {
+    const id = idOf(ref);
+    await this.probe.click(this.canvas.locator(`[data-block-id="${id}"]`), {
+      modifiers: ["Control"],
+    });
+  }
+
   /** Block ids the editor currently has selected. */
   async selection(): Promise<string[]> {
     return this.page.evaluate(() =>

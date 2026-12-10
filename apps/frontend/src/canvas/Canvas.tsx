@@ -52,6 +52,9 @@ import { resolveBlockMetadata } from "./subckt-metadata";
 const nodeTypes = { block: BlockNode };
 const edgeTypes = { wire: WireEdge };
 
+/** React Flow's default multi-selection key is Command on a Mac and Control elsewhere. */
+const IS_MAC = typeof navigator !== "undefined" && navigator.platform.toLowerCase().includes("mac");
+
 // ── Wire draw types ───────────────────────────────────────────────────────────
 
 interface ResolvedPort {
@@ -995,6 +998,14 @@ function CanvasSurface() {
 
   const onNodeClick = (event: React.MouseEvent, node: { id: string }) => {
     setContextMenu(null);
+    // React Flow's own multi-selection key -- Control, or Command on a Mac -- has already
+    // toggled the node by the time the click arrives (on mousedown), and `onSelectionChange`
+    // has carried that into the store. Toggling again here undid it, and React Flow then
+    // re-reported its own answer, so a selected block could not be Ctrl+clicked out of the
+    // selection (#386). One toggle per click: that key is React Flow's to decide.
+    if (IS_MAC ? event.metaKey : event.ctrlKey) {
+      return;
+    }
     if (event.shiftKey || event.ctrlKey || event.metaKey) {
       applySelection((current) => {
         if (current.has(node.id)) {
