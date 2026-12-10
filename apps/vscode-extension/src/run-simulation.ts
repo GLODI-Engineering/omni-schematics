@@ -326,13 +326,14 @@ export function readEventLog(file: string, onOutput: (lines: RunOutputLine[]) =>
  * Each record's `where.element` is lifted to the drawn block first, through the compile's map
  * (#399), so Output, the Problems entry and the canvas mark all name the same block.
  *
- * Returns the first error-severity record, which is the one a failed run wrote about its failure.
+ * Returns the lifted records: a completed run carries them back to the webview (#404), and a
+ * failed run's first error-severity record is the one it wrote about its failure.
  */
 function reportDiagnostics(
   log: EventLog,
   deps: Pick<RunDependencies, "onOutput" | "onDiagnostics">,
   provenance: RunRequest["provenance"],
-): Diagnostic | undefined {
+): Diagnostic[] {
   const records = liftRecordsToBlocks(log.diagnostics, provenance);
   for (const diagnostic of records) {
     deps.onOutput([
@@ -340,7 +341,7 @@ function reportDiagnostics(
     ]);
   }
   deps.onDiagnostics?.(records);
-  return records.find((diagnostic) => diagnostic.severity === "error");
+  return records;
 }
 
 /**
@@ -655,7 +656,9 @@ export async function runSimulation(
     // `code`, its element and its instant would stay in a file nobody opens.
     const failed = outcome.kind === "failed" && !outcome.signal;
     const record = failed
-      ? reportDiagnostics(readEventLog(eventsPath, onOutput), deps, request.provenance)
+      ? reportDiagnostics(readEventLog(eventsPath, onOutput), deps, request.provenance).find(
+          (diagnostic) => diagnostic.severity === "error",
+        )
       : undefined;
     return {
       ok: false,
@@ -712,7 +715,7 @@ export async function runSimulation(
       ),
     ]);
   }
-  reportDiagnostics(log, deps, request.provenance);
+  const records = reportDiagnostics(log, deps, request.provenance);
   // Which file each code block's `lib=` loaded (#391): for a bare stem the engine chose among
   // candidates, and this is the only place that choice is written down for the user.
   for (const library of log.libraries) {
@@ -786,5 +789,8 @@ export async function runSimulation(
     // store, and `gsim/runResult` is the only message that reaches it — and that the host
     // replays to a panel opened afterwards. So carrying it is the host's whole part in this.
     ...(request.provenance === undefined ? {} : { provenance: request.provenance }),
+    // So the webview's own Problems tab lists what VS Code's does (#404); it reads no event
+    // stream of its own.
+    ...(records.length === 0 ? {} : { diagnostics: records }),
   };
 }

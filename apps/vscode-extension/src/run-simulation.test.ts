@@ -353,6 +353,41 @@ describe("what a run found", () => {
     expect(said?.text).toContain("Affects block ctrl, element CTRL.");
   });
 
+  it("carries the run's records back to the webview, lifted to their blocks (#404)", async () => {
+    // The host's Problems entries come from these; the webview's Problems tab needs the same
+    // list, and it reads no event stream of its own.
+    const l4 = path.join(__dirname, "..", "..", "..", "tests", "fixtures", "l4-diagnostics");
+    const record = fs.readFileSync(path.join(l4, "solve-table-input-out-of-range.json"), "utf8");
+    const result = await runSimulation(
+      { ...request, provenance: { elements: [{ element: "TBL", blocks: ["lut"] }] } },
+      {
+        runDirectory: runDirectory(),
+        resolve: () => found,
+        spawn: fakeSolver({ events: `${JSON.stringify(JSON.parse(record))}\n` }),
+        onOutput: collect().onOutput,
+      },
+    );
+    if (!result.ok) throw new Error(result.summary);
+    expect(result.diagnostics).toEqual([
+      expect.objectContaining({
+        code: "table-input-out-of-range",
+        severity: "warning",
+        where: { element: "TBL", blocks: ["lut"] },
+      }),
+    ]);
+  });
+
+  it("carries no records key for a run that wrote none (#404)", async () => {
+    const result = await runSimulation(request, {
+      runDirectory: runDirectory(),
+      resolve: () => found,
+      spawn: fakeSolver({}),
+      onOutput: collect().onOutput,
+    });
+    if (!result.ok) throw new Error(result.summary);
+    expect(result).not.toHaveProperty("diagnostics");
+  });
+
   it("names no block when the run carries no map, as an imported deck does (#399)", async () => {
     const l4 = path.join(__dirname, "..", "..", "..", "tests", "fixtures", "l4-diagnostics");
     const record = fs.readFileSync(path.join(l4, "solve-sample-period-below-step.json"), "utf8");
