@@ -28,3 +28,21 @@ export function busTypeMembers(name: unknown): string[] {
   if (typeof name !== "string" || name === "") return [];
   return source()?.find((entry) => entry.name === name)?.members ?? [];
 }
+
+/**
+ * Run `work` with the resolver reading `types` instead of the registered source.
+ *
+ * For code that resolves ports against a model that is not the store's yet.
+ * Loading a document routes its wires before the store holds it, and without
+ * this a bus creator would resolve against the previous document's types:
+ * no pins, so every wire into it was routed to nowhere (#367).
+ */
+export function withBusTypes<T>(types: BusTypeDeclaration[] | undefined, work: () => T): T {
+  const previous = source;
+  source = () => types;
+  try {
+    return work();
+  } finally {
+    source = previous;
+  }
+}

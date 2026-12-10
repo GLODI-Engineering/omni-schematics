@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { registerBusTypesSource } from "../canvas/nodes/bus-types-source";
+import { registerBusTypesSource, withBusTypes } from "../canvas/nodes/bus-types-source";
 
 import { netOf } from "../canvas/edges/junctions";
 import { SYMBOL_SCALE, getMetadataPortCenters } from "../canvas/nodes/port-hit-test";
@@ -69,7 +69,8 @@ function documentFromSnapshot(snapshot: GraphSnapshot): ModelDocument["model"] {
 
 type ModelGraph = ModelDocument["model"];
 
-function portCenterForWireEndpoint(
+/** Where a wire endpoint lands on the sheet; exported for tests. */
+export function portCenterForWireEndpoint(
   model: ModelGraph,
   endpoint: { block: string; port: string },
 ): [number, number] | null {
@@ -290,6 +291,12 @@ function isOrthogonal(points: Array<[number, number]>): boolean {
 }
 
 export function rerouteWiresForBlocks(model: ModelGraph, touchedBlockIds: Set<string>): void {
+  // Ports are resolved against this model's bus types, not the store's: on load
+  // the two differ (#367).
+  withBusTypes(model.bus_types, () => rerouteWiresIn(model, touchedBlockIds));
+}
+
+function rerouteWiresIn(model: ModelGraph, touchedBlockIds: Set<string>): void {
   const obstacles = modelToRouterComponents(model);
 
   // Which net each wire belongs to, by the same rule the junction dots use:

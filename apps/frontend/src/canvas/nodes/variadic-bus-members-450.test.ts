@@ -1,9 +1,9 @@
 /**
  * #450: a variadic group can count the members of the bus type a param names.
  *
- * gsim-core#226 will declare `routing.bus_creator`'s inputs this way; these
- * tests declare the group on the catalogue's own block, as #431's did for the
- * state-space blocks before gsim-core#213.
+ * gsim-core#226 declares `routing.bus_creator`'s inputs this way. Most of these
+ * tests still declare the group themselves, so they keep testing the contract
+ * whatever the catalogue says; the last checks the catalogue's own entry (#367).
  */
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -88,5 +88,21 @@ describe("count_of bus_members (#450)", () => {
     const after = resolveBlockPorts(creator(), { bus_type: "meas" }).inputs.map((p) => p.label);
     expect(before).toEqual(["v_out", "i_l", "i_c"]);
     expect(after).toEqual(["i_c", "v_out"]);
+  });
+
+  it("is how the catalogue's own bus creator declares its inputs (gsim-core#226)", () => {
+    registerBusTypesSource(() => [{ name: "meas", members: ["v", "i", "p"] }]);
+    const entry = CATALOG["routing.bus_creator"];
+    if (!entry) throw new Error("no routing.bus_creator in the catalogue");
+    expect(entry.ports.variadic_inputs).toMatchObject({
+      count_from: "bus_type",
+      count_of: "bus_members",
+    });
+    const { inputs } = resolveBlockPorts(entry, { bus_type: "meas" });
+    expect(inputs.map((port) => [port.id, port.label])).toEqual([
+      ["in0", "v"],
+      ["in1", "i"],
+      ["in2", "p"],
+    ]);
   });
 });
