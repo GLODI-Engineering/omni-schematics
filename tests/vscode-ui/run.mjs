@@ -134,6 +134,31 @@ await step("pressing Run starts the solver", async () => {
   return "clicked";
 });
 
+// #405: while the run is in flight, the elapsed time must sit wholly inside
+// its box. Stacked under the spinner, its lower half was cut off.
+await step("the elapsed readout is legible while the run is in flight", async () => {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    const fit = await canvas.evaluate(() => {
+      const box = document.querySelector(".main-toolbar__sim-status");
+      const time = document.querySelector(".main-toolbar__sim-times");
+      if (!box || !time || !(time.textContent ?? "").trim()) return null;
+      const b = box.getBoundingClientRect();
+      const t = time.getBoundingClientRect();
+      return { text: time.textContent, box: [b.top, b.bottom], time: [t.top, t.bottom] };
+    });
+    if (fit) {
+      await win.screenshot({ path: join(OUT, "shots", "toolbar-in-flight.png") });
+      if (fit.time[0] < fit.box[0] || fit.time[1] > fit.box[1]) {
+        throw new Error(`"${fit.text}" spans ${fit.time} but its box spans ${fit.box}`);
+      }
+      return `"${fit.text}" inside its box`;
+    }
+    await win.waitForTimeout(100);
+  }
+  throw new Error("no elapsed readout appeared within 10s of pressing Run");
+});
+
 await step("the solver writes a complete result", async () => {
   const deadline = Date.now() + 180000;
   while (Date.now() < deadline) {
