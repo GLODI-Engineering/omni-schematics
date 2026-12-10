@@ -412,9 +412,14 @@ that JSON Schema cannot express:
 pnpm -F @gensim/schemas codegen
 ```
 
-This regenerates `packages/schemas/generated/typescript/` and
-`packages/schemas/generated/python/`. The CI drift check will fail
-if the generated files are not committed after a schema change.
+This regenerates `packages/schemas/generated/typescript/index.ts`, the
+one set of schema types the code imports. The CI drift check fails if it
+is not committed after a schema change. The frontend's ajv validators are
+regenerated separately, by `pnpm -F @gensim/frontend gen:validators`.
+
+The json2ts `*.schema.d.ts` files that once sat beside it are gone (#429):
+nothing imported them, nothing checked them, and they had drifted from
+their schemas.
 
 ---
 
