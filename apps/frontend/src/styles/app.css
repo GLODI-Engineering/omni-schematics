@@ -272,12 +272,15 @@ textarea:focus-visible {
   font-size: 11px;
 }
 
+/* The panel the Problems tab lives in follows the theme too (#410): dark entries on a white
+   panel were the other half of the same defect. */
 .bottom-panel {
   display: grid;
   grid-template-rows: 40px minmax(0, 1fr) 24px;
   min-height: 0;
-  background: #ffffff;
-  border-top: 1px solid #dbe4ee;
+  background: var(--vscode-panel-background, var(--vscode-editor-background, #ffffff));
+  color: var(--vscode-foreground, inherit);
+  border-top: 1px solid var(--vscode-panel-border, #dbe4ee);
 }
 
 .bottom-panel__tabs {
@@ -285,7 +288,7 @@ textarea:focus-visible {
   gap: 4px;
   align-items: center;
   padding: 0 8px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--vscode-panel-border, #e5e7eb);
 }
 
 .bottom-panel__tab {
@@ -295,12 +298,16 @@ textarea:focus-visible {
   border: 0;
   padding: 8px 10px;
   background: transparent;
+  color: var(--vscode-panelTitle-inactiveForeground, inherit);
   cursor: pointer;
 }
 
 .bottom-panel__tab.is-active {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--vscode-list-activeSelectionBackground, #eff6ff);
+  color: var(
+    --vscode-list-activeSelectionForeground,
+    var(--vscode-panelTitle-activeForeground, #1d4ed8)
+  );
   border-radius: 6px;
 }
 
@@ -308,7 +315,8 @@ textarea:focus-visible {
   min-width: 18px;
   padding: 0 6px;
   border-radius: 999px;
-  background: #dbeafe;
+  background: var(--vscode-badge-background, #dbeafe);
+  color: var(--vscode-badge-foreground, inherit);
   text-align: center;
 }
 
@@ -1802,28 +1810,42 @@ textarea:focus-visible {
   gap: 8px;
 }
 
+/*
+ * Theme colours, with the old light values as fallbacks for the browser harness (#410). The text
+ * colour is set with the background: in a dark theme a hard-coded light background under the
+ * inherited light foreground was pale text on pale yellow.
+ */
 .problems-view__item {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--vscode-panel-border, #e2e8f0);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--vscode-editorWidget-background, #ffffff);
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground, #0f172a));
   padding: 10px 12px;
 }
 
+/* A record's lines -- message, hint, place, fields -- stay on their own lines. */
+.problems-view__summary {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .severity-error {
-  border-color: #fca5a5;
-  background: #fef2f2;
+  border-color: var(--vscode-inputValidation-errorBorder, #fca5a5);
+  background: var(--vscode-inputValidation-errorBackground, #fef2f2);
+  color: var(--vscode-inputValidation-errorForeground, var(--vscode-foreground, #0f172a));
 }
 
 .severity-warning {
-  border-color: #fde68a;
-  background: #fffbeb;
+  border-color: var(--vscode-inputValidation-warningBorder, #fde68a);
+  background: var(--vscode-inputValidation-warningBackground, #fffbeb);
+  color: var(--vscode-inputValidation-warningForeground, var(--vscode-foreground, #0f172a));
 }
 
 .problems-view__empty {
-  color: #64748b;
+  color: var(--vscode-descriptionForeground, #64748b);
 }
 
 .command-palette__backdrop {

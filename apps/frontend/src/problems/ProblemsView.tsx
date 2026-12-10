@@ -18,7 +18,7 @@ export function ProblemsView({ problems, onReveal }: ProblemsViewProps) {
           className={`problems-view__item severity-${problem.severity}`}
           data-severity={problem.severity}
         >
-          <div>{problem.summary}</div>
+          <div className="problems-view__summary">{problem.summary}</div>
           <button type="button" onClick={() => problem.blockId && onReveal(problem.blockId)}>
             Reveal
           </button>
