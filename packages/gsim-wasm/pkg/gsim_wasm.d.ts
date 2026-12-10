@@ -163,6 +163,30 @@ export function newModel(id: string, name: string, grid: bigint): string;
 export function placeWithoutOverlap(existing_json: string, w: bigint, h: bigint, desired_x: bigint, desired_y: bigint, axis: string, margin: bigint, grid: bigint): string;
 
 /**
+ * One port signature, parsed and resolved against one block's parameters (gsim-core#203).
+ *
+ * `params_json` is a JSON object of the block's parameter values. Returns
+ * `{"sig", "form", "port"?, "param"?, "width"}`: `form` is the vocabulary's name for the form
+ * (`literal`, `inherit`, `from`, `sum`, `partition`, `shape`, `rows`, `bus`) or `null` for a
+ * string outside it; `port`/`param` are the names the form refers to; `width` is what the
+ * parameters alone give, or `null` when the form needs the wiring. See
+ * [`gsim_core::compile::port_sig::resolve`].
+ *
+ * This is what lets the editor's signal-dimension overlay stop parsing signature strings
+ * itself: each form added to the engine reached it only when someone taught a second parser
+ * by hand. Throws only for malformed `params_json`.
+ */
+export function portSig(sig: string, params_json: string): string;
+
+/**
+ * Every port signature the library declares for `type_name` (its id, legacy type or alias),
+ * each resolved as [`port_sig`] resolves one, as a JSON object keyed by `port_sigs` key (`in*`
+ * covers a group). `null` when the library does not describe the type. See
+ * [`gsim_core::compile::port_sig::block_port_sigs`]. Throws only for malformed `params_json`.
+ */
+export function portSigs(type_name: string, params_json: string): string;
+
+/**
  * Removes a block (and cascades wire deletion) from `model_json`. Returns updated `Model` JSON.
  */
 export function removeBlock(model_json: string, block_id: string): string;
@@ -234,6 +258,8 @@ export interface InitOutput {
     readonly loadDocument: (a: number, b: number) => [number, number, number, number];
     readonly newModel: (a: number, b: number, c: number, d: number, e: bigint) => [number, number];
     readonly placeWithoutOverlap: (a: number, b: number, c: bigint, d: bigint, e: bigint, f: bigint, g: number, h: number, i: bigint, j: bigint) => [number, number, number, number];
+    readonly portSig: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly portSigs: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly removeBlock: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly resolveParams: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly saveDocument: (a: number, b: number) => [number, number, number, number];
