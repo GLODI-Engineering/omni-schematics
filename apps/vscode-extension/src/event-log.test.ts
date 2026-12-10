@@ -325,3 +325,56 @@ describe('a `"record": "diagnostic"` line', () => {
     expect(warnings[0]).toContain("run.events.jsonl:1");
   });
 });
+
+// A `"record": "library"` line: which shared library the run loaded (#391)
+// ---------------------------------------------------------------------------
+
+describe('a `"record": "library"` line', () => {
+  // The contract's own example (general-simulator output-contract §L3), byte for byte.
+  const LIBRARY =
+    '{"record": "library", "declared": "./gain", "resolved": "/w/libgain.so", ' +
+    '"build_record": "{\\"artifact\\":\\"libgain.so\\",\\"defines\\":[\\"K_GAIN=3\\"]}"}';
+
+  it("is read as the record it is, not counted as unreadable", () => {
+    const warnings: string[] = [];
+    const log = parseEventLogText(
+      [LIBRARY, JSON.stringify({ record: "summary", rule: "i_max", target: "D1" })].join("\n"),
+      { onWarning: (m) => warnings.push(m) },
+    );
+    expect(log.unreadableLines).toBe(0);
+    expect(warnings).toEqual([]);
+    expect(log.summaries).toHaveLength(1);
+    expect(log.libraries).toEqual([
+      {
+        declared: "./gain",
+        resolved: "/w/libgain.so",
+        // Verbatim text, as the contract has the engine write it: parsed by nobody.
+        buildRecord: '{"artifact":"libgain.so","defines":["K_GAIN=3"]}',
+      },
+    ]);
+  });
+
+  it("is not a finding: a log holding only libraries is still empty of them", () => {
+    const log = parseEventLogText(LIBRARY);
+    expect(isEmpty(log)).toBe(true);
+    expect(worstSeverity(log)).toBe(null);
+  });
+
+  it("carries no build record when none was beside the artifact", () => {
+    const log = parseEventLogText(
+      JSON.stringify({ record: "library", declared: "gain", resolved: "/w/libgain.so" }),
+    );
+    expect(log.libraries).toEqual([{ declared: "gain", resolved: "/w/libgain.so" }]);
+  });
+
+  it("is unreadable, and said to be, without the two fields that say which library", () => {
+    const warnings: string[] = [];
+    const log = parseEventLogText(JSON.stringify({ record: "library", declared: "./gain" }), {
+      source: "run.events.jsonl",
+      onWarning: (m) => warnings.push(m),
+    });
+    expect(log.libraries).toEqual([]);
+    expect(log.unreadableLines).toBe(1);
+    expect(warnings[0]).toContain("run.events.jsonl:1");
+  });
+});
