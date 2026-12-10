@@ -545,8 +545,8 @@ export type RunResult =
       /** Signal names the container holds, in its order. */
       signals: string[];
       /**
-       * Highest severity any rule event reached, or null when the run reported
-       * none. This, not the exit status, is what decides whether the user is
+       * Highest severity any rule event or engine L4 record reached (#390), or
+       * null when the run reported none. This, not the exit status, is what decides whether the user is
        * told "finished" or "finished with errors": a run can exit 0 having
        * found a rating exceeded.
        */

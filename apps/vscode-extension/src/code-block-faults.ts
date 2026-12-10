@@ -37,7 +37,9 @@ export interface CodeBlockRef {
  * could mark a block red for an entry the panel shows as a warning.
  */
 function severityOf(failure: CodeBlockFailure): "error" | "warning" {
-  return failure.message.startsWith("warning") ? "warning" : "error";
+  // A record's own severity when it stated one (#390), the prose test otherwise -- the same rule
+  // `publishFailures` applies, so a block's mark and its Problems entry cannot disagree.
+  return failure.severity ?? (failure.message.startsWith("warning") ? "warning" : "error");
 }
 
 /** The last path segment, for comparing a compiler's spelling of a file with the document's. */

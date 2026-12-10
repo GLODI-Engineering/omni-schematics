@@ -11,6 +11,7 @@
 
 import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useToastStore } from "../store/toast";
 import { triggerCancel, triggerRun } from "./run";
 
 // ---------------------------------------------------------------------------
@@ -224,6 +225,19 @@ describe("Simulate flow", () => {
       expect.arrayContaining([expect.objectContaining({ id: "run-event:0", severity: "error" })]),
     );
     expect(mockOpenDiagnostics).toHaveBeenCalledWith("core.problems");
+  });
+
+  it("a run whose only finding is an engine warning does not say it found nothing (#390)", async () => {
+    // No rule event, so `eventsTotal` is 0; the severity is the engine's own L4 record's, a
+    // `sample-period-below-step` warning, say. The toast used to read as a clean run.
+    mockRequestRun.mockResolvedValue({ ...completed, worstSeverity: "warning", eventsTotal: 0 });
+    await act(async () => {
+      await triggerRun();
+    });
+    const said = useToastStore.getState().toasts.map((toast) => toast.message);
+    expect(said.at(-1)).toMatch(
+      /^Simulation finished: .* — the engine reported a warning, see Problems$/,
+    );
   });
 
   it("a run that found nothing clears the last run's findings", async () => {

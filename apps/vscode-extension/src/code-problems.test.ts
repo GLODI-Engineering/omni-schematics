@@ -378,3 +378,101 @@ describe("a recorded L4 record, as a Problems entry", () => {
     expect(diagnostics[0]?.message.split("\n")[0]).toBe(recorded.message);
   });
 });
+
+// ---------------------------------------------------------------------------
+// A run's own L4 records, from its event stream (#390)
+// ---------------------------------------------------------------------------
+
+describe("a run's L4 records", () => {
+  const fixture = (name: string): Diagnostic => {
+    const read = readDiagnostic(
+      JSON.parse(
+        readFileSync(
+          join(__dirname, "..", "..", "..", "tests", "fixtures", "l4-diagnostics", `${name}.json`),
+          "utf8",
+        ),
+      ),
+    );
+    if (read === null) throw new Error(`${name} is not a record`);
+    return read as unknown as Diagnostic;
+  };
+  const entries = (vs: ReturnType<typeof host>) =>
+    vs.collection.entries.get("file:///project/sheet.gsim_sch") as Diagnostic[];
+
+  it("publishes a warning a completed run reported, as a warning, with its code", () => {
+    // Until #390 this was a line in Output that scrolled away. The engine also prints it on
+    // stderr as `warning: ...`, which the transcript reader does not take for a failure.
+    const record = fixture("solve-sample-period-below-step");
+    const vs = host();
+    const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+    const count = problems.report(
+      { workingDirectory: "/project", schematic: SHEET as never },
+      [`warning: ${record.message as string}`],
+      [record as never],
+    );
+    expect(count).toBe(1);
+    // `DiagnosticSeverity.Warning` is 1 in VS Code's own enum, which the stub mirrors.
+    expect(entries(vs)[0]?.severity).toBe(1);
+    expect(entries(vs)[0]?.code).toBe("sample-period-below-step");
+    expect(entries(vs)[0]?.message).toContain("Affects element CTRL.");
+  });
+
+  it("makes a failed run's record and its stderr line one entry, coded by the record", () => {
+    // The CLI prints `error: <message>` and writes the same message into the record. Two
+    // entries for one failure would be wrong; one with no code is what #390 reported.
+    const record = fixture("solve-non-finite-block-output");
+    const vs = host();
+    const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+    const count = problems.report(
+      { workingDirectory: "/project", schematic: SHEET as never },
+      [`error: ${record.message as string}`],
+      [record as never],
+    );
+    expect(count).toBe(1);
+    expect(entries(vs)[0]?.code).toBe("non-finite-block-output");
+    expect(entries(vs)[0]?.severity).toBe(0);
+    expect(entries(vs)[0]?.message).toContain("At t = 0.0005000000000000056 s, step 499.");
+  });
+
+  it("joins a failed run's record to its stderr failure: the record's code, the traceback's line", () => {
+    // The CLI prints `error: {message}` and writes that same message into the record. The
+    // transcript keeps what only it has -- the file and line in the traceback -- and the record
+    // decides the code and the severity. One failure, one entry.
+    const record = {
+      record: "diagnostic",
+      stage: "solve",
+      code: "py-block",
+      severity: "error",
+      where: { element: "CTRL" },
+      when: { time: 2e-6, step: 2 },
+      message: PYTHON_TRACEBACK.map((line) => line.replace(/^error: /, "")).join("\n"),
+    };
+    const vs = host();
+    const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+    const count = problems.report(
+      { workingDirectory: "/project", schematic: SHEET as never },
+      PYTHON_TRACEBACK,
+      [record as never],
+    );
+    expect(count).toBe(1);
+    const onScript = vs.collection.entries.get("file:///project/ctrl_bad.py") as Diagnostic[];
+    expect(onScript).toHaveLength(1);
+    expect(onScript[0]?.range.start.line).toBe(9);
+    expect(onScript[0]?.code).toBe("py-block");
+    expect(onScript[0]?.message).toContain("NameError");
+    expect(onScript[0]?.message).toContain("At t = 0.000002 s, step 2.");
+  });
+
+  it("keeps a record that matches no stderr line as an entry of its own", () => {
+    const record = fixture("solve-lcp-ray-termination");
+    const vs = host();
+    const problems = new CodeProblems(vs.languages as never, vs.workspace as never);
+    const count = problems.report(
+      { workingDirectory: "/project", schematic: SHEET as never },
+      MISSING_LIBRARY,
+      [record as never],
+    );
+    expect(count).toBe(2);
+    expect(entries(vs).map((entry) => entry.code)).toEqual([undefined, "lcp"]);
+  });
+});

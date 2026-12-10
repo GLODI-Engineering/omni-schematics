@@ -380,8 +380,15 @@ async function runOnHost(request: RunRequest): Promise<void> {
   await plotRunResult(result);
 
   const bad = result.worstSeverity === "error" || result.worstSeverity === "fatal";
+  // A severity with no rule event behind it is the engine's own record (#390) -- a
+  // `sample-period-below-step` warning, say. Said, so that a run which found something is not
+  // reported as one that found nothing.
   const findings =
-    result.eventsTotal === 0 ? "" : ` — ${result.eventsTotal} finding(s), see Problems`;
+    result.eventsTotal > 0
+      ? ` — ${result.eventsTotal} finding(s), see Problems`
+      : result.worstSeverity !== null
+        ? ` — the engine reported ${result.worstSeverity === "warning" || result.worstSeverity === "info" ? "a warning" : "an error"}, see Problems`
+        : "";
   useToastStore
     .getState()
     .pushToast(

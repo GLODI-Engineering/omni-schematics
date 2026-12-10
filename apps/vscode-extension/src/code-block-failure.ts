@@ -79,6 +79,11 @@ export interface CodeBlockFailure {
   origin: "solver" | "compiler";
   /** The block's netlist name, when the engine named one. */
   block?: string;
+  /**
+   * The severity a run's L4 record stated, once the record is joined to this failure (#390).
+   * Absent for a failure read out of a transcript alone.
+   */
+  severity?: "error" | "warning";
 }
 
 /**
@@ -145,6 +150,18 @@ const TRAILING_TRACEBACK_HEADING = /:?\s*Traceback \(most recent call last\):\s*
 const QUOTED_BLOCK = /block `(?<block>[^`]+)`/;
 
 /**
+ * The engine's sentence as a failure's `message`: without the `error: ` the CLI prints before it,
+ * and without a trailing traceback heading, which belongs to the lines after it.
+ *
+ * Also the key that joins a run's L4 record to its stderr line (#390, `solve-records.ts`): the
+ * record's `message` is the same sentence with no prefix, so reading both through this one
+ * function is what makes the two compare equal.
+ */
+export function solverSentence(line: string): string {
+  return line.replace(/^error:\s*/, "").replace(TRAILING_TRACEBACK_HEADING, "");
+}
+
+/**
  * Every code-block failure in a run's output.
  *
  * `lines` is what the solver printed, in order, stdout and stderr alike — the caller has them
@@ -162,7 +179,7 @@ export function readSolverFailures(lines: readonly string[]): CodeBlockFailure[]
   for (const raw of lines) {
     const engine = ENGINE_ERROR.exec(raw);
     if (engine?.groups) {
-      const message = raw.replace(/^error:\s*/, "").replace(TRAILING_TRACEBACK_HEADING, "");
+      const message = solverSentence(raw);
       current = {
         message,
         origin: "solver",

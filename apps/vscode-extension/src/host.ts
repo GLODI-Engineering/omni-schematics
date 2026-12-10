@@ -236,6 +236,8 @@ export class GsimHost implements vscode.Disposable {
       report(
         context: { workingDirectory: string; schematic?: vscode.Uri },
         lines: readonly string[],
+        /** The run's L4 records (#390), joined to the transcript lines they repeat. */
+        records?: readonly Diagnostic[],
       ): number;
       /** Which blocks to mark on the canvas, from the same failures (#256). */
       faultsIn(
@@ -245,6 +247,7 @@ export class GsimHost implements vscode.Disposable {
           artifact?: string;
           sourceCandidates: readonly string[];
         }[],
+        records?: readonly Diagnostic[],
       ): { id: string; severity: "error" | "warning" }[];
       /**
        * A compile refusal, which never reaches a run transcript (#260).
@@ -646,6 +649,9 @@ export class GsimHost implements vscode.Disposable {
     // failure of a feature like this, and it is worse than none -- the user fixes the code,
     // runs, sees the same error and concludes the fix did not work.
     this.problems?.beginRun();
+    // The run's L4 records (#390), read by `runSimulation` from the event stream whether the run
+    // completed or failed, and joined below to the transcript they explain.
+    let records: readonly Diagnostic[] = [];
 
     emit([{ source: "solver", severity: "info", text: `── run ${runId} ──` }]);
 
@@ -694,6 +700,9 @@ export class GsimHost implements vscode.Disposable {
             }),
           onChild: (child) => this.runningChildren.set(requestId, child),
           onOutput: emit,
+          onDiagnostics: (read) => {
+            records = read;
+          },
           timeoutMs: timeoutSeconds > 0 ? timeoutSeconds * 1000 : undefined,
         },
       );
@@ -730,6 +739,7 @@ export class GsimHost implements vscode.Disposable {
         ...(schematic === undefined ? {} : { schematic }),
       },
       transcript,
+      records,
     );
 
     // And the canvas (#256). The Problems panel says where the error is; this says which block,
@@ -737,7 +747,7 @@ export class GsimHost implements vscode.Disposable {
     // how the previous run's marks are cleared when this run is clean.
     this.broadcast({
       type: "gsim/codeBlockFaults",
-      blocks: this.problems?.faultsIn(transcript, request.codeBlocks ?? []) ?? [],
+      blocks: this.problems?.faultsIn(transcript, request.codeBlocks ?? [], records) ?? [],
     });
 
     if (result.ok) {
