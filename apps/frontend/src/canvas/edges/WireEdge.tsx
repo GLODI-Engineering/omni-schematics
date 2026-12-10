@@ -12,6 +12,7 @@ import {
   buildWirePoints,
   isOrthogonalPolyline,
   snapNearOrthogonal,
+  wireRenderPoints,
   wireSvgPathWithHops,
 } from "./wire-path";
 
@@ -85,12 +86,7 @@ export function WireEdge({
 
   // Use the actual rendered points for segment handles — when autoOrthogonalPath
   // inserts a bend, the segments must match the visual L-shape, not the raw 2-point data.
-  const renderPoints: Array<[number, number]> =
-    !orthogonal && !hasWaypoints && source && target
-      ? source[0] === target[0] || source[1] === target[1]
-        ? [source, target]
-        : [source, [target[0], source[1]], target]
-      : snappedPoints;
+  const renderPoints: Array<[number, number]> = wireRenderPoints(points);
 
   const segments: Array<{
     index: number;
