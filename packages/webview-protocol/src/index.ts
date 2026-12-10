@@ -685,7 +685,17 @@ export type WebviewBoundMessage =
    * An empty list is meaningful and is sent: it is how the marks from the previous run are
    * cleared when this one succeeds.
    */
-  | { type: "gsim/codeBlockFaults"; blocks: { id: string; severity: "error" | "warning" }[] }
+  | {
+      type: "gsim/codeBlockFaults";
+      /**
+       * One entry per fault. `id` is a drawn block on the top sheet or, for a fault the compile
+       * found, wherever the producer placed it. `path`, when present, is the compile's identity
+       * path for a fault inside a subcircuit instance -- `["X1", "TBL"]`, outermost first (#401):
+       * the webview marks the block at each open level that contains the fault, or the faulty
+       * block itself, and never a block that merely shares the last id.
+       */
+      blocks: { id: string; severity: "error" | "warning"; path?: string[] }[];
+    }
   /** The workspace's user components changed — merge them into the catalog. */
   | { type: "gsim/userSymbols"; metadata: unknown[] }
   /** A component was written to disk; carries the file it landed in. */

@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import { blocksOfTarget, indexProvenance } from "../../frontend/src/results/signal-origins";
 import type { Diagnostic } from "./diagnostic";
-import { blockPathOfElement, liftRecordsToBlocks } from "./solve-records";
+import { blockPathOfElement, instanceFaults, liftRecordsToBlocks } from "./solve-records";
 
 const MAP: RunProvenance = {
   elements: [
@@ -78,10 +78,11 @@ describe("liftRecordsToBlocks", () => {
     expect(liftRecordsToBlocks(records, null)).toEqual(records);
   });
 
-  it("does not mark a block inside a subcircuit instance on the top sheet", () => {
-    // `TBL` is an id on X1's subsheet; on the top sheet it may be some other block entirely.
-    const nested = record({ element: "X1.TBL" });
-    expect(liftRecordsToBlocks([nested], MAP)).toEqual([nested]);
+  it("names the instance for a card inside one, and never the inner block's bare id (#401)", () => {
+    // `TBL` is an id on X1's definition body; on the top sheet it may be some other block
+    // entirely. `X1` is drawn on the top sheet and contains the fault.
+    const [lifted] = liftRecordsToBlocks([record({ element: "X1.TBL" })], MAP);
+    expect(lifted?.where).toEqual({ element: "X1.TBL", blocks: ["X1"] });
   });
 
   it("keeps the blocks a producer already named", () => {
@@ -101,5 +102,30 @@ describe("liftRecordsToBlocks", () => {
     expect(liftRecordsToBlocks([record({ element: "CTRL" })], odd)[0]?.where).toEqual({
       element: "CTRL",
     });
+  });
+});
+
+describe("instanceFaults (#401)", () => {
+  it("carries the whole path for a card inside an instance, at the record's severity", () => {
+    expect(instanceFaults([record({ element: "X1.TBL" }, "error")], MAP)).toEqual([
+      { id: "X1", severity: "error", path: ["X1", "TBL"] },
+    ]);
+  });
+
+  it("reads the element the way the lift does, before or after it ran", () => {
+    const raw = record({ element: "x1.tbl" });
+    const lifted = liftRecordsToBlocks([raw], MAP);
+    expect(instanceFaults(lifted, MAP)).toEqual(instanceFaults([raw], MAP));
+    expect(instanceFaults([raw], MAP)[0]?.path).toEqual(["X1", "TBL"]);
+  });
+
+  it("adds nothing for a top-level card, which faultedBlocks already marks by id", () => {
+    expect(instanceFaults([record({ element: "CTRL" })], MAP)).toEqual([]);
+  });
+
+  it("adds nothing without a map, an element, or an element the map names", () => {
+    expect(instanceFaults([record({ element: "X1.TBL" })], undefined)).toEqual([]);
+    expect(instanceFaults([record({ net: "out" })], MAP)).toEqual([]);
+    expect(instanceFaults([record({ element: "VCAP" })], MAP)).toEqual([]);
   });
 });

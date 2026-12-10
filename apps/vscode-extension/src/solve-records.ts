@@ -31,7 +31,9 @@
  * The compile did, and its identity map (`RunRequest.provenance`, #70) is what crosses the gap.
  * {@link liftRecordsToBlocks} fills `where.blocks` from it, and from then on a solve record is
  * marked exactly as a compile record is: `diagnosticBlocks` reads `where.blocks`, the failure
- * carries the block, and `faultedBlocks` marks it at the record's own severity.
+ * carries the block, and `faultedBlocks` marks it at the record's own severity. A card inside a
+ * subcircuit instance is lifted to the instance, and its whole path goes to the canvas beside
+ * it (#401), so each level the user opens marks the block holding the fault.
  */
 import type { RunProvenance } from "@gensim/webview-protocol";
 
@@ -119,6 +121,13 @@ export function blockPathOfElement(
 /**
  * Each record with `where.blocks` filled from the run's map, where the map names its element.
  *
+ * The block named is the one **drawn on the top sheet**: the element's own block for a card at
+ * the top level, and the subcircuit instance holding it for a card inside one (#401). A path of
+ * `["X1", "TBL"]` names `X1`, a real drawn block that contains the fault, and never `TBL`: that
+ * id belongs to a block on the definition's body, and the same id may name a different block on
+ * the top sheet. The whole path still reaches the canvas, through {@link instanceFaults}, which is
+ * how the inner block is marked once the instance is opened.
+ *
  * A record is left exactly as it came when:
  *
  *  - it already names its blocks: the producer said, and that is better than a lookup;
@@ -127,10 +136,7 @@ export function blockPathOfElement(
  *  - the map does not name the element. An imported deck has no map at all, and contract rule 3
  *    says absence means "not known": the record is still a Problems entry naming its element,
  *    and nothing on the canvas is marked. Guessing the block from the name is what #70 removed,
- *    because `gsim-core` makes blocks `load` and `Rload` both the card `Rload`;
- *  - the element sits inside a subcircuit instance (a path of two or more ids). Its last id is a
- *    block on a subsheet, not on the sheet the canvas marks, and the same id may well name a
- *    different block on the top sheet. `signal-origins.ts` leaves `block` blank for the same case.
+ *    because `gsim-core` makes blocks `load` and `Rload` both the card `Rload`.
  */
 export function liftRecordsToBlocks(
   records: readonly Diagnostic[],
@@ -139,8 +145,40 @@ export function liftRecordsToBlocks(
   return records.map((record) => {
     const where = record.where;
     if (where?.element === undefined || where.blocks !== undefined) return record;
-    const path = blockPathOfElement(provenance, where.element);
-    if (path?.length !== 1) return record;
-    return { ...record, where: { ...where, blocks: path } };
+    const top = blockPathOfElement(provenance, where.element)?.[0];
+    if (top === undefined) return record;
+    return { ...record, where: { ...where, blocks: [top] } };
   });
+}
+
+/**
+ * The canvas marks for records about an element inside a subcircuit instance, each with the
+ * compile's whole identity path (#401).
+ *
+ * `faultedBlocks` already marks the instance on the top sheet, through the `where.blocks` that
+ * {@link liftRecordsToBlocks} gave the record. This adds what a block id alone cannot say: where
+ * inside the instance the fault is. The webview marks, at each level the user has opened, the
+ * block on that level that the path passes through, so `TBL` is marked inside `X1` and a `TBL`
+ * on the top sheet, or inside `X2`, is not.
+ *
+ * Only paths of two or more ids: a top-level card's path is its block id, which `faultedBlocks`
+ * has already sent.
+ */
+export function instanceFaults(
+  records: readonly Diagnostic[],
+  provenance: RunProvenance | null | undefined,
+): { id: string; severity: "error" | "warning"; path: string[] }[] {
+  const out: { id: string; severity: "error" | "warning"; path: string[] }[] = [];
+  for (const record of records) {
+    const element = record.where?.element;
+    if (element === undefined) continue;
+    const path = blockPathOfElement(provenance, element);
+    if (path === null || path.length < 2) continue;
+    out.push({
+      id: path[0] as string,
+      severity: record.severity === "warning" ? "warning" : "error",
+      path,
+    });
+  }
+  return out;
 }
