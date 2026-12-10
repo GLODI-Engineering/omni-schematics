@@ -31,7 +31,7 @@ import { diagnosticDetail, readDiagnostic } from "@gensim/webview-protocol";
 
 import { compileSchematic, initEngine } from "../engine/engine";
 import { getWebviewInit, postToHost } from "../ipc/vscode-host";
-import { detectAnalysisTypeFromNetlist } from "../netlist/detect-analysis-type";
+import { analysisOfNetlist } from "../netlist/analysis-card";
 import { runCodeBlocksFor } from "../netlist/run-code-blocks";
 import { publishCompilerNotes } from "../problems/compiler-notes";
 import { publishRunEvents } from "../problems/run-events";
@@ -444,15 +444,14 @@ async function runRequestFor(analysisId?: string): Promise<RunRequest | null> {
     return null;
   }
 
-  const settings = useSimSettingsStore.getState().settings;
   const ipc = useIpcStore.getState();
   let netlist: string;
   let codeBuild: CodeBuildPlan | null = null;
   let provenance: RunProvenance | null = null;
   let analysis: string;
-  // The window to run over. An imported deck has none of its own that this
-  // engine reads, so it keeps the store's; a compiled document brings its own.
-  let window = { tEnd: settings.tEnd, tStep: settings.tStep };
+  // The window to run over: the imported deck's own `.tran` card, or the sheet's declared
+  // analysis. Never the sim-settings store's, which nothing in the UI writes (#394).
+  let window: { tEnd: number; tStep: number } | null = null;
 
   // Compiled before the solver is touched, and this ordering is the point of
   // #158. The compiler is in the editor now, so a document that cannot
@@ -461,14 +460,20 @@ async function runRequestFor(analysisId?: string): Promise<RunRequest | null> {
   // and waiting to be told that the process has no compiler installed (#147's
   // failure, and the longest route to the shortest answer).
   if (importedNetlist) {
-    // File > Import SPICE netlist… — send the file verbatim.
+    // File > Import SPICE netlist… — send the file verbatim, over the window its own analysis
+    // card declares (#394).
     //
-    // One thing changed here with #159 and it is worth being plain about: the
-    // sidecar ran an imported deck through ngspice or Xyce, which honour the
-    // deck's own .TRAN/.AC/.DC cards. `general-simulator` takes its analysis
-    // from the command line, so those cards are *not* read and the editor's
-    // t_end/t_step govern the run. A deck whose language this engine does not
-    // speak is answered by the engine's own parse error.
+    // `general-simulator` reads no analysis card: it takes its mode and window from the command
+    // line. So the editor reads the card and passes what it says -- the run a SPICE user expects
+    // from the deck. This used to pass the sim-settings store's window instead, which nothing in
+    // the UI writes, so every imported deck ran 10 ms at 10 µs whatever its `.tran` said. A deck
+    // whose window cannot be read is refused, as #244 refuses a sheet. A deck whose language this
+    // engine does not speak is answered by the engine's own parse error.
+    const deck = analysisOfNetlist(importedNetlist);
+    if (!deck.ok) {
+      reportRunFailure("This deck does not say how long to run", deck.reason, "editor");
+      return null;
+    }
     ipc.appendOutput("── SPICE Netlist ──────────────────────────────────");
     ipc.appendOutput(`(imported netlist, ${importedNetlist.split("\n").length} lines)`);
     for (const line of importedNetlist.split("\n")) {
@@ -477,7 +482,14 @@ async function runRequestFor(analysisId?: string): Promise<RunRequest | null> {
     ipc.appendOutput("");
     ipc.setLastNetlist(importedNetlist);
     netlist = importedNetlist;
-    analysis = detectAnalysisTypeFromNetlist(importedNetlist);
+    analysis = deck.type;
+    if (deck.type === "TRAN") {
+      window = { tEnd: deck.tEnd, tStep: deck.tStep };
+      for (const note of deck.notes) {
+        ipc.appendOutput(`Note: ${note}`);
+        reportRunLine("editor", "info", note);
+      }
+    }
   } else {
     // The ordinary case: compile here, with the engine, and send the netlist.
     // Not this file's own older `generateNetlist()` — a separate, ngspice-only
@@ -532,7 +544,9 @@ async function runRequestFor(analysisId?: string): Promise<RunRequest | null> {
   return {
     mode: route.mode,
     netlist,
-    ...(route.mode === "transient" ? { tEnd: window.tEnd, tStep: window.tStep } : {}),
+    ...(route.mode === "transient" && window !== null
+      ? { tEnd: window.tEnd, tStep: window.tStep }
+      : {}),
     analysis: route.analysis,
     source: documentUri(),
     ...(codeBlocks.length > 0 ? { codeBlocks } : {}),
