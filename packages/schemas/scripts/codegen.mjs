@@ -528,7 +528,7 @@ export interface BlockMetadata {
     equation_template: string;
   };
   main_param?: string;
-  /** Port dimension signatures for FE-65 signal-dimension propagation. Keys are port ids (wildcards like 'in*' allowed); values are one of: '[N]' (literal dim), 'inherit', 'from(<portId>)', 'sum(<portPattern>)', 'partition(<portId>, <param>)', 'shape(<param>)', 'bus'. */
+  /** Port dimension signatures for FE-65 signal-dimension propagation. Keys are port ids (wildcards like 'in*' allowed); values are one of: '[N]' (literal dim), 'inherit', 'from(<portId>)', 'sum(<portPattern>)', 'partition(<portId>, <param>)', 'shape(<param>)', 'rows(<param>)' (the row count of a matrix parameter: a nested array gives its length, a flat array 1, anything else no width; gsim-core#96), 'bus'. */
   port_sigs?: Record<string, string>;
 }
 `;

@@ -397,7 +397,7 @@
                   1
                 ]
               ],
-              "doc": "Output matrix C; its row count sets the output-port count.",
+              "doc": "Output matrix C; its row count is the width of the one vector output y.",
               "id": "c",
               "type": "matrix"
             },
@@ -469,7 +469,7 @@
               1
             ]
           ],
-          "description": "Output matrix C; its row count sets the output-port count.",
+          "description": "Output matrix C; its row count is the width of the one vector output y.",
           "label": "C",
           "name": "c",
           "type": "matrix"
@@ -494,6 +494,10 @@
           "type": "number"
         }
       ],
+      "port_sigs": {
+        "in*": "[1]",
+        "out0": "rows(c)"
+      },
       "ports": {
         "inputs": [
           {
@@ -1502,7 +1506,7 @@
                   1
                 ]
               ],
-              "doc": "Output matrix C; its row count sets the output-port count.",
+              "doc": "Output matrix C; its row count is the width of the one vector output y.",
               "id": "c",
               "type": "matrix"
             },
@@ -1567,7 +1571,7 @@
               1
             ]
           ],
-          "description": "Output matrix C; its row count sets the output-port count.",
+          "description": "Output matrix C; its row count is the width of the one vector output y.",
           "label": "C",
           "name": "c",
           "type": "matrix"
@@ -1584,6 +1588,10 @@
           "type": "matrix"
         }
       ],
+      "port_sigs": {
+        "in*": "[1]",
+        "out0": "rows(c)"
+      },
       "ports": {
         "inputs": [
           {
@@ -9370,7 +9378,7 @@
           "params": [
             {
               "default": 1,
-              "doc": "Constant output value.",
+              "doc": "Constant output value: one number. A constant holds a single value; a vector constant waits for vector signals as a whole (#96), because a vector source obliges every block downstream to handle vectors.",
               "id": "value",
               "type": "number"
             }
@@ -9391,7 +9399,7 @@
       "params": [
         {
           "default": 1,
-          "description": "Constant output value.",
+          "description": "Constant output value: one number. A constant holds a single value; a vector constant waits for vector signals as a whole (#96), because a vector source obliges every block downstream to handle vectors.",
           "label": "Value",
           "name": "value",
           "type": "number"
