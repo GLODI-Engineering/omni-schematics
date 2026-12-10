@@ -260,6 +260,13 @@ function validateCrossFieldRules(metadata: BlockMetadata, source: string): void 
     if (!param) {
       throw new Error(`${source}: ${field}.count_from must reference an existing param`);
     }
+    // Counting columns is for a matrix, and only a matrix (#420).
+    if (metadata.ports?.[field]?.count_of === "columns") {
+      if (param.type !== "matrix") {
+        throw new Error(`${source}: ${field}.count_of columns must count a matrix param`);
+      }
+      continue;
+    }
     if (!countableTypes.includes(param.type)) {
       throw new Error(
         `${source}: ${field}.count_from must reference a string, vector, list, or integer param`,
