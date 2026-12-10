@@ -71,8 +71,10 @@ export function BusInspector({ block, busTypes, onChange }: BusInspectorProps) {
   return (
     <div className="bus-inspector" data-testid="bus-inspector">
       <div className="inspector-field" data-param-name="bus_type">
+        {/* The label text sits in a <span>, as in every other inspector field: that is
+            how the panel's fields are read by label (the e2e parameter sweep among them). */}
         <label className="inspector-label" htmlFor={typeId}>
-          Bus type
+          <span>Bus type</span>
         </label>
         <select
           id={typeId}
@@ -116,7 +118,7 @@ export function BusInspector({ block, busTypes, onChange }: BusInspectorProps) {
       {listParam ? (
         <fieldset className="inspector-field" data-param-name={listParam}>
           <legend className="inspector-label">
-            {listParam === "select" ? "Select" : "Assign"}
+            <span>{listParam === "select" ? "Select" : "Assign"}</span>
           </legend>
           {declared ? (
             declared.members.map((member) => {

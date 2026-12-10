@@ -168,3 +168,20 @@ describe("the parameter panel mounts it for a bus block (#367)", () => {
     expect(trim?.params.assign).toEqual(["i_l"]);
   });
 });
+
+describe("its fields read by label like every other inspector field (#449 e2e)", () => {
+  it("puts each parameter's label in the field's first <span>", () => {
+    const { container } = render(
+      <BusInspector
+        block={block("routing.bus_selector", { bus_type: "meas", select: [] })}
+        busTypes={[meas]}
+        onChange={vi.fn()}
+      />,
+    );
+    // The reading `tests/e2e/actions/schematic.ts`'s `shownParams` does.
+    const labels = [...container.querySelectorAll(".inspector-field")].map((field) =>
+      field.querySelector("span")?.textContent?.trim(),
+    );
+    expect(labels).toEqual(expect.arrayContaining(["Bus type", "Select"]));
+  });
+});
