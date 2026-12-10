@@ -260,6 +260,13 @@ function validateCrossFieldRules(metadata: BlockMetadata, source: string): void 
     if (!param) {
       throw new Error(`${source}: ${field}.count_from must reference an existing param`);
     }
+    // A bus type's members are counted through the string naming the type (#450).
+    if (metadata.ports?.[field]?.count_of === "bus_members") {
+      if (param.type !== "string") {
+        throw new Error(`${source}: ${field}.count_of bus_members must count a string param`);
+      }
+      continue;
+    }
     // Counting columns is for a matrix, and only a matrix (#420).
     if (metadata.ports?.[field]?.count_of === "columns") {
       if (param.type !== "matrix") {

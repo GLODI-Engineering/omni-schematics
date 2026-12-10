@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { registerBusTypesSource } from "../canvas/nodes/bus-types-source";
 
 import { netOf } from "../canvas/edges/junctions";
 import { SYMBOL_SCALE, getMetadataPortCenters } from "../canvas/nodes/port-hit-test";
@@ -923,3 +924,7 @@ export const useGraphStore = create<GraphStoreState>((set, get) => ({
     );
   },
 }));
+
+// The port resolver reads the document's bus types through this getter, at resolve time, so a
+// bus creator's member pins follow an edit to its type on the next render (#450).
+registerBusTypesSource(() => useGraphStore.getState().document.model.bus_types);
