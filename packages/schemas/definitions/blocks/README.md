@@ -39,6 +39,7 @@ ports:
   # optional:
   # variadic_inputs:
   #   count_from: signs           # param controlling input count
+  #   count_of: entries           # or `columns`, for a matrix param: one port per column
   #   template: { id: in, label: "", kind: ..., side: left, offset: 0 }
 
 params:

@@ -25,13 +25,37 @@
  */
 
 import type { BlockMetadata, BlockPort, ParamValue, PortKindDomain } from "../../model/types";
+import { parseMatrixLiteral } from "../../netlist/matrix-literal";
 
-/** How many ports a `count_from` param value implies. */
-export function variadicCount(value: ParamValue | undefined): number {
+/**
+ * How many ports a `count_from` param value implies.
+ *
+ * `count_of: "columns"` (#420) counts a matrix's columns: gsim-core's state-space blocks take one
+ * input per column of `b`, and counting its entries would give its rows. The column count is the
+ * first row's length; a flat array is one column, which is general-mna's shorthand for a
+ * single-input `b`. A matrix still being typed is a literal string, and is read as one.
+ */
+export function variadicCount(
+  value: ParamValue | undefined,
+  countOf: "entries" | "columns" = "entries",
+): number {
+  if (countOf === "columns") return columnCount(value);
   if (typeof value === "number") return Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
   if (typeof value === "string") return value.length;
   if (Array.isArray(value)) return value.length;
   return 0;
+}
+
+function columnCount(value: ParamValue | undefined): number {
+  let matrix: unknown = value;
+  if (typeof value === "string") {
+    const parsed = parseMatrixLiteral(value);
+    if (!parsed.ok) return 0;
+    matrix = parsed.value;
+  }
+  if (!Array.isArray(matrix) || matrix.length === 0) return 0;
+  const first = matrix[0];
+  return Array.isArray(first) ? first.length : 1;
 }
 
 function expand(
@@ -128,7 +152,7 @@ export function resolveBlockPorts(
 
   if (variadicIn) {
     const source = params[variadicIn.count_from];
-    const count = variadicCount(source);
+    const count = variadicCount(source, variadicIn.count_of);
     // A count of 0 (param absent, or an empty/0 value) leaves the static list alone
     // rather than silently deleting every port the type draws.
     if (count > 0) {
@@ -137,7 +161,7 @@ export function resolveBlockPorts(
   }
   if (variadicOut) {
     const source = params[variadicOut.count_from];
-    const count = variadicCount(source);
+    const count = variadicCount(source, variadicOut.count_of);
     if (count > 0) {
       outputs = merge(outputs, expand(variadicOut.template, count, bbox, source));
     }
@@ -184,7 +208,7 @@ export function resolveBlockBbox(
       const side = group.template.side ?? "left";
       const groupAxis = side === "left" || side === "right" ? "v" : "h";
       if (groupAxis !== axis) continue;
-      const count = variadicCount(params[group.count_from]);
+      const count = variadicCount(params[group.count_from], group.count_of);
       // Static ports on the same side share the extent.
       const statics = (group === variadicIn ? metadata.ports.inputs : metadata.ports.outputs)
         .filter((p) => (p.side ?? "left") === side)

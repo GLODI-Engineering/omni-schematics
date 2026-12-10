@@ -115,9 +115,13 @@ export type BlockMetadata = {
      */
     variadic_inputs?: {
       /**
-       * Name of the param that controls input count. The param must be of type string, vector, or integer.
+       * Name of the param that controls input count. The param must be of type string, vector, list or integer, or of type matrix when count_of is columns.
        */
       count_from: string;
+      /**
+       * What of the count_from param is counted. entries (the default): a string's characters, a vector's or list's elements, an integer's value. columns: a matrix's column count, its first row's length, where a flat array is one column (gsim-core's state-space blocks take one input per column of b).
+       */
+      count_of?: "entries" | "columns";
       template: Port;
     };
     /**
@@ -125,9 +129,13 @@ export type BlockMetadata = {
      */
     variadic_outputs?: {
       /**
-       * Name of the param that controls output count. The param must be of type string, vector, or integer.
+       * Name of the param that controls output count. The param must be of type string, vector, list or integer, or of type matrix when count_of is columns.
        */
       count_from: string;
+      /**
+       * What of the count_from param is counted. entries (the default): a string's characters, a vector's or list's elements, an integer's value. columns: a matrix's column count, its first row's length, where a flat array is one column (gsim-core's state-space blocks take one input per column of b).
+       */
+      count_of?: "entries" | "columns";
       template: Port;
     };
   };
@@ -158,7 +166,7 @@ export type BlockMetadata = {
      */
     state_count: number | "dynamic";
     /**
-     * Reference to the simulator-side equation template (resolved by the `packages/simulator/` lowering stage). Conventionally equals `name` and may contain multiple dotted segments, but is kept separate so a block can be renamed without breaking its template binding.
+     * Reference to the engine-side equation template (resolved by the engine's lowering stage). Conventionally equals `name` and may contain multiple dotted segments, but is kept separate so a block can be renamed without breaking its template binding.
      */
     equation_template: string;
   };
@@ -167,7 +175,7 @@ export type BlockMetadata = {
    */
   main_param?: string;
   /**
-   * Port dimension signatures for FE-65 signal-dimension propagation. Keys are port ids (wildcards like 'in*' allowed); values are one of: '[N]' (literal dim), 'inherit', 'from(<portId>)', 'sum(<portPattern>)', 'partition(<portId>, <param>)', 'shape(<param>)', 'bus'.
+   * Port dimension signatures for FE-65 signal-dimension propagation. Keys are port ids (wildcards like 'in*' allowed); values are one of: '[N]' (literal dim), 'inherit', 'from(<portId>)', 'sum(<portPattern>)', 'partition(<portId>, <param>)', 'shape(<param>)', 'rows(<param>)' (the row count of a matrix parameter: a nested array gives its length, a flat array 1, anything else no width; gsim-core#96), 'bus'.
    */
   port_sigs?: {
     [k: string]: string;
