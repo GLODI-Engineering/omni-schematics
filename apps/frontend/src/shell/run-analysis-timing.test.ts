@@ -16,7 +16,7 @@
 import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { triggerRunAnalysis } from "./run";
+import { triggerRun } from "./run";
 
 const mockRequestRun = vi.hoisted(() => vi.fn());
 vi.mock("./run-host", () => ({
@@ -108,7 +108,7 @@ describe("an analysis whose timing the editor cannot read", () => {
   it("a `t_end` written as an expression stops the run instead of borrowing the settings panel's", async () => {
     simulation = tran({ t_end: "{T_sim}" });
     await act(async () => {
-      await triggerRunAnalysis("tran");
+      await triggerRun("tran");
     });
     // The whole bug: this used to be called, with tEnd = the store's 10 ms.
     expect(mockRequestRun).not.toHaveBeenCalled();
@@ -119,7 +119,7 @@ describe("an analysis whose timing the editor cannot read", () => {
   it("a `t_end` written as a bare param reference is refused the same way", async () => {
     simulation = tran({ t_end: "T_sim" });
     await act(async () => {
-      await triggerRunAnalysis("tran");
+      await triggerRun("tran");
     });
     expect(mockRequestRun).not.toHaveBeenCalled();
     expect(reportedMessages()).toContain("t_end");
@@ -128,7 +128,7 @@ describe("an analysis whose timing the editor cannot read", () => {
   it("a `t_step` that is not a number is refused too, and named", async () => {
     simulation = tran({ t_step: "{T_sim / 100}" });
     await act(async () => {
-      await triggerRunAnalysis("tran");
+      await triggerRun("tran");
     });
     expect(mockRequestRun).not.toHaveBeenCalled();
     expect(reportedMessages()).toContain("t_step");
@@ -137,7 +137,7 @@ describe("an analysis whose timing the editor cannot read", () => {
   it("an analysis that does declare numbers runs, with exactly those numbers", async () => {
     simulation = tran({ t_end: 0.002, t_step: 2e-8 });
     await act(async () => {
-      await triggerRunAnalysis("tran");
+      await triggerRun("tran");
     });
     expect(mockRequestRun).toHaveBeenCalledTimes(1);
     expect(mockRequestRun.mock.calls[0][0]).toMatchObject({ tEnd: 0.002, tStep: 2e-8 });
@@ -148,7 +148,7 @@ describe("an analysis whose timing the editor cannot read", () => {
     // that could not be read. `stepForDocument`'s refinement (#193) stays.
     simulation = null;
     await act(async () => {
-      await triggerRunAnalysis("tran");
+      await triggerRun("tran");
     });
     expect(mockRequestRun).toHaveBeenCalledTimes(1);
     const request = mockRequestRun.mock.calls[0][0];
