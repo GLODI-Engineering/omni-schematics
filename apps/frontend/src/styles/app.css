@@ -4018,3 +4018,47 @@ textarea:focus-visible {
   padding: 0 2px;
   margin-left: -3px;
 }
+
+/* #367: the bus inspector. Members are chips; a selector's or an assignment's
+   members are one checkbox per line; a name the sheet does not declare is
+   marked in the theme's error colour. */
+.bus-inspector__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bus-inspector__chip {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--vscode-badge-background, #e5e7eb);
+  color: var(--vscode-badge-foreground, #111827);
+  font-family: var(--vscode-editor-font-family, ui-monospace, monospace);
+  font-size: 11px;
+}
+
+.bus-inspector fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bus-inspector__member {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--vscode-editor-font-family, ui-monospace, monospace);
+}
+
+.bus-inspector .inspector-hint {
+  color: var(--vscode-descriptionForeground, #6b7280);
+  font-size: 11px;
+}
+
+.bus-inspector .inspector-error {
+  color: var(--vscode-errorForeground, #b91c1c);
+  font-size: 11px;
+}

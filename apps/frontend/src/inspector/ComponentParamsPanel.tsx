@@ -5,6 +5,7 @@ import { supportsBlock } from "../library/simulator-compat";
 import type { Block, BlockMetadata, ParamValue } from "../model/types";
 import { paramValueFrom } from "../netlist/spice-number";
 import { useGraphStore, useLibraryStore, useUiStore } from "../store";
+import { BusInspector, isBusBlockType } from "./BusInspector";
 
 /**
  * One editable row. The engine's catalogue is the only source of parameters
@@ -283,8 +284,19 @@ export function ComponentParamsPanel({ blockId, onClose }: Props) {
             </p>
           ) : null}
 
-          {/* Catalog instance params (for non-device blocks like signal/control) */}
-          {metadata.params.length > 0 ? (
+          {/* A bus block's parameters name a bus type declared once per document and its
+              members, so they are picked from `model.bus_types`, not typed (#367). */}
+          {isBusBlockType(block.type) ? (
+            <section className="params-modal__section">
+              <h3 className="params-modal__group-label">Bus</h3>
+              <BusInspector
+                block={block}
+                busTypes={document.model.bus_types ?? []}
+                onChange={commitParam}
+              />
+            </section>
+          ) : metadata.params.length > 0 ? (
+            /* Catalog instance params (for non-device blocks like signal/control) */
             <section className="params-modal__section">
               <h3 className="params-modal__group-label">Instance parameters</h3>
               <div className="params-modal__grid">

@@ -6,6 +6,7 @@ import { scriptedSourceFor } from "../netlist/code-source";
 import { useResolvedParams } from "../params/readout";
 import { useGraphStore, useLibraryStore, useToastStore, useUiStore } from "../store";
 import { resolveModelAtPath } from "../store/model";
+import { BusInspector, isBusBlockType } from "./BusInspector";
 import { CodeBlockSource } from "./CodeBlockSource";
 import { FidelitySwap } from "./FidelitySwap";
 import { ParamExpressionInput } from "./ParamExpressionInput";
@@ -173,6 +174,7 @@ export function Inspector() {
   const modelParams = useGraphStore((state) => state.document.model.params);
   const catalog = useLibraryStore((state) => state.catalog);
   const subcktDefs = useGraphStore((state) => state.document.model.subckt_defs);
+  const busTypes = useGraphStore((state) => state.document.model.bus_types);
 
   const resolvedParams = useResolvedParams(modelParams);
   const selectedBlocks = blocks.filter((block) => selection.includes(block.id));
@@ -279,7 +281,15 @@ export function Inspector() {
           }}
         />
 
-        {metadata ? (
+        {/* A bus block's parameters name a declared bus type and its members, so they are
+            picked from `model.bus_types` rather than typed (#367). */}
+        {isBusBlockType(block.type) ? (
+          <BusInspector
+            block={block}
+            busTypes={busTypes ?? []}
+            onChange={(param, value) => commitParam([block.id], param, value)}
+          />
+        ) : metadata ? (
           metadata.params.map((param) =>
             renderEditor(
               [block.id],
