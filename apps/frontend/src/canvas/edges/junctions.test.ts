@@ -209,3 +209,24 @@ describe("a dot is only drawn within one electrical net", () => {
     expect(computeJunctions(wires)).toEqual([]);
   });
 });
+
+describe("a zero-length wire (#383)", () => {
+  // grouped_subsystem.gsim_sch: G1's lead tip lands exactly on V1's lower
+  // lead tip, so w_g1_v1 starts and ends at one point. Two leads meet there,
+  // a plain two-conductor connection, and it was drawn with a junction dot.
+  const tips = {
+    "G1:gnd": [100, 300] as Point,
+    "V1:n": [100, 300] as Point,
+    "X:p": [100, 400] as Point,
+  };
+
+  it("draws no dot where only its two pins meet", () => {
+    const wires = [wire("w_g1_v1", "G1:gnd", "V1:n", [])];
+    expect(computeJunctions(wires, endpoints(tips))).toEqual([]);
+  });
+
+  it("still dots the point when another wire also ends there", () => {
+    const wires = [wire("w_g1_v1", "G1:gnd", "V1:n", []), wire("w_x", "V1:n", "X:p", [])];
+    expect(computeJunctions(wires, endpoints(tips))).toEqual([{ x: 100, y: 300 }]);
+  });
+});
