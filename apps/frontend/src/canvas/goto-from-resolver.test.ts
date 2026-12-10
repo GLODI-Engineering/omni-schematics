@@ -132,4 +132,43 @@ describe("FE-57: goto-from-resolver", () => {
       expect((result as { error: string; candidates: string[] }).candidates).toContain("goto2");
     }
   });
+
+  // #411 / gsim-core#188: §10.1 has no nearest-wins. `local` tags are per level, so one tag used
+  // by a `local` pair at the top level and by another inside a subsystem is two pairs; only
+  // `scoped` and `global` reach other levels, and two Gotos a From can see is an error whatever
+  // their depth.
+  const TWO_LEVELS: ModelStub = {
+    blocks: [
+      { id: "sub-a", type: "hierarchy.subsystem.virtual", parentId: undefined },
+      { id: "goto-top", type: "routing.goto", params: { tag: "t", visibility: "local" } },
+      { id: "from-top", type: "routing.from", params: { tag: "t" } },
+      {
+        id: "goto-in",
+        type: "routing.goto",
+        params: { tag: "t", visibility: "local" },
+        parentId: "sub-a",
+      },
+      { id: "from-in", type: "routing.from", params: { tag: "t" }, parentId: "sub-a" },
+    ],
+  };
+
+  it("two local pairs with one tag at two levels each resolve to their own Goto (#411)", () => {
+    if (!resolveFrom) throw new Error("resolveFrom not available");
+    expect(resolveFrom("from-top", TWO_LEVELS)).toEqual({ id: "goto-top" });
+    expect(resolveFrom("from-in", TWO_LEVELS)).toEqual({ id: "goto-in" });
+  });
+
+  it("a Goto that reaches down from an outer level is not outranked by a nearer one (#411)", () => {
+    if (!resolveFrom) throw new Error("resolveFrom not available");
+    const model: ModelStub = {
+      blocks: TWO_LEVELS.blocks.map((b) =>
+        b.id === "goto-top" ? { ...b, params: { tag: "t", visibility: "scoped" } } : b,
+      ),
+    };
+    const inner = resolveFrom("from-in", model);
+    expect(inner).toMatchObject({ error: "ambiguous" });
+    if ("error" in inner) expect(inner.candidates?.sort()).toEqual(["goto-in", "goto-top"]);
+    // The top-level From sees only the top-level Goto: the inner one is `local` to sub-a.
+    expect(resolveFrom("from-top", model)).toEqual({ id: "goto-top" });
+  });
 });
