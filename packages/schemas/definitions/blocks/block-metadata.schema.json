@@ -140,13 +140,13 @@
           "properties": {
             "count_from": {
               "type": "string",
-              "description": "Name of the param that controls input count. The param must be of type string, vector, list or integer, or of type matrix when count_of is columns."
+              "description": "Name of the param that controls input count. The param must be of type string, vector, list or integer, of type matrix when count_of is columns, or of type string when count_of is bus_members."
             },
             "count_of": {
               "type": "string",
-              "enum": ["entries", "columns"],
+              "enum": ["entries", "columns", "bus_members"],
               "default": "entries",
-              "description": "What of the count_from param is counted. entries (the default): a string's characters, a vector's or list's elements, an integer's value. columns: a matrix's column count, its first row's length, where a flat array is one column (gsim-core's state-space blocks take one input per column of b)."
+              "description": "What of the count_from param is counted. entries (the default): a string's characters, a vector's or list's elements, an integer's value. columns: a matrix's column count, its first row's length, where a flat array is one column (gsim-core's state-space blocks take one input per column of b). bus_members: the count_from param is a string naming a bus type declared in the document's model.bus_types, and there is one port per member of that type, in declared order, labelled with the member's name; none when the name is empty or undeclared (gsim-core's routing.bus_creator, decision 0011)."
             },
             "template": {
               "$ref": "#/$defs/Port"
@@ -161,13 +161,13 @@
           "properties": {
             "count_from": {
               "type": "string",
-              "description": "Name of the param that controls output count. The param must be of type string, vector, list or integer, or of type matrix when count_of is columns."
+              "description": "Name of the param that controls output count. The param must be of type string, vector, list or integer, of type matrix when count_of is columns, or of type string when count_of is bus_members."
             },
             "count_of": {
               "type": "string",
-              "enum": ["entries", "columns"],
+              "enum": ["entries", "columns", "bus_members"],
               "default": "entries",
-              "description": "What of the count_from param is counted. entries (the default): a string's characters, a vector's or list's elements, an integer's value. columns: a matrix's column count, its first row's length, where a flat array is one column (gsim-core's state-space blocks take one input per column of b)."
+              "description": "What of the count_from param is counted. entries (the default): a string's characters, a vector's or list's elements, an integer's value. columns: a matrix's column count, its first row's length, where a flat array is one column (gsim-core's state-space blocks take one input per column of b). bus_members: the count_from param is a string naming a bus type declared in the document's model.bus_types, and there is one port per member of that type, in declared order, labelled with the member's name; none when the name is empty or undeclared (gsim-core's routing.bus_creator, decision 0011)."
             },
             "template": {
               "$ref": "#/$defs/Port"

@@ -370,16 +370,22 @@ export interface BlockPort {
 
 export interface VariadicInputs {
   count_from: string;
-  /** What of the param is counted: its entries (the default) or a matrix's columns. */
-  count_of?: "entries" | "columns";
+  /**
+   * What of the param is counted: its entries (the default), a matrix's columns, or the
+   * members of the bus type the (string) param names in model.bus_types.
+   */
+  count_of?: "entries" | "columns" | "bus_members";
   template: BlockPort;
 }
 
 /** Same shape as VariadicInputs, for output ports whose count comes from a param. */
 export interface VariadicOutputs {
   count_from: string;
-  /** What of the param is counted: its entries (the default) or a matrix's columns. */
-  count_of?: "entries" | "columns";
+  /**
+   * What of the param is counted: its entries (the default), a matrix's columns, or the
+   * members of the bus type the (string) param names in model.bus_types.
+   */
+  count_of?: "entries" | "columns" | "bus_members";
   template: BlockPort;
 }
 

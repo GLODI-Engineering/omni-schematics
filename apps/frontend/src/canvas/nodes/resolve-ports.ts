@@ -26,6 +26,7 @@
 
 import type { BlockMetadata, BlockPort, ParamValue, PortKindDomain } from "../../model/types";
 import { parseMatrixLiteral } from "../../netlist/matrix-literal";
+import { busTypeMembers } from "./bus-types-source";
 
 /**
  * How many ports a `count_from` param value implies.
@@ -37,9 +38,11 @@ import { parseMatrixLiteral } from "../../netlist/matrix-literal";
  */
 export function variadicCount(
   value: ParamValue | undefined,
-  countOf: "entries" | "columns" = "entries",
+  countOf: "entries" | "columns" | "bus_members" = "entries",
 ): number {
   if (countOf === "columns") return columnCount(value);
+  // #450: one port per member of the bus type the param names, from `model.bus_types`.
+  if (countOf === "bus_members") return busTypeMembers(value).length;
   if (typeof value === "number") return Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
   if (typeof value === "string") return value.length;
   if (Array.isArray(value)) return value.length;
@@ -56,6 +59,14 @@ function columnCount(value: ParamValue | undefined): number {
   if (!Array.isArray(matrix) || matrix.length === 0) return 0;
   const first = matrix[0];
   return Array.isArray(first) ? first.length : 1;
+}
+
+/** What an expanded group's labels come from: a bus type's member names, or the param itself. */
+function labelSource(
+  value: ParamValue | undefined,
+  countOf: "entries" | "columns" | "bus_members" | undefined,
+): ParamValue | undefined {
+  return countOf === "bus_members" ? busTypeMembers(value) : value;
 }
 
 function expand(
@@ -151,8 +162,8 @@ export function resolveBlockPorts(
   };
 
   if (variadicIn) {
-    const source = params[variadicIn.count_from];
-    const count = variadicCount(source, variadicIn.count_of);
+    const source = labelSource(params[variadicIn.count_from], variadicIn.count_of);
+    const count = variadicCount(params[variadicIn.count_from], variadicIn.count_of);
     // A count of 0 (param absent, or an empty/0 value) leaves the static list alone
     // rather than silently deleting every port the type draws.
     if (count > 0) {
@@ -160,8 +171,8 @@ export function resolveBlockPorts(
     }
   }
   if (variadicOut) {
-    const source = params[variadicOut.count_from];
-    const count = variadicCount(source, variadicOut.count_of);
+    const source = labelSource(params[variadicOut.count_from], variadicOut.count_of);
+    const count = variadicCount(params[variadicOut.count_from], variadicOut.count_of);
     if (count > 0) {
       outputs = merge(outputs, expand(variadicOut.template, count, bbox, source));
     }
