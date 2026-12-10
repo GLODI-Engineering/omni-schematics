@@ -589,6 +589,14 @@ Tags are partitioned by port-kind. The same tag string may exist for `signal` an
 
 A subsystem is a block whose `type` starts with `hierarchy.subsystem.` and whose `subsystem` field holds a nested Model object.
 
+A body is a whole model, so it may carry its own declarations. For a **virtual** subsystem (the only variant that compiles, §11.7), the compiler settles each one when it flattens the group (gsim-core#189, #197):
+
+- **`params` are local to the group.** Inside the group, a body parameter shadows a sheet parameter of the same name. Outside it, the parameter does not exist. Nested groups resolve level by level, and the innermost wins. A name a block reads that resolves at no level is `subsystem-bad-param`.
+- **`subckt_defs` and `code_build` are hoisted to the sheet.** A definition joins the top-level `subckt_defs[]`. A build step joins `code_build.steps` and keeps the group's plan-level `includes`, `defines`, `flags` and `libs`, so they still apply to exactly the steps they were written beside. A hoisted definition is a sheet definition: its body sees the sheet's parameters, not the group's. A hoisted define whose `from` names a parameter the group shadows is refused, because once hoisted it would read the sheet's value instead.
+- **An id clash is an error, never a rename.** A hoisted definition or build step whose id is already taken, by the sheet or by another group, is `subsystem-subckt-def-clash` or `subsystem-code-build-clash`, and the refusal names both owners.
+- **`bus_types` are hoisted too.** A virtual subsystem's body may declare `bus_types`. When the group is flattened they are hoisted into the document's one `model.bus_types` table, at any nesting depth. A name declared more than once with the same members in the same order (a `doc` difference is ignored) is one type and is kept once. The same name with different members, or with the same members in another order, is refused with `subsystem-bus-type-clash`, naming both owners. Nothing is renamed.
+- `subsystem-unsupported-content` applies only to a body `subckt_defs`, `code_build` or `bus_types` value that is not well-formed.
+
 ### 11.1 Subsystem block shape
 
 ```json
@@ -665,7 +673,12 @@ A practical convention (not enforced): id prefix matches the enclosing subsystem
 ]
 ```
 
-This makes the value of the parent's `Kp_outer` flow in as the child's `Kp` whenever a block inside the subsystem references `Kp`. Aliases are resolved before block-level expression evaluation.
+This makes the value of the parent's `Kp_outer` flow in as the child's `Kp` whenever a block inside the subsystem references `Kp`. Aliases are resolved before the body's own `params` (§11) and before block-level expression evaluation. `parent` is read in the enclosing scope: the sheet's parameters for a top-level group, the outer group's for a nested one.
+
+Two refusals belong to aliases:
+
+- an alias and a body parameter with one name, in one group, is `subsystem-param-clash`;
+- a `parent` that names nothing in the enclosing scope is `subsystem-bad-param`.
 
 ### 11.6 Breadcrumb navigation
 
@@ -673,7 +686,7 @@ The frontend renders a breadcrumb bar showing the current edit path (e.g. `RC Pl
 
 ### 11.7 Subcircuit definitions (`subckt_defs`) and composite components
 
-A **virtual subsystem** (§11.1, what Ctrl+G makes) is a grouping: since gsim-core#191 the compiler flattens it back into the sheet before anything else runs, splicing each declared port through to the wires on its boundary block, so it compiles and emits no card of its own. The other `hierarchy.subsystem.*` variants are still refused with `unknown-type`. A **subcircuit definition** is the hierarchy that is *instantiated*. It emits `.SUBCKT`/`X` cards, it is defined once and instantiated many times, and since gsim-core 0.10.0 it can offer its inner devices' values as parameters of its own — which is what makes it a *component* rather than a group of devices.
+A **virtual subsystem** (§11.1, what Ctrl+G makes) is a grouping: since gsim-core#191 the compiler flattens it back into the sheet before anything else runs, splicing each declared port through to the wires on its boundary block, so it compiles and emits no card of its own. Since gsim-core#189 the flattening also carries the group's own declarations: its `params` and `parent_param_aliases` (resolved in the group's scope, §11 and §11.5), and its `subckt_defs`, `code_build` and `bus_types` (hoisted to the sheet, §11). The other `hierarchy.subsystem.*` variants are still refused with `unknown-type`. A **subcircuit definition** is the hierarchy that is *instantiated*. It emits `.SUBCKT`/`X` cards, it is defined once and instantiated many times, and since gsim-core 0.10.0 it can offer its inner devices' values as parameters of its own — which is what makes it a *component* rather than a group of devices.
 
 A definition lives in the top-level `subckt_defs[]`, never on a block:
 
@@ -721,7 +734,7 @@ compile does with them, and that is a modelling choice rather than an error:
 | body lives in | the block itself, `block.subsystem` | `subckt_defs[]`, shared by every instance |
 | compiles to | nothing of its own: its contents are inlined into the sheet | one `.SUBCKT` card, and one `X` card per instance |
 | ports drawn from | `subsystem.ports[]`: inports left, outports right | the definition's `ports[]`: acausal left/right, causal along the bottom |
-| parameters | none (body `params` and `parent_param_aliases` are refused while non-empty, gsim-core#189) | promoted inner values, one set per instance |
+| parameters | the body's own `params`, local to the group, and `parent_param_aliases` (§11, §11.5; gsim-core#189) | promoted inner values, one set per instance |
 | drawn as | a plain box with its `label` inside, like any block | a box captioned "subcircuit" and the definition's name, over a ghosted preview of the body |
 
 So they already look different, and should: the composite's caption and preview say "this is
@@ -1164,7 +1177,9 @@ All have `paradigm = physical-network`, `domain = physical-electrical`.
 
 | Type | Ports |
 |---|---|
-| `physical-electrical.reference.ground` | `p` |
+| `physical-electrical.reference.ground` (canonical `routing.ground`) | `gnd` |
+
+A ground has exactly one port, `gnd`. Since gsim-core#204 a wire naming any other port on it is refused with `unknown-port`. It used to be ignored, which is how eleven of this repository's test sheets came to wire `GND.p` (#402).
 
 #### Transmission lines
 

@@ -3,8 +3,10 @@
  * Hold `tests/fixtures/l4-diagnostics/` to the upstream contract it is a copy of (#371).
  *
  * The directory is a byte-for-byte copy of `gsim-core`'s `docs/contract/fixtures/` and of the two
- * code registries (`gsim-core`'s `docs/contract/codes.json`, `general-simulator`'s
- * `docs/contract/solve-codes.json`). Until #371 the only record of where it came from was a commit
+ * producers' code registries: `gsim-core`'s `docs/contract/codes.json` (its build and compile
+ * codes) and `general-simulator`'s `docs/contract/solve-codes.json` (its solve, parse and io codes).
+ * Each producer generates its file from its own code, the vocabulary is their union, and no code
+ * is in both (gsim-core#207). Until #371 the only record of where it came from was a commit
  * written in a README, and nothing failed when the source moved: the copy went stale within a day,
  * and the editor was tested against two records the engine cannot produce. `UPSTREAM.json` now
  * pins each copied path to a commit, and this script compares.

@@ -222,11 +222,15 @@ describe("the records the copy was missing", () => {
 });
 
 /**
- * The code registries, copied beside the fixtures (#371): `gsim-core`'s `codes.json` is the whole
- * vocabulary, `general-simulator`'s `solve-codes.json` the part that engine owns. Nothing here
- * branches on a code (rule 4), so what is tested is that every declared code — including those
- * no fixture records yet, such as `non-finite-state` and the subsystem refusals — becomes an
- * entry with its own severity, and that the copied records and the copied vocabulary agree.
+ * The code registries, copied beside the fixtures (#371). Each producer publishes the codes it
+ * raises, generated from its own code: `gsim-core`'s `codes.json` holds its build and compile
+ * codes, and `general-simulator`'s `solve-codes.json` its solve, parse and io codes
+ * (gsim-core#207). The vocabulary is their union, and no code is in two files.
+ *
+ * Nothing here branches on a code (rule 4), so what is tested is that every declared code --
+ * including those no fixture records yet, such as `non-finite-state` and the subsystem refusals --
+ * becomes an entry with its own severity, and that the copied records and the copied vocabulary
+ * agree.
  */
 describe("every code the producers declare", () => {
   const REGISTRY = join(FIXTURES, "registry");
@@ -234,11 +238,18 @@ describe("every code the producers declare", () => {
     JSON.parse(readFileSync(join(REGISTRY, file), "utf8")) as {
       stages: Record<string, { codes: string[] }>;
     };
-  const vocabulary = registry("codes.json");
-  const solveOwned = registry("solve-codes.json");
-  const declared = Object.entries(vocabulary.stages).flatMap(([stage, { codes }]) =>
-    codes.map((code) => [stage, code] as const),
+  const producers = {
+    "codes.json": registry("codes.json"),
+    "solve-codes.json": registry("solve-codes.json"),
+  };
+  const declaredBy = Object.entries(producers).flatMap(([file, { stages }]) =>
+    Object.entries(stages).flatMap(([stage, { codes }]) =>
+      codes.map((code) => ({ file, stage, code })),
+    ),
   );
+  const declared = declaredBy.map(({ stage, code }) => [stage, code] as const);
+  const codesOf = (stage: string) =>
+    declaredBy.filter((entry) => entry.stage === stage).map((entry) => entry.code);
 
   it("includes the codes added since the copy was stale", () => {
     const codes = declared.map(([, code]) => code);
@@ -256,24 +267,34 @@ describe("every code the producers declare", () => {
         "subsystem-boundary-missing",
         "subsystem-unsupported-content",
         "subsystem-wire-crosses-boundary",
+        "subsystem-param-clash",
+        "subsystem-bad-param",
+        "subsystem-subckt-def-clash",
+        "subsystem-code-build-clash",
+        "subsystem-bus-type-clash",
+        "unknown-port",
       ]),
     );
   });
 
-  it("declares the engine's codes the same way the engine does", () => {
-    for (const [stage, { codes }] of Object.entries(solveOwned.stages)) {
-      expect([...(vocabulary.stages[stage]?.codes ?? [])].sort(), stage).toEqual([...codes].sort());
+  it("no code is declared by two producers", () => {
+    // One producer may list a code under two of its stages (`unknown-subckt-def` is a build and
+    // a compile refusal in gsim-core); two producers may not both claim it.
+    const files = new Map<string, Set<string>>();
+    for (const { file, code } of declaredBy) {
+      files.set(code, (files.get(code) ?? new Set()).add(file));
     }
+    const claimedTwice = [...files].filter(([, owners]) => owners.size > 1).map(([code]) => code);
+    expect(claimedTwice).toEqual([]);
   });
 
   it("covers every recorded fixture's code, except rule 4's deliberately unknown one", () => {
     for (const name of NAMES) {
       const record = fixture(name) as { stage: string; code: string };
-      const known = vocabulary.stages[record.stage]?.codes ?? [];
       if (name === "unknown-code-from-a-newer-producer") {
         expect(declared.map(([, code]) => code)).not.toContain(record.code);
       } else {
-        expect(known, name).toContain(record.code);
+        expect(codesOf(record.stage), name).toContain(record.code);
       }
     }
   });

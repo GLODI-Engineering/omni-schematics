@@ -39,11 +39,50 @@ describe("FE-65: dim-propagate", () => {
    * sheet nobody could draw.
    *
    * They are replaced below by what is true and worth guarding: propagation
-   * carries the declared width and does not invent one. The vector case is a
-   * real gap, filed as gsim-core#96 (a port cannot declare a width that depends
-   * on a parameter, so `state_space`'s `rows(c)` is inexpressible), and belongs
-   * back here as soon as a component can say it carries a vector.
+   * carries the declared width and does not invent one. A width that depends on
+   * a parameter became expressible with gsim-core#96: `control.state_space`
+   * declares its output `rows(c)`, and the tests after this one check it.
    */
+  it("gives a state-space output the width of C's rows, and carries it downstream (#413)", () => {
+    // `control.state_space` declares `out0: rows(c)` (gsim-core#96): one vector y, as wide as C
+    // has rows. A 3-row C is a [3] signal through the gain.
+    const model: PropagateModel = {
+      blocks: [
+        {
+          id: "ss",
+          type: "control.state_space",
+          params: { a: [[0]], b: [[1]], c: [[1], [2], [3]], d: [[0], [0], [0]] },
+        },
+        { id: "g1", type: "control.gain", params: { k: 2 } },
+      ],
+      wires: [
+        { id: "w1", from: { block: "ss", port: "out0" }, to: { block: "g1", port: "in" } },
+        { id: "w2", from: { block: "g1", port: "out" }, to: { block: "g1x", port: "in" } },
+      ],
+    };
+
+    const dims = expectDimMap(propagate(model));
+    expect(dims.get("w1")).toEqual([3]);
+    expect(dims.get("w2")).toEqual([3]);
+  });
+
+  it("counts a flat C as one row, as gsim-core does", () => {
+    const model: PropagateModel = {
+      blocks: [{ id: "ss", type: "control.state_space", params: { c: [1, 0] } }],
+      wires: [{ id: "w1", from: { block: "ss", port: "out0" }, to: { block: "x", port: "in" } }],
+    };
+    expect(expectDimMap(propagate(model)).get("w1")).toEqual([1]);
+  });
+
+  it("gives no width, rather than a guessed one, when C is missing", () => {
+    const model: PropagateModel = {
+      blocks: [{ id: "ss", type: "control.state_space", params: {} }],
+      wires: [{ id: "w1", from: { block: "ss", port: "out0" }, to: { block: "x", port: "in" } }],
+    };
+    const result = propagate(model);
+    expect(result instanceof Map && result.has("w1")).toBe(false);
+  });
+
   it("carries the declared width along a chain, and invents none", () => {
     const model: PropagateModel = {
       blocks: [

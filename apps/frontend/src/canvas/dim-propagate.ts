@@ -102,6 +102,18 @@ function shapeOf(value: unknown): Dim {
   return [1];
 }
 
+/**
+ * The width `rows(<param>)` gives a port, counted the way gsim-core's `PortSig::width_from_params`
+ * counts it: a matrix (an array of arrays) gives its row count, a flat array is one row, and
+ * anything else -- a missing parameter, an empty list, a number -- gives no width at all rather
+ * than a guessed one. `control.state_space`'s output is `rows(c)`: one vector `y` as wide as `C`
+ * has rows (gsim-core#96).
+ */
+function rowsOf(value: unknown): Dim | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  return Array.isArray(value[0]) ? [value.length] : [1];
+}
+
 // ---------------------------------------------------------------------------
 // Port sig resolution
 // ---------------------------------------------------------------------------
@@ -291,6 +303,18 @@ export function propagate(model: PropagateModel): PropagateResult {
         const literal = literalMatch[1];
         if (literal) {
           const dim = literal.split(",").map((s) => Number.parseInt(s.trim(), 10));
+          const portKey = `${block.id}:${portId}`;
+          portDims.set(portKey, dim);
+          const wireId = srcPortToWire.get(portKey);
+          if (wireId) wireDims.set(wireId, dim);
+        }
+      }
+
+      // rows(param)
+      const rowsMatch = sig.match(/^rows\((\w+)\)$/);
+      if (rowsMatch?.[1]) {
+        const dim = rowsOf(block.params?.[rowsMatch[1]]);
+        if (dim) {
           const portKey = `${block.id}:${portId}`;
           portDims.set(portKey, dim);
           const wireId = srcPortToWire.get(portKey);
