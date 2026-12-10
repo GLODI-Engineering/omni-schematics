@@ -2426,7 +2426,8 @@ textarea:focus-visible {
 }
 
 .gs-toolbar__overflow-item[aria-pressed="true"]::before {
-  content: "\2022 ";
+  /* The space after a CSS escape ends the escape and is eaten, so the gap is a no-break space. */
+  content: "\2022\00a0";
 }
 
 .gs-toolbar__overflow-item:disabled {
@@ -3983,4 +3984,12 @@ textarea:focus-visible {
 .canvas-node__fault:focus-visible {
   outline: 1px solid var(--vscode-focusBorder, #0078d4);
   outline-offset: 1px;
+}
+
+/* The arrow half of the split Run button (shell/RunAnalysisMenu.tsx, #393): narrow, and drawn
+ * against Run so the two read as one control. */
+.gs-toolbar__btn.main-toolbar__run-menu {
+  min-width: 14px;
+  padding: 0 2px;
+  margin-left: -3px;
 }
