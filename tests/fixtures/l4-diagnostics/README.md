@@ -5,10 +5,10 @@ Recorded diagnostics from **`gsim-core`'s own contract**, copied here byte for b
 | | |
 |---|---|
 | Fixtures | `GLODI-Engineering/gsim-core`, `docs/contract/fixtures/` |
-| Vocabulary | the union of `gsim-core`'s `docs/contract/codes.json` (build and compile codes) and `general-simulator`'s `docs/contract/solve-codes.json` (solve, parse and io codes), under `registry/`; no code is in both (gsim-core#207) |
+| Vocabulary | the union of `gsim-core`'s `docs/contract/codes.json` (build and compile codes) and `general-simulator`'s `docs/contract/solve-codes.json` (solve, parse, io and usage codes), under `registry/`; no code is in both (gsim-core#207) |
 | Contract | `docs/contract/l4-diagnostics.md` (gsim-core#155) |
 | Commits | in `UPSTREAM.json`, one per copied path |
-| `schema_version` | each codes file carries its own: `codes.json` 2 (gsim-core#207 took the engine's codes out of it), `solve-codes.json` 1 |
+| `schema_version` | each codes file carries its own: `codes.json` 2 (gsim-core#207 took the engine's codes out of it), `solve-codes.json` 1. Since general-simulator#226, `solve-codes.json` also has a `codes` map (code to `severity`, `stage` and `summary`) beside its `stages` lists, a `usage` stage for the command line's own refusals (`bad-value`, `incompatible-flags`, `missing-value`, `unknown-flag`), and one more `io` code, `unreadable-file` |
 
 ## Why they are copied and not fetched
 

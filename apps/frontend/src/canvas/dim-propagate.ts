@@ -3,7 +3,18 @@
  *
  * Resolves every signal-flow wire's dim from block port signatures.
  * Returns Map<wireId, dim> or a typed error.
+ *
+ * ## The engine reads the signatures (#421)
+ *
+ * A signature string (`rows(c)`, `partition(in, outputs)`, `[3]`) is parsed by the engine
+ * (`portSig`, gsim-core#203), not here. It answers with the form, the port and parameter the form
+ * names, and the width the block's own parameters give, or `null` when the form needs the wiring.
+ * This file keeps only the graph walk for those forms: `inherit`, `from`, `sum` and `partition`.
+ * Before #421 it had its own parser, and each form the engine added reached the overlay only when
+ * someone taught that second parser by hand.
  */
+
+import type { Engine } from "@gensim/gsim-wasm/compile";
 
 import { getPortSigs } from "../library/catalog-core";
 
@@ -82,43 +93,47 @@ function isAcausalWire(wire: ModelWire, blockMap: Map<string, ModelBlock>): bool
 }
 
 // ---------------------------------------------------------------------------
-// shape(param) helper
-// ---------------------------------------------------------------------------
-
-function shapeOf(value: unknown): Dim {
-  if (value === null || value === undefined) return [1];
-  if (typeof value === "number") return [1];
-  if (typeof value === "boolean") return [1];
-  if (typeof value === "string") return [1];
-  if (Array.isArray(value)) {
-    if (value.length === 0) return [0];
-    const first = value[0];
-    if (Array.isArray(first)) {
-      // matrix: rows × cols
-      return [value.length, (first as unknown[]).length];
-    }
-    return [value.length];
-  }
-  return [1];
-}
-
-/**
- * The width `rows(<param>)` gives a port, counted the way gsim-core's `PortSig::width_from_params`
- * counts it: a matrix (an array of arrays) gives its row count, a flat array is one row, and
- * anything else -- a missing parameter, an empty list, a number -- gives no width at all rather
- * than a guessed one. `control.state_space`'s output is `rows(c)`: one vector `y` as wide as `C`
- * has rows (gsim-core#96).
- */
-function rowsOf(value: unknown): Dim | null {
-  if (!Array.isArray(value) || value.length === 0) return null;
-  return Array.isArray(value[0]) ? [value.length] : [1];
-}
-
-// ---------------------------------------------------------------------------
 // Port sig resolution
 // ---------------------------------------------------------------------------
 
 type PortSigMap = Record<string, string>;
+
+/** One signature as the engine reads it: `portSig`'s answer (gsim-core#203). */
+export interface ResolvedSig {
+  sig: string;
+  /** The vocabulary's name for the form, or `null` for a string outside it. */
+  form: string | null;
+  /** The port the form refers to: `from(in)`'s `in`, `sum(in*)`'s `in*`. */
+  port?: string;
+  /** The parameter the form refers to: `partition(in, outputs)`'s `outputs`. */
+  param?: string;
+  /** The width the block's own parameters give, or `null` when the form needs the wiring. */
+  width: Dim | null;
+}
+
+type ResolvedSigMap = Record<string, ResolvedSig>;
+
+/**
+ * Every signature of one block, read by the engine against the block's parameters.
+ *
+ * Asked once per block per `propagate` rather than per pass: the answer depends only on the
+ * block. A signature the engine cannot read (malformed parameters) is left out, which leaves
+ * its port unresolved: a dimension is never guessed.
+ */
+function resolveBlockSigs(engine: Engine, block: ModelBlock): ResolvedSigMap | null {
+  const sigs = resolvePortSigs(block.type);
+  if (!sigs) return null;
+  const params = JSON.stringify(block.params ?? {});
+  const out: ResolvedSigMap = {};
+  for (const [key, sig] of Object.entries(sigs)) {
+    try {
+      out[key] = JSON.parse(engine.portSig(sig, params)) as ResolvedSig;
+    } catch {
+      // Left unresolved, as above.
+    }
+  }
+  return out;
+}
 
 /**
  * Look up port signatures for a block type.
@@ -210,25 +225,31 @@ const BUILTIN_PORT_SIGS: Record<string, PortSigMap> = {
 // Port id pattern matching (for variadic 'in*', 'out*' patterns)
 // ---------------------------------------------------------------------------
 
-function matchPortSig(portId: string, sigs: PortSigMap): string | null {
+function matchPortSig(portId: string, sigs: ResolvedSigMap): ResolvedSig | null {
+  const key = matchPortKey(portId, sigs);
+  return key === null ? null : (sigs[key] ?? null);
+}
+
+/** The `port_sigs` key that covers `portId`: itself, or a wildcard like `in*`. */
+function matchPortKey(portId: string, sigs: ResolvedSigMap): string | null {
   // Exact match first
-  if (portId in sigs) return sigs[portId] ?? null;
+  if (portId in sigs) return portId;
   // Wildcard prefix match: 'in*' matches 'in0', 'in1', 'in_0', etc.
   for (const pattern of Object.keys(sigs)) {
-    if (pattern.endsWith("*")) {
-      const prefix = pattern.slice(0, -1);
-      if (portId.startsWith(prefix)) return sigs[pattern] ?? null;
-    }
+    if (pattern.endsWith("*") && portId.startsWith(pattern.slice(0, -1))) return pattern;
   }
   return null;
 }
 
 /** Get all port ids from a block's sigs that match a wildcard pattern */
-function matchingPortIds(pattern: string, _sigs: PortSigMap, actualPortIds: string[]): string[] {
+function matchingPortIds(pattern: string, actualPortIds: string[]): string[] {
   if (!pattern.endsWith("*")) return actualPortIds.filter((id) => id === pattern);
   const prefix = pattern.slice(0, -1);
   return actualPortIds.filter((id) => id.startsWith(prefix));
 }
+
+/** The forms whose width comes from the wiring, which is what the walk below resolves. */
+const WIRING_FORMS = new Set(["inherit", "from", "sum", "partition"]);
 
 // ---------------------------------------------------------------------------
 // Dim equality
@@ -253,8 +274,16 @@ function dimsEqual(a: Dim, b: Dim): boolean {
  * be resolved, or a PropagateError if there is a mismatch, unresolvable
  * wire, or algebraic loop.
  */
-export function propagate(model: PropagateModel): PropagateResult {
+export function propagate(model: PropagateModel, engine: Engine | null): PropagateResult {
   const blockMap = new Map(model.blocks.map((b) => [b.id, b]));
+  // Without the engine no signature can be read, so nothing is known. An empty answer, not a
+  // guessed one: the overlay draws no dims until the engine is in the page.
+  if (engine === null) return new Map();
+  const blockSigs = new Map<string, ResolvedSigMap | null>();
+  for (const block of model.blocks) {
+    if (!isAcausalBlock(block)) blockSigs.set(block.id, resolveBlockSigs(engine, block));
+  }
+  const sigsOf = (block: ModelBlock) => blockSigs.get(block.id) ?? null;
 
   // Build adjacency: which wires connect to which ports
   // sourcePort(blockId, portId) -> wireId (from side)
@@ -289,7 +318,7 @@ export function propagate(model: PropagateModel): PropagateResult {
   // -- Pass 1: resolve constant sources (shape(param)) and literal dims --
   for (const block of model.blocks) {
     if (isAcausalBlock(block)) continue;
-    const sigs = resolvePortSigs(block.type);
+    const sigs = sigsOf(block);
     if (!sigs) continue;
 
     const outPorts = blockOutputPorts.get(block.id) ?? [];
@@ -297,43 +326,12 @@ export function propagate(model: PropagateModel): PropagateResult {
       const sig = matchPortSig(portId, sigs);
       if (!sig) continue;
 
-      // Literal dim: e.g. "[1]" or "[3]"
-      const literalMatch = sig.match(/^\[(\d+(?:,\s*\d+)*)\]$/);
-      if (literalMatch) {
-        const literal = literalMatch[1];
-        if (literal) {
-          const dim = literal.split(",").map((s) => Number.parseInt(s.trim(), 10));
-          const portKey = `${block.id}:${portId}`;
-          portDims.set(portKey, dim);
-          const wireId = srcPortToWire.get(portKey);
-          if (wireId) wireDims.set(wireId, dim);
-        }
-      }
-
-      // rows(param)
-      const rowsMatch = sig.match(/^rows\((\w+)\)$/);
-      if (rowsMatch?.[1]) {
-        const dim = rowsOf(block.params?.[rowsMatch[1]]);
-        if (dim) {
-          const portKey = `${block.id}:${portId}`;
-          portDims.set(portKey, dim);
-          const wireId = srcPortToWire.get(portKey);
-          if (wireId) wireDims.set(wireId, dim);
-        }
-      }
-
-      // shape(param)
-      const shapeMatch = sig.match(/^shape\((\w+)\)$/);
-      if (shapeMatch) {
-        const paramName = shapeMatch[1];
-        if (paramName) {
-          const paramValue = block.params?.[paramName];
-          const dim = shapeOf(paramValue);
-          const portKey = `${block.id}:${portId}`;
-          portDims.set(portKey, dim);
-          const wireId = srcPortToWire.get(portKey);
-          if (wireId) wireDims.set(wireId, dim);
-        }
+      // A width the block's own parameters give: a literal (`[3]`), `shape(value)`, `rows(c)`.
+      if (sig.width) {
+        const portKey = `${block.id}:${portId}`;
+        portDims.set(portKey, sig.width);
+        const wireId = srcPortToWire.get(portKey);
+        if (wireId) wireDims.set(wireId, sig.width);
       }
     }
   }
@@ -345,7 +343,7 @@ export function propagate(model: PropagateModel): PropagateResult {
 
     for (const block of model.blocks) {
       if (isAcausalBlock(block)) continue;
-      const sigs = resolvePortSigs(block.type);
+      const sigs = sigsOf(block);
       if (!sigs) continue;
 
       // Step A: resolve input port dims from connected wires
@@ -361,7 +359,7 @@ export function propagate(model: PropagateModel): PropagateResult {
         const sig = matchPortSig(portId, sigs);
         if (!sig) continue;
 
-        if (sig === "inherit") {
+        if (sig.form === "inherit") {
           portDims.set(portKey, dim);
           changed = true;
         }
@@ -377,12 +375,11 @@ export function propagate(model: PropagateModel): PropagateResult {
         if (!sig) continue;
 
         // from(portId) - output inherits from a named input port
-        const fromMatch = sig.match(/^from\((\w+)\)$/);
-        if (fromMatch) {
-          const srcPortId = fromMatch[1];
+        if (sig.form === "from") {
+          const srcPortId = sig.port;
           if (!srcPortId) continue;
           // Check if this is a signal_specification block with hard constraint
-          const specDim = getSignalSpecDim(block, srcPortId, sigs);
+          const specDim = getSignalSpecDim(block);
           if (specDim) {
             portDims.set(portKey, specDim);
             const wireId = srcPortToWire.get(portKey);
@@ -402,12 +399,11 @@ export function propagate(model: PropagateModel): PropagateResult {
         }
 
         // sum(in*) - output dim = sum of all matching input port dims
-        const sumMatch = sig.match(/^sum\((\w+\*?)\)$/);
-        if (sumMatch) {
-          const pattern = sumMatch[1];
+        if (sig.form === "sum") {
+          const pattern = sig.port;
           if (!pattern) continue;
           const allInPorts = blockInputPorts.get(block.id) ?? [];
-          const matchedPorts = matchingPortIds(pattern, sigs, allInPorts);
+          const matchedPorts = matchingPortIds(pattern, allInPorts);
           if (matchedPorts.length === 0) {
             // No inputs connected yet
             portDims.set(portKey, [0]);
@@ -433,18 +429,16 @@ export function propagate(model: PropagateModel): PropagateResult {
         }
 
         // partition(in, param) - output dims partition the input dim
-        const partitionMatch = sig.match(/^partition\((\w+),\s*(\w+)\)$/);
-        if (partitionMatch) {
-          const srcPortId = partitionMatch[1];
-          const paramName = partitionMatch[2];
+        if (sig.form === "partition") {
+          const srcPortId = sig.port;
+          const paramName = sig.param;
           if (!srcPortId || !paramName) continue;
           const srcPortKey = `${block.id}:${srcPortId}`;
           const srcDim = portDims.get(srcPortKey);
           if (srcDim) {
             // Determine which index in partition this port corresponds to
-            const outSig = matchPortSig(portId, sigs);
-            const patternKey = Object.keys(sigs).find((k) => k.endsWith("*") && outSig === sigs[k]);
-            if (patternKey) {
+            const patternKey = matchPortKey(portId, sigs);
+            if (patternKey?.endsWith("*")) {
               const prefix = patternKey.slice(0, -1);
               const idx = Number.parseInt(portId.slice(prefix.length), 10);
               const partitionParam = block.params?.[paramName];
@@ -479,20 +473,14 @@ export function propagate(model: PropagateModel): PropagateResult {
   const unresolvedOutPorts: string[] = [];
   for (const block of model.blocks) {
     if (isAcausalBlock(block)) continue;
-    const sigs = resolvePortSigs(block.type);
+    const sigs = sigsOf(block);
     if (!sigs) continue;
     const outPorts = blockOutputPorts.get(block.id) ?? [];
     for (const portId of outPorts) {
       const portKey = `${block.id}:${portId}`;
       if (!portDims.has(portKey)) {
         const sig = matchPortSig(portId, sigs);
-        if (
-          sig &&
-          (sig === "inherit" ||
-            sig.startsWith("from(") ||
-            sig.startsWith("sum(") ||
-            sig.startsWith("partition("))
-        ) {
+        if (sig?.form && WIRING_FORMS.has(sig.form)) {
           unresolvedOutPorts.push(portKey);
         }
       }
@@ -503,6 +491,7 @@ export function propagate(model: PropagateModel): PropagateResult {
     // Try to detect a cycle by following dependencies
     const cycle = detectCycle(
       model,
+      sigsOf,
       blockMap,
       srcPortToWire,
       sinkPortToWire,
@@ -548,7 +537,7 @@ export function propagate(model: PropagateModel): PropagateResult {
 // signal_specification hard constraint
 // ---------------------------------------------------------------------------
 
-function getSignalSpecDim(block: ModelBlock, _fromPortId: string, _sigs: PortSigMap): Dim | null {
+function getSignalSpecDim(block: ModelBlock): Dim | null {
   if (
     block.type === "signal-flow.attributes.signal_specification" ||
     block.type === "signal_flow.attributes.signal_specification"
@@ -587,6 +576,7 @@ function isAcausalBlock(block: ModelBlock): boolean {
  */
 function detectCycle(
   model: PropagateModel,
+  sigsOf: (block: ModelBlock) => ResolvedSigMap | null,
   _blockMap: Map<string, ModelBlock>,
   _srcPortToWire: Map<string, string>,
   sinkPortToWire: Map<string, string>,
@@ -598,7 +588,7 @@ function detectCycle(
 
   for (const block of model.blocks) {
     if (isAcausalBlock(block)) continue;
-    const sigs = resolvePortSigs(block.type);
+    const sigs = sigsOf(block);
     if (!sigs) continue;
 
     // For each output port, find its dependencies
@@ -609,9 +599,8 @@ function detectCycle(
 
       const deps: string[] = [];
 
-      const fromMatch = sig.match(/^from\((\w+)\)$/);
-      if (fromMatch) {
-        const srcPortId = fromMatch[1];
+      if (sig.form === "from") {
+        const srcPortId = sig.port;
         if (!srcPortId) continue;
         // This output depends on the input port srcPortId
         // which depends on the wire connected to it
@@ -619,20 +608,18 @@ function detectCycle(
         deps.push(srcPortKey);
       }
 
-      const sumMatch = sig.match(/^sum\((\w+\*?)\)$/);
-      if (sumMatch) {
-        const pattern = sumMatch[1];
+      if (sig.form === "sum") {
+        const pattern = sig.port;
         if (!pattern) continue;
         const inPorts = blockInputPorts.get(block.id) ?? [];
-        const matched = matchingPortIds(pattern, sigs, inPorts);
+        const matched = matchingPortIds(pattern, inPorts);
         for (const pid of matched) {
           deps.push(`${block.id}:${pid}`);
         }
       }
 
-      const partitionMatch = sig.match(/^partition\((\w+),/);
-      if (partitionMatch) {
-        const srcPortId = partitionMatch[1];
+      if (sig.form === "partition") {
+        const srcPortId = sig.port;
         if (!srcPortId) continue;
         deps.push(`${block.id}:${srcPortId}`);
       }

@@ -6,6 +6,8 @@
  */
 
 import { useMemo } from "react";
+
+import { useParamEngine } from "../params/readout";
 import type { PropagateModel } from "./dim-propagate";
 import { propagate } from "./dim-propagate";
 import type { Probe } from "./probes";
@@ -50,7 +52,10 @@ interface CanvasOverlayProps {
  */
 export function CanvasOverlay({ showDimLabels, blocks, wires }: CanvasOverlayProps) {
   const model = useMemo(() => ({ blocks, wires }), [blocks, wires]);
-  const dimResult = useMemo(() => propagate(model), [model]);
+  // The engine reads the port signatures (#421); until it is in the page there are no dims, and
+  // its arrival re-renders this through the same subscription the inspector's readout uses.
+  const engine = useParamEngine();
+  const dimResult = useMemo(() => propagate(model, engine), [model, engine]);
 
   if (!showDimLabels || !(dimResult instanceof Map) || dimResult.size === 0) {
     return null;

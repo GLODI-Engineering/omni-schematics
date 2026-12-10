@@ -1,5 +1,22 @@
-import { describe, expect, it } from "vitest";
-import { type PropagateModel, propagate } from "./dim-propagate";
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import type { Engine } from "@gensim/gsim-wasm/compile";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { initEngine } from "../engine/engine";
+import { type PropagateModel, propagate as propagateWith } from "./dim-propagate";
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const WASM = join(REPO_ROOT, "packages", "gsim-wasm", "pkg", "gsim_wasm_bg.wasm");
+
+// The engine reads every signature (#421); these tests walk the graph it describes.
+let engine: Engine;
+beforeAll(async () => {
+  engine = await initEngine(new Uint8Array(readFileSync(WASM)));
+});
+const propagate = (model: PropagateModel) => propagateWith(model, engine);
 
 function expectDimMap(result: ReturnType<typeof propagate>): Map<string, number[]> {
   expect(result instanceof Map).toBe(true);
@@ -164,5 +181,15 @@ describe("FE-65: dim-propagate", () => {
     const cycleText = result.cycle.join(" ");
     expect(cycleText).toContain("g1");
     expect(cycleText).toContain("g2");
+  });
+});
+
+describe("without the engine (#421)", () => {
+  it("knows no dims rather than guessing them", () => {
+    const model: PropagateModel = {
+      blocks: [{ id: "c1", type: "signal-flow.source.constant", params: { value: [1, 2, 3] } }],
+      wires: [],
+    };
+    expect(propagateWith(model, null)).toEqual(new Map());
   });
 });
