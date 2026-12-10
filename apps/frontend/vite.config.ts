@@ -61,9 +61,6 @@ export default defineConfig({
       // "src/inspector/BusInspector.test.tsx", // FE-64 implemented
       "src/inspector/FidelitySwap.test.tsx",
       // ParamExpressionInput.test.tsx and ParamTable.test.tsx enabled for FE-60
-      // "src/inspector/SelectorInspector.test.tsx", // FE-64 implemented
-      // "src/inspector/SignalSpecInspector.test.tsx", // FE-66 implemented
-      // "src/inspector/UnitConversionInspector.test.tsx", // FE-66 implemented
       // library — FE-62 through FE-66
       "src/library/fidelity-swap.test.ts",
       // file — FE-63
