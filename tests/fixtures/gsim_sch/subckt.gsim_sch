@@ -142,10 +142,7 @@
             "id": "w_rc",
             "from": { "block": "Rin", "port": "n" },
             "to": { "block": "Cout", "port": "p" },
-            "waypoints": [
-              [96, 32],
-              [160, 32]
-            ],
+            "waypoints": [],
             "pinned": false,
             "net": null,
             "kind": "physical-electrical",

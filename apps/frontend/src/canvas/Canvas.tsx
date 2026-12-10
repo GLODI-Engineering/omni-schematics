@@ -458,7 +458,12 @@ function CanvasSurface() {
     const state = useGraphStore.getState();
     const catalogNow = useLibraryStore.getState().catalog;
     const subcktDefs = activeSubcktDefsFromStore();
-    const bounds = schematicBounds(state.document.model.blocks, state.document.model.wires, (b) =>
+    // The level on screen, not the top sheet: framing the top sheet's bounds inside an opened
+    // subcircuit put its body under the breadcrumb and cut its top edge off (#426).
+    const level =
+      resolveModelAtPath(state.document.model, useUiStore.getState().hierarchyPath) ??
+      state.document.model;
+    const bounds = schematicBounds(level.blocks, level.wires, (b) =>
       resolveBlockMetadata(b, catalogNow, subcktDefs),
     );
     if (bounds) {
@@ -467,6 +472,19 @@ function CanvasSurface() {
       fitView();
     }
   }, [fitBounds, fitView]);
+
+  // Opening a level, or going back up, frames what that level draws (#426). Its blocks sit in
+  // their own coordinates, so the viewport the previous level left could show none of them, or
+  // half of one under the breadcrumb. Not on mount: the top sheet keeps the view it opens with.
+  // A frame later, so the new level's nodes are measured first.
+  const levelKey = hierarchyPath.join("\u0000");
+  const shownLevel = useRef(levelKey);
+  useEffect(() => {
+    if (shownLevel.current === levelKey) return;
+    shownLevel.current = levelKey;
+    const frame = requestAnimationFrame(() => fitSchematic());
+    return () => cancelAnimationFrame(frame);
+  }, [levelKey, fitSchematic]);
 
   // Expose the real ReactFlow zoom/fit API on window so App.tsx's
   // module-level handleAction (outside the ReactFlowProvider tree, so it
