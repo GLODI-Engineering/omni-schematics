@@ -4,7 +4,7 @@ import manifest from "./engine-catalog.json";
 
 /**
  * Every value `PortKindDomain` admits.
- * Source: `packages/schemas/generated/typescript/block-metadata.schema.d.ts`.
+ * Source: `PortKindDomain` in `packages/schemas/generated/typescript/index.ts`.
  */
 const VALID_PORT_DOMAINS = new Set([
   "signal",
