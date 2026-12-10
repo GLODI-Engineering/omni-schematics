@@ -20,6 +20,11 @@ import type { CodeBlockFailure } from "./code-block-failure";
 export interface BlockFault {
   id: string;
   severity: "error" | "warning";
+  /**
+   * The compile's identity path, outermost first, for a fault inside a subcircuit instance
+   * (#401). `id` is then its first entry, the instance drawn on the top sheet.
+   */
+  path?: string[];
 }
 
 /** The parts of `RunRequest.codeBlocks` this needs — structural, so the protocol is not imported. */

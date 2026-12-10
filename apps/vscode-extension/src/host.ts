@@ -48,6 +48,7 @@ import { type LevelledChannel, createRunOutputChannel, writeRunOutput } from "./
 import { describePrune, runsToPrune } from "./run-retention";
 import { runSimulation } from "./run-simulation";
 import { SamplesReadError, readSamplesRanges } from "./samples-read";
+import { instanceFaults } from "./solve-records";
 import { buildSolverEnvironment } from "./solver-environment";
 import { resolveSolver } from "./solver-path";
 import {
@@ -747,7 +748,12 @@ export class GsimHost implements vscode.Disposable {
     // how the previous run's marks are cleared when this run is clean.
     this.broadcast({
       type: "gsim/codeBlockFaults",
-      blocks: this.problems?.faultsIn(transcript, request.codeBlocks ?? [], records) ?? [],
+      blocks: [
+        ...(this.problems?.faultsIn(transcript, request.codeBlocks ?? [], records) ?? []),
+        // A fault inside a subcircuit instance, with its whole path, so the instance's own
+        // blocks are marked once it is opened (#401).
+        ...instanceFaults(records, request.provenance),
+      ],
     });
 
     if (result.ok) {

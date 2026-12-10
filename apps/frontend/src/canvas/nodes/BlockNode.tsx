@@ -2,7 +2,8 @@ import { memo } from "react";
 import { Handle, type NodeProps, Position } from "reactflow";
 
 import { showProblems } from "../../shell/show-problems";
-import { useFaultStore } from "../../store/faults";
+import { useGraphStore, useUiStore } from "../../store";
+import { faultsAtLevel, useFaultStore } from "../../store/faults";
 import type { FlowBlockData } from "../derive-flow-state";
 import { isSubcktInstance } from "../subckt-metadata";
 import { BlockSymbol } from "./BlockSymbol";
@@ -11,9 +12,17 @@ import { resolveBlockBbox } from "./resolve-ports";
 
 function BlockNodeImpl({ data, selected }: NodeProps<FlowBlockData>) {
   const metadata = data.metadata;
-  // What the last run found fault with (#256). Subscribed per block and by id, so that a run
-  // that marks one block of forty re-renders one node.
-  const fault = useFaultStore((state) => state.faults[data.block.id]);
+  // What the last run found fault with (#256), on the level the user has open (#401): the block
+  // here that holds a fault, or is one. Each selector returns a primitive or a value that
+  // changes only with a run or a navigation, so a run that marks one block of forty still
+  // re-renders one node, and an edit re-renders none.
+  const faultEntries = useFaultStore((state) => state.entries);
+  const levelPath = useUiStore((state) => state.hierarchyPath);
+  const fault = useGraphStore((state) =>
+    faultEntries.length === 0
+      ? undefined
+      : faultsAtLevel(faultEntries, state.document.model, levelPath)[data.block.id],
+  );
   if (data.block.type === "routing.junction") {
     return (
       <div className="canvas-node canvas-node--junction" data-block-id={data.block.id}>
