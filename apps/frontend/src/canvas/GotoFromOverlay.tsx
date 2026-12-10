@@ -1,4 +1,4 @@
-import { resolveFrom } from "./goto-from-resolver";
+import { type RoutingWire, resolveFrom } from "./goto-from-resolver";
 
 type Pos = [number, number];
 
@@ -8,11 +8,13 @@ type OverlayBlock = {
   parentId?: string;
   params?: { tag?: string; visibility?: "local" | "scoped" | "global" };
   position?: Pos;
+  domain?: string;
 };
 
 export interface GotoFromOverlayProps {
   selectedGotoId: string;
-  model: { blocks: OverlayBlock[] };
+  /** With the wires, so a From binds only a Goto of its own port-kind (#418). */
+  model: { blocks: OverlayBlock[]; wires?: RoutingWire[] };
 }
 
 function center(p?: Pos): Pos {
