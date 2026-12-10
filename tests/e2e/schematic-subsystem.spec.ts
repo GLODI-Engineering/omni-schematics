@@ -95,6 +95,42 @@ test.describe("navigating", () => {
     expect(types).toContain(CAPACITOR);
   });
 
+  /**
+   * Grouping replaces the boxed blocks with the subsystem and selects it. The rubber band's
+   * group-drag box used to stay up, redrawn around the subsystem and on top of it, tinting it
+   * (#385). React Flow drops that box whenever anything else replaces the selection it was drawn
+   * for -- a click on a node, a click on the pane, its own delete -- and Ctrl+G, which deletes the
+   * boxed blocks, did not. So the first press on the new block reached the box, not the block.
+   */
+  test("the selection box goes with the blocks grouped out of it", async ({ appPage }) => {
+    const sheet = new SchematicPage(appPage);
+    await sheet.add(RESISTOR, 0.3, 0.35);
+    await sheet.add(CAPACITOR, 0.55, 0.35);
+    await sheet.marqueeSelect(
+      await sheet.canvasPoint(0.1, 0.1),
+      await sheet.canvasPoint(0.75, 0.65),
+    );
+    // The rubber band leaves its group-drag box up, as React Flow means it to...
+    const box = appPage.locator(".react-flow__nodesselection-rect");
+    await expect(box).toHaveCount(1);
+    const subsystem = await sheet.groupSelection();
+
+    // ...until something else replaces the selection it was drawn for.
+    await expect(box).toHaveCount(0);
+    expect(await sheet.selection()).toEqual([subsystem.id]);
+
+    // And a press in the middle of the block reaches the block, not something drawn over it.
+    const node = sheet.canvas.locator(`[data-block-id="${subsystem.id}"]`);
+    const reached = await node.evaluate((element) => {
+      const r = element.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return top ? element.contains(top) : false;
+    });
+    expect(reached).toBe(true);
+    await sheet.selectBlock(subsystem);
+    expect(await sheet.selection()).toEqual([subsystem.id]);
+  });
+
   test("and coming back out shows the subsystem again", async ({ appPage }) => {
     const sheet = new SchematicPage(appPage);
     await sheet.add(RESISTOR, 0.3, 0.35);

@@ -819,24 +819,26 @@ export class SchematicPage {
     await this.probe.press("Control+V");
   }
 
-  /** Click a block to select it. */
   /**
    * Select a block, and make sure it really is the selected one.
    *
-   * The click alone is not enough to trust. With the inspector open it
-   * covers part of the canvas, so a block underneath it receives nothing and
-   * the previous selection stands — after which `setParam` happily writes to
+   * Opening the inspector narrows the canvas, and a block that was near the
+   * right edge is then drawn under the rail, clipped out of sight. A person
+   * does not click the inspector to reach it: they put the rail away, or
+   * bring the sheet into view, and then click the block. So does this —
+   * clicking at the block's position regardless once sent the press into the
+   * inspector, the previous selection stood, and `setParam` wrote to
    * whichever block *was* selected. That is how a signal-flow PLL ended up
    * with three integrators at `1/s` and a fourth left at the default
-   * `1/(s+1)`: one write went to a block that had already been set, and the
-   * intended block was never touched. Nothing failed; the sheet was simply
-   * wrong, and a low-pass sat where an integrator belonged.
+   * `1/(s+1)`, with nothing failing (#385).
    *
-   * So: click, check, and if the selection did not take, get the block into
+   * Then: click, check, and if the selection did not take, get the block into
    * clear space and try once more before giving up loudly.
    */
   async selectBlock(ref: BlockRef): Promise<void> {
     const id = idOf(ref);
+    if (!(await this.isInView(id))) await this.closeInspector();
+    if (!(await this.isInView(id))) await this.fitView();
     await this.probe.click(this.canvas.locator(`[data-block-id="${id}"]`));
     if (await this.isSelected(id)) return;
 
@@ -860,6 +862,30 @@ export class SchematicPage {
         ),
       ].map((el) => el.getAttribute("data-block-id") ?? ""),
     );
+  }
+
+  /**
+   * Whether the middle of a block, where a click on it lands, is inside the
+   * canvas as it is drawn now rather than clipped under a panel beside it.
+   */
+  private async isInView(id: string): Promise<boolean> {
+    return this.page.evaluate((block) => {
+      const canvas = document.querySelector(".react-flow")?.getBoundingClientRect();
+      const node = document
+        .querySelector(".react-flow")
+        ?.querySelector(`[data-block-id="${block}"]`)
+        ?.getBoundingClientRect();
+      if (!canvas || !node) return false;
+      const margin = 12;
+      const x = node.x + node.width / 2;
+      const y = node.y + node.height / 2;
+      return (
+        x > canvas.left + margin &&
+        x < canvas.right - margin &&
+        y > canvas.top + margin &&
+        y < canvas.bottom - margin
+      );
+    }, id);
   }
 
   private async isSelected(id: string): Promise<boolean> {
