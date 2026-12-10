@@ -960,6 +960,10 @@ function handleAction(actionId: string, event?: KeyboardEvent): void {
       // #333: the listener for this existed and nothing dispatched it.
       globalThis.dispatchEvent(new CustomEvent("gensim:open-model-params"));
       break;
+    case "simulate.bus-types":
+      // #367: the sheet's bus types, which every bus block names.
+      globalThis.dispatchEvent(new CustomEvent("gensim:open-bus-types"));
+      break;
     case "simulate.refresh-model-refs":
       useToastStore.getState().pushToast("Model-reference blocks refreshed.");
       break;

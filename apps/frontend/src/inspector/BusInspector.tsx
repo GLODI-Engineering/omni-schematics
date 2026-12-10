@@ -95,6 +95,13 @@ export function BusInspector({ block, busTypes, onChange }: BusInspectorProps) {
         {busTypes.length === 0 ? (
           <span className="inspector-hint">This sheet declares no bus type yet.</span>
         ) : null}
+        <button
+          type="button"
+          className="bus-inspector__edit-types"
+          onClick={() => globalThis.dispatchEvent(new CustomEvent("gensim:open-bus-types"))}
+        >
+          Edit bus types…
+        </button>
         {typeName !== "" && !declared ? (
           <span className="inspector-error" role="alert">
             No bus type named &ldquo;{typeName}&rdquo; is declared on this sheet.

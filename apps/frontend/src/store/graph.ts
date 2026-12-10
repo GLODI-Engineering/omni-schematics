@@ -36,7 +36,7 @@ import {
   diffHasChanges,
 } from "./graph-diff";
 import { useLibraryStore } from "./library";
-import { resolveModelAtPath, resolveModelTargetAtPath, syncAncestorSubsystemPorts } from "./model";
+import { resolveModelTargetAtPath, syncAncestorSubsystemPorts } from "./model";
 import { useUiStore } from "./ui";
 
 function invariantInteger(value: number, label: string): void {
@@ -525,6 +525,18 @@ export interface GraphStoreState {
   setModelParams: (
     params: Array<{ name: string; value: ParamValue; unit?: string; doc?: string }>,
   ) => void;
+  /**
+   * The sheet's bus types (gsim-core decision 0011, #367), declared once per document.
+   *
+   * `renamed` carries a rename made in the same edit: every bus block whose `bus_type` names
+   * the old name, subsystem bodies included, follows it, so renaming a type does not leave
+   * the blocks that use it pointing at a name nothing declares. An empty list removes the
+   * section rather than storing `"bus_types": []`.
+   */
+  setBusTypes: (
+    types: Array<{ name: string; members: string[]; doc?: string }>,
+    renamed?: { from: string; to: string },
+  ) => void;
   deleteAnnotations: (ids: string[]) => void;
   setSimulation: (simulation: Simulation) => void;
   swapFidelity: (blockId: string, newFidelity: string) => SwapResult;
@@ -838,6 +850,28 @@ export const useGraphStore = create<GraphStoreState>((set, get) => ({
     set((state) =>
       withDocumentMutation(state, (document) => {
         document.model.params = structuredClone(params) as typeof document.model.params;
+      }),
+    );
+  },
+  setBusTypes: (types, renamed) => {
+    set((state) =>
+      withDocumentMutation(state, (document) => {
+        if (types.length === 0) {
+          const { bus_types: _removed, ...rest } = document.model;
+          document.model = rest as typeof document.model;
+        } else {
+          document.model.bus_types = structuredClone(types);
+        }
+        if (!renamed || renamed.from === renamed.to) return;
+        const follow = (blocks: typeof document.model.blocks) => {
+          for (const block of blocks) {
+            if (block.type.startsWith("routing.bus_") && block.params.bus_type === renamed.from) {
+              block.params = { ...block.params, bus_type: renamed.to };
+            }
+            if (block.subsystem?.blocks) follow(block.subsystem.blocks);
+          }
+        };
+        follow(document.model.blocks);
       }),
     );
   },

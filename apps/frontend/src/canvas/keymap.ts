@@ -402,6 +402,14 @@ export const keyBindings: KeyBinding[] = [
     contexts: ["global"],
   },
   {
+    id: "simulate.bus-types",
+    // #367: a bus type is declared once per sheet and named by every bus block, so it needs a
+    // sheet-level editor beside the .PARAM table. Palette-only, like `simulate.params`.
+    label: "Open the Bus Types",
+    chord: "",
+    contexts: ["global"],
+  },
+  {
     id: "simulate.refresh-model-refs",
     label: "Refresh model-reference blocks",
     chord: "Ctrl+K",
