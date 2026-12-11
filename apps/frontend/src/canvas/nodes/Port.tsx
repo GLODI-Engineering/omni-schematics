@@ -132,6 +132,16 @@ function TerminalMarker({
  * of the lead on the side the lead leaves by, which is also where a reader
  * expects it.
  */
+/**
+ * How far above the lead a left or right port's name sits (its baseline), #379.
+ *
+ * The incoming wire's arrowhead ends at the lead tip and is 16 units tall, 8 either side of
+ * the wire. At a baseline of 5 the name's lower half ran into the arrowhead's upper half,
+ * so a wired input read "in" with an arrow through its "1". At 10 the name's descenders
+ * clear the arrowhead's top edge.
+ */
+export const LABEL_LIFT = 10;
+
 function portLabelAnchor(side: PortSide | undefined): {
   x: number;
   y: number;
@@ -139,13 +149,13 @@ function portLabelAnchor(side: PortSide | undefined): {
 } {
   switch (side) {
     case "right":
-      return { x: STUB_LEN + 4, y: -5, textAnchor: "start" };
+      return { x: STUB_LEN + 4, y: -LABEL_LIFT, textAnchor: "start" };
     case "top":
       return { x: 5, y: -STUB_LEN - 5, textAnchor: "start" };
     case "bottom":
       return { x: 5, y: STUB_LEN + 12, textAnchor: "start" };
     default:
-      return { x: -STUB_LEN - 4, y: -5, textAnchor: "end" };
+      return { x: -STUB_LEN - 4, y: -LABEL_LIFT, textAnchor: "end" };
   }
 }
 
