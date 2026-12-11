@@ -9,8 +9,15 @@ import { faultsAtLevel, useFaultStore } from "../../store/faults";
 import type { FlowBlockData } from "../derive-flow-state";
 import { isSubcktInstance } from "../subckt-metadata";
 import { BlockSymbol } from "./BlockSymbol";
-import { SYMBOL_SCALE, getMetadataPortCenters } from "./port-hit-test";
-import { resolveBlockBbox } from "./resolve-ports";
+import { getMetadataPortCenters } from "./port-hit-test";
+
+/** The ReactFlow side of a handle, from the side its lead leaves by. */
+const HANDLE_POSITION = {
+  left: Position.Left,
+  right: Position.Right,
+  top: Position.Top,
+  bottom: Position.Bottom,
+} as const;
 
 /**
  * A block whose type the library does not have (#126).
@@ -133,12 +140,6 @@ function BlockNodeImpl({ data, selected }: NodeProps<FlowBlockData>) {
     );
   }
 
-  const [symbolWidth, symbolHeight] = resolveBlockBbox(metadata, data.block.params);
-  // Display width (after SYMBOL_SCALE); swaps for 90/270 rotation.
-  const width =
-    (data.block.rotation === 90 || data.block.rotation === 270 ? symbolHeight : symbolWidth) *
-    SYMBOL_SCALE;
-
   // Port center is in model/flow coordinates. We use it directly as the CSS
   // offset from the node div origin (no padding bias).  The SVG inside BlockSymbol
   // now has padding=0 so the SVG origin == the block's model position, and the
@@ -147,18 +148,18 @@ function BlockNodeImpl({ data, selected }: NodeProps<FlowBlockData>) {
   const handles = getMetadataPortCenters(data.block, metadata).map((port) => {
     const relX = port.stubTip.x - data.block.position[0];
     const relY = port.stubTip.y - data.block.position[1];
-    const side =
-      Math.abs(relX) <= 1
-        ? Position.Left
-        : Math.abs(relX - width) <= 1
-          ? Position.Right
-          : Math.abs(relY) <= 1
-            ? Position.Top
-            : Position.Bottom;
+    // The side the lead leaves by, after rotation and mirroring (#473). This used to be
+    // guessed from where the tip sat against the body's edges, but a tip is a lead's length
+    // outside the body, so every lead fell through to `Bottom`.
+    const side = HANDLE_POSITION[port.rotatedSide];
+    // ReactFlow reads a right handle's point off its box's right edge and a bottom one's off
+    // its bottom edge, so a 1x1 box at the tip would report a point one unit past it. Those
+    // two sides start one unit short. (A 0x0 box is not an answer: ReactFlow then has no
+    // bounds for the handle and draws the wire from the node's centre.)
     return {
       id: port.id,
-      left: relX,
-      top: relY,
+      left: port.rotatedSide === "right" ? relX - 1 : relX,
+      top: port.rotatedSide === "bottom" ? relY - 1 : relY,
       position: side,
     };
   });
@@ -222,13 +223,8 @@ function BlockNodeImpl({ data, selected }: NodeProps<FlowBlockData>) {
               height: 1,
               // ReactFlow's own .react-flow__handle CSS sets min-width/min-height: 5px,
               // which silently overrides the 1x1 size above (min-* always wins over a
-              // smaller explicit width/height). For a Position.Top/Bottom handle, the
-              // matching .react-flow__handle-top/-bottom class only compensates
-              // horizontally (transform: translate(-50%, 0)) — nothing shifts the box
-              // back up after its height balloons to the forced 5px — so ReactFlow's
-              // own connection point (the rendered box's centre) ended up ~2.5px below
-              // `top`, not on it: wires visibly missed the port on the Y axis. Pinning
-              // min-width/min-height to match width/height here removes that floor.
+              // smaller explicit width/height), so its connection point drifted off
+              // `left`/`top`. Pinning min-width/min-height to match removes that floor.
               minWidth: 1,
               minHeight: 1,
               border: 0,
