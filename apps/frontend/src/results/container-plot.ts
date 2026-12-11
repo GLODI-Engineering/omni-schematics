@@ -38,9 +38,10 @@ import { useIpcStore } from "../store/ipc";
 import { useWaveformStore } from "../store/waveform";
 import { populateWaveformViewer } from "../waveform/populate";
 import type { SignalRef, WaveformSignal } from "../waveform/types";
+import type { RecordedOrigin } from "./document";
 import type { SamplesReadTarget } from "./samples-host";
 import { ContainerSource, type SamplesSignal, hostFetcher } from "./samples-source";
-import { type SignalOriginIndex, indexProvenance, originFieldsOf } from "./signal-origins";
+import { indexProvenance, originFieldsOf } from "./signal-origins";
 
 /** Open containers, by the sim id their signals are cached under. */
 const sources = new Map<string, ContainerSource>();
@@ -53,7 +54,32 @@ const sources = new Map<string, ContainerSource>();
  * alone, and again on every window the chart asks for afterwards — a zoom re-caches the signals
  * and must not drop the block they came from. Evicted with the source it belongs to.
  */
-const originIndexes = new Map<string, SignalOriginIndex>();
+const originIndexes = new Map<string, OriginLookup>();
+
+/** What a signal's details say about where it came from, by name. */
+type OriginLookup = (name: string) => Pick<SignalDetail, "block" | "port" | "origins">;
+
+/**
+ * The lookup for one run: through the compile's map when the caller has it (a fresh run), else
+ * through what the result document recorded (a result opened from the Explorer, #360). `null`
+ * when there is neither, so a run with no answer adds no key at all.
+ */
+function originLookup(
+  provenance: RunProvenance | undefined,
+  recorded: ReadonlyMap<string, RecordedOrigin> | undefined,
+): OriginLookup | null {
+  const index = indexProvenance(provenance);
+  if (index) return (name) => originFieldsOf(index, name);
+  if (recorded && recorded.size > 0) {
+    return (name) => {
+      const entry = recorded.get(name);
+      if (!entry) return {};
+      const port = entry.port === undefined ? {} : { port: entry.port };
+      return { block: entry.block, ...port, origins: [{ blocks: [entry.block], ...port }] };
+    };
+  }
+  return null;
+}
 
 /** The last window asked of each run, so a redraw does not refetch it. */
 const lastWindow = new Map<string, string>();
@@ -193,14 +219,14 @@ function unitOf(signal: SamplesSignal): string {
  * this is the one place the two meet. `originFieldsOf` adds nothing at all for a name it cannot
  * resolve, so a run with no map (an imported `.cir`) produces exactly the details it did before.
  */
-function detailsOf(signals: SamplesSignal[], origins: SignalOriginIndex | null): SignalDetail[] {
+function detailsOf(signals: SamplesSignal[], origins: OriginLookup | null): SignalDetail[] {
   return signals.map((signal) => ({
     name: signal.name,
     analysis: signal.analysis || "transient",
     quantity: quantityOf(signal),
     unit: unitOf(signal),
     domain: "time",
-    ...originFieldsOf(origins, signal.name),
+    ...(origins ? origins(signal.name) : {}),
   }));
 }
 
@@ -265,13 +291,18 @@ export async function plotContainer(options: {
    * The compiler's document-to-netlist map for this run, when the caller has one.
    *
    * A finished run does: it rode back on the reply. A `.gsim_sim_result` opened from the
-   * Explorer does not — nothing compiled, and the document does not record the map — so its
-   * signals keep their names and claim no component, which is what the output contract requires
-   * of a displayer with no L0.
+   * Explorer does not, because nothing compiled. It passes `recorded` instead: the block and
+   * port the host resolved when it wrote the document (#360). A signal the document names no
+   * block for keeps its name and claims no component.
    */
   provenance?: RunProvenance;
+  /**
+   * What the result document recorded about each signal's block, for a result opened with no
+   * compile behind it (#360). Ignored when `provenance` is given: the map is the fuller answer.
+   */
+  recorded?: ReadonlyMap<string, RecordedOrigin>;
 }): Promise<ContainerPlotReport> {
-  const { simId, target, maxPoints, provenance } = options;
+  const { simId, target, maxPoints, provenance, recorded } = options;
 
   const source = await ContainerSource.open(hostFetcher(target));
   sources.get(simId)?.close();
@@ -280,7 +311,7 @@ export async function plotContainer(options: {
   sources.delete(simId);
   sources.set(simId, source);
   lastWindow.delete(simId);
-  const origins = indexProvenance(provenance);
+  const origins = originLookup(provenance, recorded);
   originIndexes.delete(simId);
   if (origins) originIndexes.set(simId, origins);
   evictOldSources();
@@ -356,7 +387,7 @@ async function loadWindow(
 
   names.forEach((name, index) => {
     const meta = byName.get(name);
-    const where = originFieldsOf(origins, name);
+    const where = origins ? origins(name) : {};
     const signal: WaveformSignal = {
       simId,
       name,

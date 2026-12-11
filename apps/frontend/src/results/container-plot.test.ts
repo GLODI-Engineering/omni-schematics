@@ -112,6 +112,47 @@ async function plot(provenance?: RunProvenance) {
   });
 }
 
+describe("plotting a result opened from the Explorer (#360)", () => {
+  // Nothing compiled, so there is no map; the document's own `block`/`port` is the answer.
+  const recorded = new Map([
+    ["V(n_out)", { block: "cap", port: "p1" }],
+    ["I(v1)", { block: "v1" }],
+  ]);
+
+  it("tells each signal's detail the block its record names, and claims none for the rest", async () => {
+    await plotContainer({ simId: "run-1", target: { path: FIXTURE }, maxPoints: 64, recorded });
+    const details = useIpcStore.getState().lastManifest?.details ?? [];
+    const byName = new Map(details.map((detail) => [detail.name, detail]));
+
+    expect(byName.get("V(n_out)")).toMatchObject({ block: "cap", port: "p1" });
+    expect(byName.get("I(v1)")?.block).toBe("v1");
+    expect(byName.get("I(v1)")?.port).toBeUndefined();
+    expect(byName.get("V(n_in)")).not.toHaveProperty("block");
+    expect(byName.get("V(n_in)")).not.toHaveProperty("origins");
+  });
+
+  it("keeps the block on the cached signal after a second window", async () => {
+    const { requestContainerWindow } = await import("./container-plot");
+    await plotContainer({ simId: "run-1", target: { path: FIXTURE }, maxPoints: 64, recorded });
+    await requestContainerWindow([{ simId: "run-1", signalName: "V(n_out)" }], null, 16);
+    const signal = useWaveformStore.getState().signalCache.get("run-1::V(n_out)");
+    expect(signal?.blockId).toBe("cap");
+    expect(signal?.portId).toBe("p1");
+  });
+
+  it("prefers the compile's map when a caller has both", async () => {
+    await plotContainer({
+      simId: "run-1",
+      target: { path: FIXTURE },
+      maxPoints: 64,
+      provenance: PROVENANCE,
+      recorded: new Map([["I(v1)", { block: "stale" }]]),
+    });
+    const details = useIpcStore.getState().lastManifest?.details ?? [];
+    expect(details.find((detail) => detail.name === "I(v1)")?.block).toBe("v1");
+  });
+});
+
 describe("plotting a run that carries the compiler's map", () => {
   it("tells each signal's detail which block and port it came from", async () => {
     const report = await plot(PROVENANCE);

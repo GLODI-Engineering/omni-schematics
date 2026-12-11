@@ -175,7 +175,15 @@ await step("the solver writes a complete result", async () => {
       const m = JSON.parse(readFileSync(join(dir, manifest), "utf8"));
       if (m.data?.kind !== "samples") throw new Error(`manifest says kind=${m.data?.kind}`);
       const signals = m.signals?.length ?? m.data?.signals?.length ?? 0;
-      return `${d}: ${bytes.toLocaleString()} bytes, analysis ${m.run?.analysis}, ${signals} signals`;
+      // #360: the host resolves each signal against the compile's map and records the block,
+      // so the result resolves the same way when it is opened later from the Explorer.
+      const withBlock = (m.signals ?? []).filter((s) => typeof s.block === "string" && s.block);
+      if (withBlock.length === 0) throw new Error("no signal in the result records its block");
+      const sample = withBlock
+        .slice(0, 3)
+        .map((s) => `${s.name}→${s.block}${s.port ? `.${s.port}` : ""}`)
+        .join(", ");
+      return `${d}: ${bytes.toLocaleString()} bytes, analysis ${m.run?.analysis}, ${signals} signals, ${withBlock.length} with a block (${sample})`;
     }
   }
   throw new Error(`no complete run appeared under ${runsRoot} within 180s`);

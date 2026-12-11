@@ -76,6 +76,26 @@ describe("buildManifest", () => {
     expect(validateGsimSimResultDocument(manifest)).toBe(true);
   });
 
+  it("writes a signal's block and port when it has them, and never an empty one (#360)", () => {
+    const manifest = buildManifest({
+      ...request,
+      signals: [
+        { name: "V(out)", unit: "", block: "cap", port: "p1" },
+        { name: "I(L1)", unit: "", block: "L1" },
+        { name: "V(mid)", unit: "", block: "", port: "p1" },
+        { name: "V(x)", unit: "", port: "p1" },
+      ],
+    });
+    expect(manifest.signals).toEqual([
+      { name: "V(out)", unit: "", block: "cap", port: "p1" },
+      { name: "I(L1)", unit: "", block: "L1" },
+      // An empty block is the placeholder #70 removed, and a port with no block names nothing.
+      { name: "V(mid)", unit: "" },
+      { name: "V(x)", unit: "" },
+    ]);
+    expect(validateGsimSimResultDocument(manifest)).toBe(true);
+  });
+
   it("stamps a creation time, and lets one be given", () => {
     expect(buildManifest(request).run.created).toBe("2026-11-25T12:00:00.000Z");
     const now = buildManifest({ ...request, created: undefined }).run.created;

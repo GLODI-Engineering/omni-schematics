@@ -73,6 +73,30 @@ export interface ExternalResult {
   /** `data.path`, relative to the document. */
   samplesPath: string;
   layout: GsimSimResultFigureLayout[];
+  /**
+   * The block (and port) each signal's record names, by signal name (#360). Only the signals
+   * that name one are here; the run wrote nothing for the rest, and nothing is invented.
+   */
+  recorded: Map<string, RecordedOrigin>;
+}
+
+/** Where a signal's record says it came from. */
+export interface RecordedOrigin {
+  block: string;
+  port?: string;
+}
+
+function recordedOrigins(doc: GsimSimResultDocument): Map<string, RecordedOrigin> {
+  const recorded = new Map<string, RecordedOrigin>();
+  for (const signal of doc.signals) {
+    // An empty string is the placeholder #70 removed, not a block.
+    if (!signal.block) continue;
+    recorded.set(signal.name, {
+      block: signal.block,
+      ...(signal.port ? { port: signal.port } : {}),
+    });
+  }
+  return recorded;
 }
 
 /** One parsed document: either its samples or where they are. */
@@ -96,6 +120,7 @@ export function readGsimSimResult(text: string, simId?: string): ParsedResult {
         run: doc.run,
         samplesPath: doc.data.path,
         layout: doc.layout?.figures ?? [],
+        recorded: recordedOrigins(doc),
       },
     };
   }

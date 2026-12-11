@@ -56,6 +56,9 @@ function load(text: string, root: HTMLElement, render: () => void): void {
           relativeTo: getWebviewInit()?.documentUri ?? "",
         },
         maxPoints: FIRST_WINDOW_POINTS,
+        // The run resolved its signals when it wrote this document (#360); nothing compiled
+        // now, so the document's own record is the answer.
+        recorded: parsed.external.recorded,
       }).catch((error: unknown) => {
         const message =
           `This result's samples are in "${parsed.external.samplesPath}", ` +

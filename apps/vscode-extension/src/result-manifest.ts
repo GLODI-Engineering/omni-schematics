@@ -29,6 +29,13 @@ export interface ManifestVector {
   /** May be empty. A netlist has no units, so "" is honest, not missing. */
   unit: string;
   quantity?: string;
+  /**
+   * The drawn block this signal came from, when the compile's map says so unambiguously (#360).
+   * Absent, never empty: an empty string is the placeholder #70 removed.
+   */
+  block?: string;
+  /** The block's port, when the signal names one. Only ever beside `block`. */
+  port?: string;
 }
 
 export interface ManifestRequest {
@@ -78,6 +85,12 @@ export function buildManifest(request: ManifestRequest): GsimSimResultManifest {
     }
     if (v.domain) {
       out.domain = v.domain;
+    }
+    if (v.block) {
+      out.block = v.block;
+      if (v.port) {
+        out.port = v.port;
+      }
     }
     return out;
   };
