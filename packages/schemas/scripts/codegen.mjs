@@ -398,6 +398,8 @@ export interface BlockParam {
   max?: number;
   choices?: string[];
   description?: string;
+  /** When the inspector shows this param, by other enum params' values (gsim-core#186). */
+  visible_when?: Record<string, string[]>;
 }
 
 export interface FidelityPortDef {
@@ -418,6 +420,7 @@ export interface FidelityParamDef {
   min?: number;
   max?: number;
   choices?: string[];
+  visible_when?: Record<string, string[]>;
 }
 
 export interface FidelityEntry {

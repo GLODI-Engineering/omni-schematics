@@ -12,6 +12,7 @@ import { ParamExpressionInput } from "./ParamExpressionInput";
 import { Dropdown } from "./editors/Dropdown";
 import { StringInput } from "./editors/StringInput";
 import { VectorInput } from "./editors/VectorInput";
+import { visibleParams } from "./param-visibility";
 
 interface Props {
   blockId: string;
@@ -33,7 +34,7 @@ export function BlockInspector({ blockId, params, metadata }: Props) {
 
   return (
     <>
-      {metadata.params.map((param) => {
+      {visibleParams(metadata, params).map((param) => {
         const value = params[param.name];
 
         switch (param.type) {
