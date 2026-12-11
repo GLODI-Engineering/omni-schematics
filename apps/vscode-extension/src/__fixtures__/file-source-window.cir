@@ -1,0 +1,2 @@
+scope kind=filewave path=file-source-capture.csv after=hold tshift=0.0005
+k kind=gain k=2 in=scope
