@@ -4,6 +4,8 @@ import type { Block, BlockMetadata } from "../../model/types";
 import { getMetadataPortCenters } from "./port-hit-test";
 import {
   MIN_PORT_PITCH,
+  PORT_GRID,
+  gridOffsets,
   resolveBlockBbox,
   resolveBlockPorts,
   variadicCount,
@@ -66,11 +68,12 @@ describe("resolveBlockPorts", () => {
     expect(three.inputs.map((p) => p.id)).toEqual(["in0", "in1", "in2"]);
   });
 
-  it("spreads expanded inputs evenly down the bbox, as the hand-authored lists do", () => {
+  it("spreads expanded inputs evenly down the bbox, each on a grid step (#473)", () => {
     const metadata = metadataFor("control.sum");
-    const [, h] = metadata.symbol.bbox;
+    expect(metadata.symbol.bbox[1]).toBe(40);
     const { inputs } = resolveBlockPorts(metadata, { signs: "+-" });
-    expect(inputs.map((p) => p.offset)).toEqual([Math.round(h / 3), Math.round((2 * h) / 3)]);
+    // Not 13 and 27, a third and two thirds of 40: those tips were off the grid.
+    expect(inputs.map((p) => p.offset)).toEqual([10, 30]);
     expect(inputs.every((p) => p.side === "left")).toBe(true);
   });
 
@@ -161,13 +164,43 @@ describe("resolveBlockBbox", () => {
       output_names: ["i_A", "i_B", "i_C"],
     });
     expect(grown[0]).toBe(70); // width untouched: no top/bottom ports
-    expect(grown[1]).toBe(5 * MIN_PORT_PITCH);
+    expect(grown[1]).toBe(4 * MIN_PORT_PITCH);
     // …and the expanded ports are laid out against the grown height, not the declared one.
     const { inputs } = resolveBlockPorts(metadata, {
       input_names: ["d_A", "d_B", "d_C", "U_dc"],
       output_names: ["i_A", "i_B", "i_C"],
     });
-    expect(inputs.map((p) => p.offset)).toEqual([12, 24, 36, 48]);
+    expect(inputs.map((p) => p.offset)).toEqual([10, 30, 50, 70]);
+  });
+
+  it("puts every expanded port on a grid step, evenly, inside the body (#473)", () => {
+    for (const extent of [40, 45, 60, 80, 100, 140]) {
+      for (let count = 1; count <= 8; count++) {
+        const offsets = gridOffsets(Math.max(extent, count * MIN_PORT_PITCH), count);
+        const where = `${count} ports on ${extent}`;
+        expect(
+          offsets.every((o) => o % PORT_GRID === 0),
+          where,
+        ).toBe(true);
+        expect(offsets[0], where).toBeGreaterThan(0);
+        expect(offsets[count - 1], where).toBeLessThan(Math.max(extent, count * MIN_PORT_PITCH));
+        const pitches = offsets.slice(1).map((o, i) => o - (offsets[i] ?? 0));
+        expect(new Set(pitches).size <= 1, where).toBe(true);
+        expect(
+          pitches.every((p) => p >= MIN_PORT_PITCH),
+          where,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("puts a two-output file source's pins on the grid, so a wire leaves them straight (#473)", () => {
+    const metadata = metadataFor("source.file");
+    const { outputs } = resolveBlockPorts(metadata, { output_names: ["va", "vb"] });
+    expect(outputs.map((p) => [p.label, p.offset])).toEqual([
+      ["va", 10],
+      ["vb", 30],
+    ]);
   });
 
   it("leaves a two-input control.sum alone — 40 units already clears the pitch", () => {

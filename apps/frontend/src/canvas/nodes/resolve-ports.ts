@@ -69,6 +69,33 @@ function labelSource(
   return countOf === "bus_members" ? busTypeMembers(value) : value;
 }
 
+/**
+ * The bbox step that lands a terminal on a grid intersection (#473): the canvas grid
+ * (`router/ortho-route.ts`'s `GRID`, 20) over `SYMBOL_SCALE` (2). A literal rather than an
+ * import, because `port-hit-test` imports this module.
+ */
+export const PORT_GRID = 10;
+
+/**
+ * Where `count` ports go along a side `extent` long: evenly spaced, centred, and every one on
+ * a grid step (#473).
+ *
+ * They used to sit at `extent * (i+1)/(n+1)`, which is rarely a multiple of `PORT_GRID`: a
+ * file source's two outputs on its 40-tall box sat at 13 and 27, so their lead tips were off
+ * the grid every other terminal is on. A wire to an aligned input then had to step a few units
+ * right at the pin. The pitch is now the widest whole number of grid steps that the old
+ * spacing allows, and never less than `MIN_PORT_PITCH`; `resolveBlockBbox` makes room for that.
+ */
+export function gridOffsets(extent: number, count: number): number[] {
+  const step = Math.floor(extent / (count + 1) / PORT_GRID) * PORT_GRID;
+  const pitch = Math.max(MIN_PORT_PITCH, step);
+  const start = Math.max(
+    PORT_GRID,
+    Math.round((extent - (count - 1) * pitch) / 2 / PORT_GRID) * PORT_GRID,
+  );
+  return Array.from({ length: count }, (_, i) => start + i * pitch);
+}
+
 function expand(
   template: BlockPort,
   count: number,
@@ -79,6 +106,7 @@ function expand(
   // Left/right ports are spaced down the block's height; top/bottom across its width.
   const extent = side === "left" || side === "right" ? bbox[1] : bbox[0];
   const labels = Array.isArray(names) ? names : undefined;
+  const offsets = gridOffsets(extent, count);
   const out: BlockPort[] = [];
   for (let i = 0; i < count; i++) {
     const label = labels?.[i];
@@ -89,7 +117,7 @@ function expand(
       // names, so use them as labels. A string one (sum's `signs`) does not.
       label: typeof label === "string" && label.length > 0 ? label : template.label,
       side,
-      offset: Math.round((extent * (i + 1)) / (count + 1)),
+      offset: offsets[i] ?? 0,
     });
   }
   return out;
@@ -184,8 +212,8 @@ export function resolveBlockPorts(
  * Minimum spacing, in pre-scale bbox units, between two adjacent ports on the same side.
  *
  * Ports are drawn with a 10px label (Port.tsx) and the whole symbol is magnified by
- * SYMBOL_SCALE = 2, so 12 units is 24px on screen — about the tightest pitch at which
- * two stacked port labels do not overlap.
+ * SYMBOL_SCALE = 2, so two stacked labels need about 12 units. Ports also sit on grid steps
+ * of `PORT_GRID` (#473), so the pitch is the first whole number of steps above that: 20.
  *
  * This is a floor, not a target. A block whose declared bbox already gives its ports at
  * least this much room keeps that bbox exactly, so no fixed-port block in the catalog is
@@ -193,7 +221,7 @@ export function resolveBlockPorts(
  * cannot have anticipated (`extensibility.pyblock` declares 70x40 but a block with four
  * `input_names` would have to fit four ports into 40 units, a pitch of 8).
  */
-export const MIN_PORT_PITCH = 12;
+export const MIN_PORT_PITCH = 20;
 
 /**
  * The bbox a block instance should be drawn at, grown if its resolved port count does not
@@ -233,11 +261,12 @@ export function resolveBlockBbox(
     return most;
   };
 
-  // Ports sit at extent*(i+1)/(n+1), so n ports need (n+1)*pitch of extent.
+  // `gridOffsets` leaves half a pitch at each end, so n ports need n pitches of extent. A
+  // multiple of the pitch is a multiple of the grid, so a port on the far side stays on it.
   const vertical = onAxis("v");
   const horizontal = onAxis("h");
-  const w = Math.max(declared[0], horizontal > 0 ? (horizontal + 1) * MIN_PORT_PITCH : 0);
-  const h = Math.max(declared[1], vertical > 0 ? (vertical + 1) * MIN_PORT_PITCH : 0);
+  const w = Math.max(declared[0], horizontal * MIN_PORT_PITCH);
+  const h = Math.max(declared[1], vertical * MIN_PORT_PITCH);
   return w === declared[0] && h === declared[1] ? declared : [w, h];
 }
 
