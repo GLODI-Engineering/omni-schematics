@@ -73,3 +73,7 @@ crates/*/target/
 crates/*/pkg/
 crates/*/pkg-node/
 apps/vscode-extension/media/examples/
+
+# A build output, not a second copy: `pnpm package` copies the root LICENSE here
+# because vsce reads a licence only from the extension's own directory (#482).
+apps/vscode-extension/LICENSE

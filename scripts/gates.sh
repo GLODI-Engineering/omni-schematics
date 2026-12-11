@@ -41,8 +41,10 @@ step "architectural invariants"
 step "biome"
 pnpm exec biome check .
 
-step "build: webviews and extension"
-pnpm build
+step "build and package: webviews, extension and the .vsix"
+# `pnpm package` is `pnpm build` plus bundling and `vsce package`, and it ends by checking that
+# the .vsix carries the licence (scripts/check-vsix-licence.mjs, #482).
+pnpm package
 
 step "typecheck"
 pnpm typecheck
