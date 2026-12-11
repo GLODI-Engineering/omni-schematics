@@ -8,7 +8,7 @@
     {
       "repository": "GLODI-Engineering/gsim-core",
       "branch": "master",
-      "commit": "554433445aa374f94a52c8eb956c91bf74ae2de2",
+      "commit": "c0b6fa6a39f29dafb153b9747540f290d994d863",
       "kind": "directory",
       "from": "docs/contract/fixtures",
       "to": "."
@@ -16,7 +16,7 @@
     {
       "repository": "GLODI-Engineering/gsim-core",
       "branch": "master",
-      "commit": "554433445aa374f94a52c8eb956c91bf74ae2de2",
+      "commit": "c0b6fa6a39f29dafb153b9747540f290d994d863",
       "kind": "file",
       "from": "docs/contract/codes.json",
       "to": "registry/codes.json"
@@ -24,7 +24,7 @@
     {
       "repository": "GLODI-Engineering/general-simulator",
       "branch": "main",
-      "commit": "00bf0de813991bdbf2e5d88c29c5f9e67d4c67d9",
+      "commit": "16b1422d80cfacf06e4d3ca61ad39f77a0cf27bd",
       "kind": "file",
       "from": "docs/contract/solve-codes.json",
       "to": "registry/solve-codes.json"
