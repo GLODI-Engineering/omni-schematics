@@ -1,26 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { resolveBlockMetadata } from "../canvas/subckt-metadata";
 import { blockDomainOf } from "../library/block-domain";
 import { supportsBlock } from "../library/simulator-compat";
 import type { Block, BlockMetadata, ParamValue } from "../model/types";
-import { paramValueFrom, textParamValueFrom } from "../netlist/spice-number";
+import { useResolvedParams } from "../params/readout";
 import { useGraphStore, useLibraryStore, useUiStore } from "../store";
 import { BusInspector, isBusBlockType } from "./BusInspector";
-
-/**
- * One editable row. The engine's catalogue is the only source of parameters
- * now: it declares each component's params with their defaults, so there is
- * nothing left to describe them twice.
- */
-interface ParamRowSpec {
-  name: string;
-  label: string;
-  defaultValue: number | string;
-  description: string;
-  unit?: string;
-  /** Whether the value is read by the netlist number grammar, and so may be refused. */
-  numeric?: boolean;
-}
+import { commitParam as commitParams, renderParamEditor } from "./param-editors";
+import { visibleParams } from "./param-visibility";
 
 interface Props {
   blockId: string;
@@ -73,80 +60,6 @@ function defaultParams(metadata: BlockMetadata): Record<string, ParamValue> {
   );
 }
 
-function paramValueToString(value: ParamValue | undefined): string {
-  if (value === undefined || value === null) return "";
-  if (typeof value === "number" || typeof value === "string") return String(value);
-  return "";
-}
-
-/**
- * Turn what was typed into what gets stored.
- *
- * `Number()` used to do this, which answers NaN for every engineering
- * suffix, so `10u` fell through to being stored as the *string* "10u" while
- * `2200` was stored as a number. Same field, two types, depending only on
- * whether the value had a suffix. The netlist happened to work — it emits
- * strings verbatim and the solver parses them — but nothing in the frontend
- * could compute with, range-check or display such a value.
- *
- * A string is still kept when the text is not a number at all, because that
- * is a legitimate SPICE parameter reference or expression (`{Rload}`), and
- * flattening those would break a real feature to fix a different one.
- */
-function parseCommit(raw: string, fallback: number | string, numeric: boolean): ParamValue | null {
-  if (raw.trim() === "") return fallback;
-  return numeric ? paramValueFrom(raw) : textParamValueFrom(raw);
-}
-
-function ParamRow({
-  param,
-  value,
-  onCommit,
-}: {
-  param: ParamRowSpec;
-  value: string;
-  onCommit: (next: ParamValue) => void;
-}) {
-  const [draft, setDraft] = useState(value);
-  // Resync the local draft when the committed value changes underneath us —
-  // e.g. switching model level reuses this same-named row instance, and a
-  // commit normalizes the stored value. Without this the input keeps a stale
-  // draft from the previous value/level.
-  useEffect(() => {
-    setDraft(value);
-  }, [value]);
-  return (
-    <label className="params-modal__row" title={param.description}>
-      <span className="params-modal__row-label">
-        {param.label}
-        {param.unit ? <em>{param.unit}</em> : null}
-      </span>
-      <input
-        type="text"
-        className="params-modal__input"
-        value={draft}
-        placeholder={String(param.defaultValue)}
-        onChange={(e) => setDraft(e.currentTarget.value)}
-        onBlur={() => {
-          const next = parseCommit(draft, param.defaultValue, param.numeric ?? true);
-          // null means "a number with a suffix the solver cannot read" —
-          // leave the stored value alone rather than saving something a run
-          // will choke on later.
-          if (next !== null) onCommit(next);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            const next = parseCommit(draft, param.defaultValue, param.numeric ?? true);
-            if (next !== null) onCommit(next);
-            (e.currentTarget as HTMLInputElement).blur();
-          }
-        }}
-      />
-      <span className="params-modal__row-desc">{param.description}</span>
-    </label>
-  );
-}
-
 export function ComponentParamsPanel({ blockId, onClose }: Props) {
   const hierarchyPath = useUiStore((state) => state.hierarchyPath);
   const document = useGraphStore((state) => state.document);
@@ -168,6 +81,8 @@ export function ComponentParamsPanel({ blockId, onClose }: Props) {
     : undefined;
 
   const activeSimulator = useLibraryStore((state) => state.activeSimulator);
+  const modelParams = useGraphStore((state) => state.document.model.params);
+  const resolvedParams = useResolvedParams(modelParams);
 
   const unsupported = block ? !supportsBlock(activeSimulator, block.type) : false;
 
@@ -189,12 +104,7 @@ export function ComponentParamsPanel({ blockId, onClose }: Props) {
     return null;
   }
 
-  const commitParam = (name: string, value: ParamValue) => {
-    const graph = useGraphStore.getState();
-    graph.transact(`set ${name}`, () => {
-      graph.setParam(blockId, name, value);
-    });
-  };
+  const commitParam = (name: string, value: ParamValue) => commitParams([blockId], name, value);
 
   const commitVariant = (nextType: string) => {
     if (nextType === block.type) {
@@ -298,23 +208,29 @@ export function ComponentParamsPanel({ blockId, onClose }: Props) {
               />
             </section>
           ) : metadata.params.length > 0 ? (
-            /* Catalog instance params (for non-device blocks like signal/control) */
+            /* The same editor per parameter type as the Property Inspector (#486): a list
+               edits as a list, a choice as a dropdown limited to its `choices`, a number
+               through the engine's number grammar. Hidden parameters stay hidden here too. */
             <section className="params-modal__section">
               <h3 className="params-modal__group-label">Instance parameters</h3>
               <div className="params-modal__grid">
-                {metadata.params.map((param) => (
-                  <ParamRow
+                {visibleParams(metadata, block.params).map((param) => (
+                  <div
                     key={param.name}
-                    param={{
-                      name: param.name,
-                      label: param.label,
-                      defaultValue: (param.default ?? "") as number | string,
-                      description: param.description ?? "",
-                      numeric: param.type === "number" || param.type === "integer",
-                    }}
-                    value={paramValueToString(block.params[param.name])}
-                    onCommit={(next) => commitParam(param.name, next)}
-                  />
+                    className="params-modal__row params-modal__row--editor"
+                    title={param.description ?? undefined}
+                  >
+                    {renderParamEditor(
+                      [blockId],
+                      metadata,
+                      param.name,
+                      block.params[param.name],
+                      resolvedParams,
+                    )}
+                    {param.description ? (
+                      <span className="params-modal__row-desc">{param.description}</span>
+                    ) : null}
+                  </div>
                 ))}
               </div>
             </section>
