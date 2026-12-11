@@ -16,6 +16,7 @@ import { ListInput } from "./editors/ListInput";
 import { MatrixInput } from "./editors/MatrixInput";
 import { StringInput } from "./editors/StringInput";
 import { VectorInput } from "./editors/VectorInput";
+import { isParamVisible, visibleParams } from "./param-visibility";
 
 function commitParam(blockIds: string[], key: string, value: ParamValue) {
   const graph = useGraphStore.getState();
@@ -216,15 +217,27 @@ export function Inspector() {
         <div className="inspector-panel__body">
           {sharedNames.length === 0 || !firstMetadata ? <p>No shared editable params.</p> : null}
           {firstMetadata
-            ? sharedNames.map((name) =>
-                renderEditor(
-                  blockIds,
-                  firstMetadata,
-                  name,
-                  firstBlock.params[name],
-                  resolvedParams,
-                ),
-              )
+            ? sharedNames
+                // Shown only when it is shown for every selected block: an edit applied to all of
+                // them must not write a field one of them does not offer.
+                .filter((name) => {
+                  const param = firstMetadata.params.find((entry) => entry.name === name);
+                  return (
+                    !param ||
+                    selectedBlocks.every((selected) =>
+                      isParamVisible(param, firstMetadata.params, selected.params),
+                    )
+                  );
+                })
+                .map((name) =>
+                  renderEditor(
+                    blockIds,
+                    firstMetadata,
+                    name,
+                    firstBlock.params[name],
+                    resolvedParams,
+                  ),
+                )
             : null}
         </div>
       </section>
@@ -290,7 +303,7 @@ export function Inspector() {
             onChange={(param, value) => commitParam([block.id], param, value)}
           />
         ) : metadata ? (
-          metadata.params.map((param) =>
+          visibleParams(metadata, block.params).map((param) =>
             renderEditor(
               [block.id],
               metadata,

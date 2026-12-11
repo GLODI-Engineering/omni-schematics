@@ -331,6 +331,22 @@
     }
   ],
   "$defs": {
+    "VisibleWhen": {
+      "type": "object",
+      "description": "A condition on other parameters' values that decides whether a parameter is shown (gsim-core#186). Each key names an enum parameter of the same list; the parameter is shown when every named parameter's value is one of the listed choices.",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1,
+        "uniqueItems": true
+      }
+    },
     "Primitive": {
       "description": "GSF (Gsim Symbol Format) primitive \u2014 mirrors the Primitive union in apps/frontend/src/canvas/nodes/primitive-renderer.ts field-for-field. Coordinates are integers in block-local space, origin top-left of symbol.bbox.",
       "oneOf": [
@@ -694,6 +710,9 @@
         "max": {
           "type": "number"
         },
+        "visible_when": {
+          "$ref": "#/$defs/VisibleWhen"
+        },
         "choices": {
           "type": "array",
           "items": {
@@ -821,6 +840,10 @@
         "max": {
           "type": "number",
           "description": "Inclusive upper bound for numeric / vector elements."
+        },
+        "visible_when": {
+          "$ref": "#/$defs/VisibleWhen",
+          "description": "When the inspector shows this parameter: for every key, the named enum parameter's current value (its default when the block does not carry it) is one of the listed values. Absent means always shown. A hidden parameter keeps its value in the document and is not read by the compiler."
         },
         "choices": {
           "type": "array",

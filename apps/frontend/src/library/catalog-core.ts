@@ -27,6 +27,7 @@ export interface FidelityParamDef {
   min?: number;
   max?: number;
   choices?: string[];
+  visible_when?: Record<string, string[]>;
 }
 
 export interface FidelityEntry {
@@ -171,6 +172,7 @@ function normalizeMetadata(metadata: BlockMetadata): BlockMetadata {
           min: param.min,
           max: param.max,
           choices: param.choices,
+          visible_when: param.visible_when,
         })),
         doc: metadata.description,
       },
