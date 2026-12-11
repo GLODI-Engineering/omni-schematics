@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
  * |---|---|
  * | an ideal-form PD | `td` and `n` are offered; `ki`, `ti` and `kd` are not |
  * | its structure set to PID in the inspector | `ti` appears, reading 0.25; `ki` still does not |
+ * | the labels, in the default dark theme | each reaches 4.5:1 against the rail (#471) |
  * | its form set to parallel | `ki` and `kd` appear; `ti` and `td` go |
  */
 import { launchVSCode } from "./vscode.mjs";
@@ -146,6 +147,39 @@ await step("an ideal-form PD offers no integral gain", async () => {
   const got = await fields();
   await shot("01-pd-ideal");
   return expectFields(got, ["structure", "form", "kp", "td", "n"], ["ki", "ti", "kd"]);
+});
+
+/**
+ * The WCAG contrast of each field's label against the rail behind it (#471).
+ *
+ * Measured from computed colours, because the defect was two sources disagreeing: the rail was
+ * a fixed white and the labels took the theme's light foreground, so a dark theme drew them
+ * white on white. 4.5:1 is WCAG AA for body text.
+ */
+await step("every field's label is legible against the inspector", async () => {
+  const report = await canvas.evaluate(() => {
+    const rgb = (text) => (text.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+    const lum = ([r, g, b]) => {
+      const f = (c) => {
+        const v = c / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const slot = document.querySelector(".inspector-slot");
+    const bg = rgb(getComputedStyle(slot).backgroundColor);
+    return [...slot.querySelectorAll("[data-param-name] span:first-child")].map((label) => {
+      const fg = rgb(getComputedStyle(label).color);
+      const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a);
+      return { text: label.textContent, ratio: (hi + 0.05) / (lo + 0.05) };
+    });
+  });
+  if (report.length === 0) throw new Error("no labels found");
+  const worst = report.reduce((a, b) => (a.ratio < b.ratio ? a : b));
+  if (worst.ratio < 4.5) {
+    throw new Error(`"${worst.text}" has a contrast of ${worst.ratio.toFixed(2)}:1`);
+  }
+  return `${report.length} labels, the lowest ${worst.ratio.toFixed(1)}:1 ("${worst.text}")`;
 });
 
 await step("as a PID it offers Ti again, holding the value it kept", async () => {

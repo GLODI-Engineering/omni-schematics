@@ -51,7 +51,7 @@ the compile's map, which carries every output from gsim-core#240 on.
 `visible_when` on its gains (gsim-core#239). An ideal-form PD must offer `td` and `n` and none of
 `ki`, `ti` or `kd`. Setting its structure to PID in the inspector must bring `ti` back, still
 holding the 0.25 the sheet stored while it was hidden. The parallel form must swap in `ki` and
-`kd`. No `SOLVER` is needed.
+`kd`. It also measures each label's contrast against the inspector rail in VS Code's default dark theme, which must reach 4.5:1 (#471). Before #471 the lowest was 1.23:1, because the rail was a fixed white behind the theme's light text. No `SOLVER` is needed.
 
 **`measured-feedback.mjs`** is the editor half of gsim-core#143, which is a gesture rather than a
 number and so cannot be made by a unit test. `converter.phys2sig` had no input port: the node it
