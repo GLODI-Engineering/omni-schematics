@@ -10,6 +10,11 @@ import { fileURLToPath } from "node:url";
  * the chart a person looks at: the measured trace stops at 1.5 ms, and the gain it drives --
  * which was simulated -- runs to 3 ms.
  *
+ * The capture has two columns, so the source has two outputs, `scope` and `scope_vb` (#466).
+ * The second is named after neither the block nor the footer's entry, and is found only through
+ * the compile's map, which has carried every output since gsim-core#240: both must be drawn as
+ * measurements and both must stop at 1.5 ms.
+ *
  * The sheet is written at run time because the capture's path has to be absolute: a file
  * source resolves its path from the directory the run happens in, which is a temporary one.
  */
@@ -51,7 +56,7 @@ writeFileSync(
 );
 
 const capture = join(S, "ws", "capture-window.csv");
-writeFileSync(capture, "t,v\n0,0\n0.0005,1\n0.001,2\n");
+writeFileSync(capture, "t,va,vb\n0,0,3\n0.0005,1,2\n0.001,2,1\n");
 const block = (id, type, position, params) => ({
   id,
   type,
@@ -80,7 +85,7 @@ writeFileSync(
             path: capture,
             after: "hold",
             tshift: "0.0005",
-            output_names: ["y"],
+            output_names: ["va", "vb"],
           }),
           block("k", "control.gain", [300, 100], { k: 2 }),
         ],
@@ -200,22 +205,30 @@ await win.waitForTimeout(1500);
 series = await readCharts();
 await win.screenshot({ path: join(OUT, "shots", "capture-window.png") });
 
-await step("the capture is drawn as a measurement", async () => {
-  const scope = series.find((s) => /scope/.test(s.label));
-  if (!/measured/.test(scope?.label ?? "")) throw new Error(`label is "${scope?.label}"`);
-  if (!scope?.dash) throw new Error("the capture is drawn solid");
-  return `"${scope.label}", dash ${JSON.stringify(scope.dash)}`;
+const captures = () => series.filter((s) => /^scope/.test(s.label));
+
+await step("both of the capture's outputs are drawn as measurements", async () => {
+  const found = captures();
+  if (found.length !== 2) throw new Error(`expected two capture traces: ${JSON.stringify(found)}`);
+  for (const scope of found) {
+    if (!/measured/.test(scope.label)) throw new Error(`"${scope.label}" is not labelled measured`);
+    if (!scope.dash) throw new Error(`"${scope.label}" is drawn solid`);
+  }
+  return found.map((s) => `"${s.label}"`).join(", ");
 });
 
-await step("the capture's trace spans 0.5 ms to 1.5 ms and stops there", async () => {
-  const scope = series.find((s) => /scope/.test(s.label));
+await step("each spans 0.5 ms to 1.5 ms and stops there", async () => {
   const near = (a, b) => Math.abs(a - b) <= 5e-5;
-  if (!near(scope.firstDrawn, 0.0005) || !near(scope.lastDrawn, 0.0015)) {
-    throw new Error(
-      `drawn from ${scope.firstDrawn} to ${scope.lastDrawn} of a run to ${scope.lastX}`,
-    );
+  const spans = [];
+  for (const scope of captures()) {
+    if (!near(scope.firstDrawn, 0.0005) || !near(scope.lastDrawn, 0.0015)) {
+      throw new Error(
+        `"${scope.label}" is drawn from ${scope.firstDrawn} to ${scope.lastDrawn} of a run to ${scope.lastX}`,
+      );
+    }
+    spans.push(`${scope.label}: ${scope.firstDrawn}–${scope.lastDrawn} s`);
   }
-  return `drawn ${scope.firstDrawn}–${scope.lastDrawn} s of a run to ${scope.lastX} s`;
+  return `${spans.join("; ")} of a run to ${captures()[0]?.lastX} s`;
 });
 
 await step("the simulated trace it drives runs to the end", async () => {

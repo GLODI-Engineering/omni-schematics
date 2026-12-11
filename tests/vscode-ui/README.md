@@ -43,7 +43,15 @@ simulated, runs to 3 ms. It reads the chart's own series out of the Waveforms we
 checks what uPlot was given rather than what the store holds. It needs a `SOLVER` at
 `general-simulator` 0.18.0 or later, the first to write `sources` in the footer. Against the code
 before #108 it fails two of its five steps: the capture is not labelled measured and is drawn to
-3 ms.
+3 ms. The capture has two columns since #469, so it also checks #466: the second output,
+`scope_vb`, is named after neither the block nor the footer's entry and is found only through
+the compile's map, which carries every output from gsim-core#240 on.
+
+**`pid-visible-when.mjs`** is #464 against the real catalogue: `control.pid` declares
+`visible_when` on its gains (gsim-core#239). An ideal-form PD must offer `td` and `n` and none of
+`ki`, `ti` or `kd`. Setting its structure to PID in the inspector must bring `ti` back, still
+holding the 0.25 the sheet stored while it was hidden. The parallel form must swap in `ki` and
+`kd`. No `SOLVER` is needed.
 
 **`measured-feedback.mjs`** is the editor half of gsim-core#143, which is a gesture rather than a
 number and so cannot be made by a unit test. `converter.phys2sig` had no input port: the node it
