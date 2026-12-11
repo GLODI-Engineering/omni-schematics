@@ -138,88 +138,19 @@ function resolveBlockSigs(engine: Engine, block: ModelBlock): ResolvedSigMap | n
 /**
  * Look up port signatures for a block type.
  *
- * The catalogue is the source (`docs/decisions/0003` §"editor pipeline
- * parity"). `BUILTIN_PORT_SIGS` below is consulted after it, and today reaches
- * nothing the running application places — see its own comment.
+ * The catalogue is the only source (`docs/decisions/0003` §"editor pipeline
+ * parity"). A type it gives no `port_sigs` has no dimension here: a guessed
+ * one would be a wrong label on screen, which is worse than none (#365).
  */
 function resolvePortSigs(blockType: string): PortSigMap | null {
-  // Try catalog first
   try {
     const sigs = getPortSigs(blockType);
     if (sigs) return sigs;
   } catch {
     // catalog not loaded yet (test environment)
   }
-  return BUILTIN_PORT_SIGS[blockType] ?? null;
+  return null;
 }
-
-/**
- * Port signatures keyed by legacy `signal-flow.*` names. **Dead against the
- * running application**, and kept only because deleting it is gsim-core#64's
- * call, not this file's.
- *
- * It called itself a "minimal built-in registry so tests can run without the
- * catalog". That was true once and is not now. Every key here is a legacy
- * spelling that the catalogue resolves away before a block is built: inserting
- * `signal-flow.source.constant` places a block typed `source.const`, and
- * `signal-flow.math.gain` places `control.gain`. Neither canonical name is in
- * this table, and neither carries `port_sigs` in the catalogue — 4 of 49
- * signal-domain components do (`control.pid`, `control.saturation`,
- * `signal_flow.sink.scope`, `signal_flow.source.step`). So the FE-65 overlay
- * resolves nothing for a sheet drawn through the palette, and
- * `CanvasOverlay` renders nothing at all when Ctrl+Alt+D is pressed.
- *
- * `dim-propagate.test.ts` passes because it hand-builds blocks under these
- * legacy names and so hits this table: the test built the world it was testing.
- * `tests/e2e/dim-mismatch.spec.ts` inserts the way the application inserts and
- * is the one that says so.
- *
- * **Do not re-key this to canonical names.** A port signature guessed here
- * becomes the de-facto source of truth for a dimension the engine's component
- * library never declared, and a *wrong* dimension on screen is worse than none.
- * Where these signatures live is decided in gsim-core#64; this table is deleted
- * or promoted once it is. Tracked for the editor half in omni-schematics#117.
- */
-const BUILTIN_PORT_SIGS: Record<string, PortSigMap> = {
-  "signal-flow.source.constant": { out: "shape(value)" },
-  "signal-flow.math.gain": { in: "inherit", out: "from(in)" },
-  "signal-flow.math.sum": { in0: "inherit", in1: "inherit", out: "from(in0)" },
-  "signal-flow.math.product": { in0: "inherit", in1: "inherit", out: "from(in0)" },
-  "signal-flow.math.divide": { in0: "inherit", in1: "inherit", out: "from(in0)" },
-  "signal-flow.math.abs": { in: "inherit", out: "from(in)" },
-  "signal-flow.math.sqrt": { in: "inherit", out: "from(in)" },
-  "signal-flow.math.sign": { in: "inherit", out: "from(in)" },
-  "signal-flow.sink.scope": { in: "inherit" },
-  "signal-flow.sink.terminator": { in: "inherit" },
-  "signal-flow.continuous.integrator": { in: "inherit", out: "from(in)" },
-  "signal-flow.continuous.transfer_function": { in: "inherit", out: "from(in)" },
-  "signal-flow.continuous.state_space": { in: "inherit", out: "from(in)" },
-  "signal-flow.continuous.pid": { in: "inherit", out: "from(in)" },
-  "signal-flow.continuous.derivative": { in: "inherit", out: "from(in)" },
-  "signal-flow.discrete.integrator": { in: "inherit", out: "from(in)" },
-  "signal-flow.discrete.unit_delay": { in: "inherit", out: "from(in)" },
-  "signal-flow.discrete.zero_order_hold": { in: "inherit", out: "from(in)" },
-  "signal-flow.discrete.delay": { in: "inherit", out: "from(in)" },
-  "signal-flow.source.sine": { out: "[1]" },
-  "signal-flow.source.step": { out: "[1]" },
-  "signal-flow.source.ramp": { out: "[1]" },
-  "signal-flow.source.pulse": { out: "[1]" },
-  "signal-flow.source.ground": { out: "[1]" },
-  "signal-flow.source.from_workspace": { out: "[1]" },
-  "routing.mux": { "in*": "inherit", out: "sum(in*)" },
-  "signal-flow.routing.mux": { "in*": "inherit", out: "sum(in*)" },
-  "routing.demux": { in: "inherit", "out*": "partition(in, outputs)" },
-  "signal-flow.routing.demux": { in: "inherit", "out*": "partition(in, outputs)" },
-  "signal-flow.attributes.signal_specification": { in: "inherit", out: "from(in)" },
-  "signal-flow.attributes.ic": { in: "inherit", out: "from(in)" },
-  "signal-flow.attributes.unit_conversion": { in: "inherit", out: "from(in)" },
-  "signal-flow.attributes.probe": {
-    in: "inherit",
-    width_out: "[1]",
-    dim_out: "[1]",
-    complexity_out: "[1]",
-  },
-};
 
 // ---------------------------------------------------------------------------
 // Port id pattern matching (for variadic 'in*', 'out*' patterns)
@@ -378,15 +309,6 @@ export function propagate(model: PropagateModel, engine: Engine | null): Propaga
         if (sig.form === "from") {
           const srcPortId = sig.port;
           if (!srcPortId) continue;
-          // Check if this is a signal_specification block with hard constraint
-          const specDim = getSignalSpecDim(block);
-          if (specDim) {
-            portDims.set(portKey, specDim);
-            const wireId = srcPortToWire.get(portKey);
-            if (wireId) wireDims.set(wireId, specDim);
-            changed = true;
-            continue;
-          }
           const srcPortKey = `${block.id}:${srcPortId}`;
           const srcDim = portDims.get(srcPortKey);
           if (srcDim) {
@@ -531,22 +453,6 @@ export function propagate(model: PropagateModel, engine: Engine | null): Propaga
   }
 
   return wireDims;
-}
-
-// ---------------------------------------------------------------------------
-// signal_specification hard constraint
-// ---------------------------------------------------------------------------
-
-function getSignalSpecDim(block: ModelBlock): Dim | null {
-  if (
-    block.type === "signal-flow.attributes.signal_specification" ||
-    block.type === "signal_flow.attributes.signal_specification"
-  ) {
-    const dim = block.params?.dim;
-    if (Array.isArray(dim)) return dim as Dim;
-    if (typeof dim === "number") return [dim];
-  }
-  return null;
 }
 
 // ---------------------------------------------------------------------------

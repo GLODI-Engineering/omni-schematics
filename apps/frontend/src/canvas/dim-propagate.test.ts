@@ -28,9 +28,9 @@ describe("FE-65: dim-propagate", () => {
   it("test_propagate_scalar: a constant=1 → gain → scope chain produces dim [1] on every wire", () => {
     const model: PropagateModel = {
       blocks: [
-        { id: "c1", type: "signal-flow.source.constant", params: { value: 1 } },
-        { id: "g1", type: "signal-flow.math.gain", params: { k: 2 } },
-        { id: "s1", type: "signal-flow.sink.scope" },
+        { id: "c1", type: "source.const", params: { value: 1 } },
+        { id: "g1", type: "control.gain", params: { k: 2 } },
+        { id: "s1", type: "sinks.scope" },
       ],
       wires: [
         { id: "w1", from: { block: "c1", port: "out" }, to: { block: "g1", port: "in" } },
@@ -103,9 +103,9 @@ describe("FE-65: dim-propagate", () => {
   it("carries the declared width along a chain, and invents none", () => {
     const model: PropagateModel = {
       blocks: [
-        { id: "c1", type: "signal-flow.source.constant", params: { value: 3 } },
-        { id: "g1", type: "signal-flow.math.gain", params: { k: 2 } },
-        { id: "s1", type: "signal-flow.sink.scope" },
+        { id: "c1", type: "source.const", params: { value: 3 } },
+        { id: "g1", type: "control.gain", params: { k: 2 } },
+        { id: "s1", type: "sinks.scope" },
       ],
       wires: [
         { id: "w1", from: { block: "c1", port: "out" }, to: { block: "g1", port: "in" } },
@@ -126,8 +126,8 @@ describe("FE-65: dim-propagate", () => {
     // propagation that guessed [3] here would draw a label no run could match.
     const model: PropagateModel = {
       blocks: [
-        { id: "c1", type: "signal-flow.source.constant", params: { value: [1, 2, 3] } },
-        { id: "s1", type: "signal-flow.sink.scope" },
+        { id: "c1", type: "source.const", params: { value: [1, 2, 3] } },
+        { id: "s1", type: "sinks.scope" },
       ],
       wires: [{ id: "w1", from: { block: "c1", port: "out" }, to: { block: "s1", port: "in" } }],
     };
@@ -137,35 +137,11 @@ describe("FE-65: dim-propagate", () => {
 
   it.todo("a vector source widens a chain — needs gsim-core#96");
 
-  it("test_propagate_signal_specification_pins: signal_specification dim=[4] pins downstream inherit chain to [4]", () => {
-    const model: PropagateModel = {
-      blocks: [
-        { id: "c1", type: "signal-flow.source.constant", params: { value: [1, 2, 3] } },
-        {
-          id: "spec",
-          type: "signal-flow.attributes.signal_specification",
-          params: { dim: [4] },
-        },
-        { id: "g1", type: "signal-flow.math.gain", params: { k: 2 } },
-        { id: "s1", type: "signal-flow.sink.scope" },
-      ],
-      wires: [
-        { id: "w1", from: { block: "c1", port: "out" }, to: { block: "spec", port: "in" } },
-        { id: "w2", from: { block: "spec", port: "out" }, to: { block: "g1", port: "in" } },
-        { id: "w3", from: { block: "g1", port: "out" }, to: { block: "s1", port: "in" } },
-      ],
-    };
-
-    const dims = expectDimMap(propagate(model));
-    expect(dims.get("w2")).toEqual([4]);
-    expect(dims.get("w3")).toEqual([4]);
-  });
-
   it("test_dim_loop_detection: an inherit cycle raises DimLoopError naming all blocks in the cycle", () => {
     const model: PropagateModel = {
       blocks: [
-        { id: "g1", type: "signal-flow.math.gain", params: { k: 1 } },
-        { id: "g2", type: "signal-flow.math.gain", params: { k: 1 } },
+        { id: "g1", type: "control.gain", params: { k: 1 } },
+        { id: "g2", type: "control.gain", params: { k: 1 } },
       ],
       wires: [
         { id: "w1", from: { block: "g1", port: "out" }, to: { block: "g2", port: "in" } },
@@ -187,7 +163,7 @@ describe("FE-65: dim-propagate", () => {
 describe("without the engine (#421)", () => {
   it("knows no dims rather than guessing them", () => {
     const model: PropagateModel = {
-      blocks: [{ id: "c1", type: "signal-flow.source.constant", params: { value: [1, 2, 3] } }],
+      blocks: [{ id: "c1", type: "source.const", params: { value: [1, 2, 3] } }],
       wires: [],
     };
     expect(propagateWith(model, null)).toEqual(new Map());
