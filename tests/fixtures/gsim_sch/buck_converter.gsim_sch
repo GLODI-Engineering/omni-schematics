@@ -25,7 +25,7 @@
       },
       {
         "id": "sw",
-        "type": "passive.switch.voltage",
+        "type": "ideal.switch",
         "paradigm": "physical-network",
         "domain": "physical-electrical",
         "fidelity": "ideal",
@@ -33,33 +33,56 @@
           290,
           240
         ],
-        "rotation": 0,
-        "mirror": "none",
+        "rotation": 90,
+        "mirror": "x",
         "params": {
-          "model": "SWMOD"
+          "body_g_breakdown": 0,
+          "body_g_off": 1e-9,
+          "body_g_on": 5,
+          "body_v_breakdown": -100,
+          "body_v_f": 0.6,
+          "r_on": 0.02,
+          "v_gs_th": 2.5
         },
         "ic": {}
       },
       {
         "id": "vgate",
-        "type": "source.voltage.pulse",
-        "paradigm": "physical-network",
-        "domain": "physical-electrical",
+        "type": "source.pulsewave",
+        "paradigm": "signal-flow",
+        "domain": "signal",
         "fidelity": "ideal",
         "position": [
-          290,
-          120
+          40,
+          100
         ],
         "rotation": 0,
         "mirror": "none",
         "params": {
-          "V1": 0,
-          "V2": 5,
-          "TD": 0,
-          "TR": 2e-08,
-          "TF": 2e-08,
-          "PW": 5e-06,
-          "PER": 1e-05
+          "v1": 0,
+          "v2": 5,
+          "td": 0,
+          "tr": 2e-8,
+          "tf": 2e-8,
+          "pw": 0.000005,
+          "per": 0.00001
+        },
+        "ic": {}
+      },
+      {
+        "id": "gate_drive",
+        "type": "converter.sig2phys",
+        "paradigm": "converter",
+        "domain": "mixed",
+        "fidelity": "ideal",
+        "position": [
+          200,
+          100
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "domain": "voltage"
         },
         "ic": {}
       },
@@ -76,7 +99,11 @@
         "rotation": 0,
         "mirror": "none",
         "params": {
-          "model": "DMOD"
+          "g_breakdown": 0,
+          "g_off": 1e-9,
+          "g_on": 5,
+          "v_breakdown": -100,
+          "v_f": 0.6
         },
         "ic": {}
       },
@@ -143,14 +170,9 @@
         },
         "to": {
           "block": "sw",
-          "port": "p"
+          "port": "d"
         },
-        "waypoints": [
-          [
-            230,
-            260
-          ]
-        ],
+        "waypoints": [],
         "pinned": false,
         "net": null,
         "kind": "physical-electrical"
@@ -159,18 +181,13 @@
         "id": "w-sw-l",
         "from": {
           "block": "sw",
-          "port": "n"
+          "port": "s"
         },
         "to": {
           "block": "l1",
           "port": "p"
         },
-        "waypoints": [
-          [
-            380,
-            260
-          ]
-        ],
+        "waypoints": [],
         "pinned": false,
         "net": null,
         "kind": "physical-electrical"
@@ -179,22 +196,13 @@
         "id": "w-sw-d",
         "from": {
           "block": "sw",
-          "port": "n"
+          "port": "s"
         },
         "to": {
           "block": "d1",
           "port": "k"
         },
-        "waypoints": [
-          [
-            370,
-            300
-          ],
-          [
-            370,
-            380
-          ]
-        ],
+        "waypoints": [],
         "pinned": false,
         "net": null,
         "kind": "physical-electrical"
@@ -324,93 +332,31 @@
         "kind": "physical-electrical"
       },
       {
-        "id": "w-vgate-cp",
+        "id": "w-vgate-drive",
         "from": {
           "block": "vgate",
-          "port": "p"
+          "port": "out"
+        },
+        "to": {
+          "block": "gate_drive",
+          "port": "in"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "signal"
+      },
+      {
+        "id": "w-drive-g",
+        "from": {
+          "block": "gate_drive",
+          "port": "out"
         },
         "to": {
           "block": "sw",
-          "port": "cp"
+          "port": "g"
         },
-        "waypoints": [
-          [
-            270,
-            140
-          ],
-          [
-            250,
-            140
-          ],
-          [
-            250,
-            270
-          ]
-        ],
-        "pinned": false,
-        "net": null,
-        "kind": "physical-electrical"
-      },
-      {
-        "id": "w-vgate-cn",
-        "from": {
-          "block": "vgate",
-          "port": "n"
-        },
-        "to": {
-          "block": "sw",
-          "port": "cn"
-        },
-        "waypoints": [
-          [
-            370,
-            140
-          ],
-          [
-            390,
-            140
-          ],
-          [
-            390,
-            270
-          ]
-        ],
-        "pinned": false,
-        "net": null,
-        "kind": "physical-electrical"
-      },
-      {
-        "id": "w-ctrl-return",
-        "from": {
-          "block": "vgate",
-          "port": "n"
-        },
-        "to": {
-          "block": "vin",
-          "port": "n"
-        },
-        "waypoints": [
-          [
-            370,
-            140
-          ],
-          [
-            420,
-            140
-          ],
-          [
-            420,
-            410
-          ],
-          [
-            250,
-            410
-          ],
-          [
-            250,
-            280
-          ]
-        ],
+        "waypoints": [],
         "pinned": false,
         "net": null,
         "kind": "physical-electrical"
@@ -433,7 +379,7 @@
     "metadata": {
       "spice_netlist": "* Buck converter direct SPICE demo\nVin vin 0 DC 12\nVgate gate 0 PULSE(0 5 0 20n 20n 5u 10u)\nSsw vin sw gate 0 SWMOD\n.model SWMOD SW(Ron=0.02 Roff=1e6 Vt=2.5 Vh=0.5)\nDfree 0 sw DMOD\n.model DMOD D(Is=1n Rs=0.05 N=1)\nL1 sw out 100u IC=0\nC1 out 0 100u IC=0\nRload out 0 10\n.save v(out) v(sw) i(L1)\n.tran 0.2u 2m UIC\n.end\n",
       "spice_path": "schematic->netlist->ngspice->waveform",
-      "notes": "Direct SPICE netlist path; no IR lowering used for this demo. The visual schematic includes the PULSE gate source and 4-terminal voltage-controlled switch used by Ssw vin sw gate 0."
+      "notes": "Direct SPICE netlist path; no IR lowering used for this demo. The netlist's voltage-controlled switch Ssw (Ron=0.02, Vt=2.5) is drawn as the engine's ideal switch with r_on=0.02 and v_gs_th=2.5, its gate driven by a 0-5 V pulse through a sig2phys converter in the voltage domain, as the engine requires."
     }
   }
 }
