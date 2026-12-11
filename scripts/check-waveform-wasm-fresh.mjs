@@ -38,7 +38,7 @@
  * frontend's own tests run every assertion about reduction *through this
  * bundle* (`apps/frontend/src/test-setup.ts` loads it), so a bundle that does
  * not reduce the way the crate's `cargo test` says it does fails the
- * `frontend` job rather than this one.
+ * `gates` job rather than this one.
  *
  * Usage:
  *   node scripts/check-waveform-wasm-fresh.mjs           # report

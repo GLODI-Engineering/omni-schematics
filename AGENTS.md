@@ -16,10 +16,18 @@ This file lists only what mechanical checks cannot enforce.
 
 When guidance conflicts, follow this order:
 
-1. **Mechanical gates** — pre-commit hooks, CI, type checkers, schema
-   validators. If a gate fails, fix the cause; never bypass.
+1. **Mechanical gates** — `scripts/gates.sh` (under "Building and testing"
+   below), pre-commit hooks, CI, type checkers, schema validators. If a gate
+   fails, fix the cause; never bypass.
 2. **This file** — invariants that cannot be mechanized.
-3. **Architecture docs** — `docs/specs/` and `docs/agent-rules/`.
+3. **[`.agents/skills/`](.agents/skills/README.md)** — documentation, and every
+   deletion or rename, follows
+   [`write-documentation`](.agents/skills/write-documentation/SKILL.md); every
+   gate, check and copied file follows
+   [`write-a-gate`](.agents/skills/write-a-gate/SKILL.md). Both are copies of
+   gsim-core's, checked by `scripts/check-skill-copies.sh`. Change them there
+   first.
+4. **Architecture docs** — `docs/specs/` and `docs/agent-rules/`.
 
 If you are fighting a gate, the gate is probably right.
 
@@ -74,13 +82,19 @@ What that means in practice:
   invariant exists to prevent: there were two, they drifted twice (#143,
   #153), and both times a sheet that looked correct in the palette would not
   compile. Put nothing between a document and the compiler.
-- A block type offered in the library should be one the engine can actually
-  run. **Today that is not true**: the catalog carries 265 types and the
-  registry knows 59, and the two use different names — a part spelled
-  `physical-electrical.source.voltage_dc` renders but only
-  `source.voltage.dc` compiles. A sheet you can draw is therefore often not
-  a sheet you can run, with nothing in the UI saying so. Closing that gap is
-  real work and is not done.
+- The library offers what the engine declares, and nothing else. The
+  catalogue is `apps/frontend/src/library/engine-catalog.json`, generated from
+  the engine's own `catalog()` by `scripts/gen-engine-catalog.mjs`. CI's
+  `engine-catalogue-drift` job fails when the committed copy stops matching the
+  engine. Older spellings such as `physical-electrical.source.voltage_dc`
+  resolve through the aliases the engine declares. A type the catalogue lacks
+  draws as an "unknown block" placeholder that carries the engine's hint, and
+  `every-fixture-names-a-catalogued-type-477.test.ts` keeps the test fixtures
+  free of such types.
+  <!-- anchored: apps/frontend/src/library/catalog.ts :: import engineCatalog from "./engine-catalog.json"; -->
+  <!-- anchored: .github/workflows/ci.yml :: engine-catalogue-drift: -->
+  <!-- anchored: apps/frontend/src/library/catalog-core.ts :: for (const alias of metadata.aliases ?? []) -->
+  <!-- anchored: apps/frontend/src/library/every-fixture-names-a-catalogued-type-477.test.ts :: !(block.type in catalog) -->
 - Parameter names come from the registry too: a DC source takes `V`, an
   inductor `L` and `IC`, an ideal diode `v_f`/`g_on`/`g_off`/`v_breakdown`/
   `g_breakdown`, and an ideal switch `r_on` for its channel plus
@@ -196,7 +210,7 @@ is what was written down.
    request body. A merged pull request's prose is invisible; an open issue is not. A
    deliberate omission with a reason is worth more than a half-finished corner of a
    change.
-6. **Gates run before pushing**, never after. A red branch spends someone's CI and
+6. **Gates run before pushing** (`scripts/gates.sh`), never after. A red branch spends someone's CI and
    tells the reader the author did not look.
 
 Finish this repository's open pull request before starting new work in it, so review
@@ -220,13 +234,16 @@ happened and why without re-deriving context.
 
 ```sh
 pnpm install
-pnpm build                     # webviews + extension
-pnpm test                      # vitest, both workspaces
-pnpm typecheck
+./scripts/gates.sh             # the gate, and what CI's `gates` job runs
 pnpm e2e                       # Playwright against the dev harness
 xvfb-run -a pnpm test:extension:integration   # real VS Code, @vscode/test-electron
 pnpm package                   # .vsix
 ```
+
+`scripts/gates.sh` is the gate. Run it before pushing. Its header lists what it
+leaves to other CI jobs, and why. If the gate changes, change that file. Do not
+list commands here: `scripts/check-documented-gate-is-ci.sh` fails if a list
+comes back.
 
 The engine binary is not bundled and is not on `PATH`. Point the resolution
 chain at your own build:

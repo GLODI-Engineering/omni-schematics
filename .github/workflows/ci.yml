@@ -11,19 +11,14 @@ concurrency:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Architectural invariants (fast, no deps — runs first as a gating signal).
-  # See docs/agent-rules/architecture-invariants.md
+  # The gate: scripts/gates.sh, the same file AGENTS.md and CONTRIBUTING.md tell
+  # a contributor to run (write-a-gate rule 6, #481). It replaces the separate
+  # invariants, frontend, rust, keybinding-drift, schema-drift and keymap-drift
+  # jobs, each of which ran one step of it. Its header lists what it leaves to
+  # the jobs below, and why.
   # ---------------------------------------------------------------------------
-  invariants:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: ./scripts/check-invariants.sh
-
-  # ---------------------------------------------------------------------------
-  # Frontend: biome + tsc + vitest + production build
-  # ---------------------------------------------------------------------------
-  frontend:
+  gates:
+    name: The gate (scripts/gates.sh)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,15 +30,35 @@ jobs:
         with:
           node-version: 20
           cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/waveform-store
       - run: pnpm install --frozen-lockfile
-      - name: biome check
-        run: pnpm exec biome check .
-      - name: typecheck
-        run: pnpm --filter @gensim/frontend typecheck
-      - name: build
-        run: pnpm --filter @gensim/frontend build
-      - name: test
-        run: pnpm --filter @gensim/frontend test
+      # GH_TOKEN for the L4 fixture check, which reads the pinned upstream
+      # commits from the GitHub API; unauthenticated calls are limited to 60 an
+      # hour per address, and runner addresses are shared.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/gates.sh
+
+  # ---------------------------------------------------------------------------
+  # The files copied from gsim-core (the two shared skills and the three
+  # scripts that hold them) are still gsim-core's, byte for byte, and the two
+  # offline shared checks pass (gsim-core#158, #170). Separate from the gate
+  # because the copy check compares with gsim-core's default branch, so it goes
+  # red when gsim-core moves rather than when this repository changes.
+  # ---------------------------------------------------------------------------
+  shared-files-match-gsim-core:
+    name: The files copied from gsim-core match it
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/check-skill-copies.sh
+      - run: ./scripts/check-advertised-gates-tracked.sh
+      - run: ./scripts/check-anchored-statements.sh
 
   # ---------------------------------------------------------------------------
   # VS Code extension: tsc + vitest, then a real VS Code extension host driven
@@ -114,33 +129,6 @@ jobs:
           fi
 
   # ---------------------------------------------------------------------------
-  # Rust (Tauri shell): fmt + clippy. Build is skipped here — Tauri builds happen
-  # in a release workflow on tag, not on every PR.
-  # ---------------------------------------------------------------------------
-  rust:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-      - name: install tauri build deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: crates/waveform-store
-      # Was apps/desktop/src-tauri, which no longer exists — `cargo metadata`
-      # failed on the missing manifest, so this job never checked anything.
-      - name: cargo fmt
-        run: cargo fmt --manifest-path crates/waveform-store/Cargo.toml --check
-      - name: cargo clippy
-        run: cargo clippy --manifest-path crates/waveform-store/Cargo.toml -- -D warnings
-      - name: cargo test
-        run: cargo test --manifest-path crates/waveform-store/Cargo.toml
-
-  # ---------------------------------------------------------------------------
   # E2E: Playwright smoke + undo/redo + persistence + perf (FE-40)
   # Runs after the frontend build succeeds; uploads artifacts on failure.
   # ---------------------------------------------------------------------------
@@ -154,7 +142,7 @@ jobs:
     # The pin is now a choice rather than a necessity, and it is left in place so
     # that a runner-image change and a Playwright change do not land together.
     runs-on: ubuntu-24.04
-    needs: frontend
+    needs: gates
     # A cap, not a budget. Without one the job inherits GitHub's 6-hour default,
     # so a suite that hangs rather than fails burns six hours of a runner before
     # anyone notices. The healthy run is well under this.
@@ -193,12 +181,6 @@ jobs:
             test-results/
           retention-days: 7
 
-  # ---------------------------------------------------------------------------
-  # Schema codegen drift check (FE-02): re-runs codegen and diffs against the
-  # committed generated file. Fails if generated/typescript/index.ts is out of
-  # sync with the schema sources. It also emitted Pydantic models until #162,
-  # for a Python half that no longer exists.
-  # ---------------------------------------------------------------------------
   engine-catalogue-drift:
     # Since gsim-core decision 0010 the compiler declares *what it compiles* -- a component's
     # ports, their domains, its parameters, whether this engine can compile it -- and this
@@ -349,7 +331,7 @@ jobs:
     # and every file under `src/` and compares that digest: drift arrives in the
     # same commit that caused it rather than whenever a remote branch moves.
     #
-    # Behaviour is checked elsewhere and deliberately: the `frontend` job runs
+    # Behaviour is checked elsewhere and deliberately: the `gates` job runs
     # every assertion about envelopes, budgets and surviving peaks *through this
     # bundle* (`src/test-setup.ts` loads it), which is a stronger statement than
     # comparing bytes against a rebuild -- and a byte comparison would go red on
@@ -432,58 +414,6 @@ jobs:
             echo "::error::no example was checked against its generator"
             exit 1
           fi
-
-  keybinding-drift:
-    # `package.json`'s keybindings and docs/keyboard-conflicts.md are generated from the
-    # schematic's own keymap. This fails when a chord is added to the keymap and the
-    # contribution is not regenerated — which would leave VS Code quietly winning that chord.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: keybinding drift check
-        run: node scripts/gen-keybindings.mjs --check
-
-  schema-drift:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      # No `version:` here on purpose — package.json's `packageManager`
-      # field pins pnpm, and specifying both makes action-setup fail with
-      # "Multiple versions of pnpm specified" before any step runs.
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: codegen drift check
-        run: pnpm -F @gensim/schemas codegen:check
-      # `codegen:check` compares the generated files with the template; it cannot see the
-      # template falling behind the schema, which is the failure that has actually happened --
-      # three fields in one week, each silent in the same way: the loader accepts a document
-      # carrying it and the editor's own types say it cannot exist.
-      - name: generated types carry every schema field
-        run: pnpm -F @gensim/schemas check:types-cover-schema
-
-  # ---------------------------------------------------------------------------
-  # Keymap drift check (FE-07): parses keyboard-map.md §1–§9 and asserts every
-  # declared chord is registered in apps/frontend/src/canvas/keymap.ts.
-  # ---------------------------------------------------------------------------
-  keymap-drift:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - name: keymap drift check
-        run: node scripts/check-keymap.mjs
 
   # ---------------------------------------------------------------------------
   # Conventional Commits: lint every commit message in the PR.

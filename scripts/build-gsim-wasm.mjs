@@ -9,7 +9,7 @@
  * ## Why the bundle is committed rather than built on demand
  *
  * The alternative is a Rust toolchain plus `wasm-pack` on the way to every
- * `pnpm --filter @gensim/frontend build`: in the `frontend` job, the
+ * `pnpm --filter @gensim/frontend build`: in the `gates` job, the
  * `vscode-extension` job, the `e2e` job, a contributor's first checkout, and
  * the watch loop of anyone editing a React component. The engine changes a
  * few times a month; the frontend is built hundreds of times a day. Paying a
