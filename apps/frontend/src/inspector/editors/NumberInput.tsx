@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { formatSiValue, isAmbiguousSuffix, parseSpiceNumber } from "../../netlist/spice-number";
+import { formatSiValue, isAmbiguousSuffix, readNetlistScalar } from "../../netlist/spice-number";
 
 interface NumberInputProps {
   label: string;
@@ -46,7 +46,10 @@ export function NumberInput({ label, value, onCommit, min, max, unit }: NumberIn
     }
   }, [value]);
 
-  const parsed = draft.trim().length > 0 ? parseSpiceNumber(draft) : null;
+  // What the solver reads, arithmetic included: `6/3` is 2, and `1k*x` is not 1000 (#467). A
+  // value that reads a symbol is not a number this field can hold.
+  const reading = draft.trim().length > 0 ? readNetlistScalar(draft) : null;
+  const parsed = reading?.kind === "number" ? { value: reading.value } : null;
   const outOfRange =
     parsed !== null &&
     ((min !== undefined && parsed.value < min) || (max !== undefined && parsed.value > max));

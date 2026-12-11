@@ -37,6 +37,9 @@ const EXPONENTS: Record<string, number> = {
   f: -15,
 };
 
+/** A decimal float as Rust's `f64::from_str` writes one; its non-finite spellings are refused anyway. */
+const RUST_FLOAT = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+
 export interface ParsedNumber {
   value: number;
   /** The multiplier that was applied, 1 when the text was a plain number. */
@@ -58,7 +61,9 @@ export function parseSpiceNumber(raw: string): ParsedNumber | null {
   // `Number("")` is 0 and `Number(" ")` is 0, both already excluded above.
   // `Number("1,5")` is NaN, which is what we want — a comma is not a decimal
   // point in this grammar.
-  const plain = Number(text);
+  // Only what Rust's float parser accepts: `Number` also reads `0x10`, `0b11` and `0o7`, which
+  // the solver refuses.
+  const plain = RUST_FLOAT.test(text) ? Number(text) : Number.NaN;
   if (Number.isFinite(plain)) {
     return { value: plain, factor: 1, suffix: "" };
   }
@@ -82,6 +87,204 @@ export function parseSpiceNumber(raw: string): ParsedNumber | null {
   const value = Number.isFinite(concatenated) ? concatenated : base * factor;
 
   return { value, factor, suffix };
+}
+
+/**
+ * What general-mna reads from one netlist value: `Expression::parse_scalar` in
+ * `src/expression.rs`, mirrored (#467, general-mna#127).
+ *
+ * - `number`: a constant, including arithmetic over constants, which the solver folds;
+ * - `expression`: a value that reads symbols, which the solver resolves against its `.param`s;
+ * - `refused`: the solver will not read it, with the reason it gives.
+ *
+ * A value holding an operator is read as arithmetic **before** the number grammar, because that
+ * grammar ignores whatever follows a magnitude suffix: `1k*rbase` used to be read as 1000 and
+ * the rest dropped without a word, here and in the solver alike.
+ *
+ * Arithmetic is `+ - * /`, parentheses, a sign and `sqrt()`, over SPICE numbers and symbols.
+ * `**`, `^`, any other function, a comparison, division by a constant zero, an unclosed
+ * parenthesis and the square root of a negative constant are refused, as the solver refuses
+ * them. One case is the solver's alone: it also refuses a division by a symbolic expression
+ * that simplifies to zero, such as `a/(b-b)`, which takes its algebra to see.
+ */
+export type ScalarReading =
+  | { kind: "number"; value: number }
+  | { kind: "expression" }
+  | { kind: "refused"; reason: string };
+
+export function readNetlistScalar(raw: string): ScalarReading {
+  const text = raw.trim().replace(/^[{}'"]+|[{}'"]+$/g, "");
+  if (text === "") return { kind: "refused", reason: "empty scalar value" };
+  if (hasOperator(text)) return readArithmetic(text);
+  const number = parseSpiceNumber(text);
+  if (number) return { kind: "number", value: number.value };
+  if (isNonFiniteSpelling(text)) {
+    return { kind: "refused", reason: `value '${text}' is not a finite number` };
+  }
+  if (/^[A-Za-z_][A-Za-z0-9_$.]*$/.test(text)) return { kind: "expression" };
+  return readArithmetic(text);
+}
+
+/** `inf`, `nan`, `infinity`: the spellings Rust's float parser reads as a non-finite number. */
+function isNonFiniteSpelling(text: string): boolean {
+  return /^[+-]?(inf|infinity|nan)$/i.test(text);
+}
+
+/** An operator, as opposed to a number's own sign: a leading one, or an exponent's. */
+export function hasOperator(value: string): boolean {
+  for (let index = 0; index < value.length; index++) {
+    const c = value[index] as string;
+    if (c === "*" || c === "/" || c === "(" || c === ")" || c === "^") return true;
+    if ((c === "+" || c === "-") && index > 0) {
+      const before = value[index - 1] as string;
+      const twoBefore = index >= 2 ? (value[index - 2] as string) : "";
+      const exponentSign = (before === "e" || before === "E") && /[0-9.]/.test(twoBefore);
+      if (!exponentSign) return true;
+    }
+  }
+  return false;
+}
+
+/** A value during arithmetic: a constant the solver folds, or something that reads a symbol. */
+type Term = number | "symbolic";
+
+class ArithmeticError extends Error {}
+
+function readArithmetic(source: string): ScalarReading {
+  let position = 0;
+  const peek = (): string | undefined => source[position];
+  const skipSpace = () => {
+    while (peek() !== undefined && /\s/.test(peek() as string)) position++;
+  };
+  const fail = (message: string): never => {
+    throw new ArithmeticError(message);
+  };
+  const unexpected = (character: string): never => {
+    if (source.startsWith("**", position) || character === "^") {
+      fail("exponentiation is not supported");
+    }
+    return fail(`unexpected '${character}' at column ${position + 1}`);
+  };
+  const combine = (left: Term, right: Term, op: (a: number, b: number) => number): Term =>
+    left === "symbolic" || right === "symbolic" ? "symbolic" : op(left, right);
+
+  const sum = (): Term => {
+    let value = product();
+    for (;;) {
+      skipSpace();
+      const c = peek();
+      if (c === "+") {
+        position++;
+        value = combine(value, product(), (a, b) => a + b);
+      } else if (c === "-") {
+        position++;
+        value = combine(value, product(), (a, b) => a - b);
+      } else {
+        return value;
+      }
+    }
+  };
+  const product = (): Term => {
+    let value = signed();
+    for (;;) {
+      skipSpace();
+      const c = peek();
+      if (c === "*" && !source.startsWith("**", position)) {
+        position++;
+        value = combine(value, signed(), (a, b) => a * b);
+      } else if (c === "/") {
+        position++;
+        const divisor = signed();
+        if (divisor === 0) fail("division by zero");
+        value = combine(value, divisor, (a, b) => a / b);
+      } else {
+        return value;
+      }
+    }
+  };
+  const signed = (): Term => {
+    skipSpace();
+    const c = peek();
+    if (c === "-") {
+      position++;
+      const value = signed();
+      return value === "symbolic" ? value : -value;
+    }
+    if (c === "+") {
+      position++;
+      return signed();
+    }
+    return atom();
+  };
+  const close = () => {
+    skipSpace();
+    const c = peek();
+    if (c === ")") {
+      position++;
+      return;
+    }
+    if (c === undefined) fail("a '(' is never closed");
+    unexpected(c as string);
+  };
+  const atom = (): Term => {
+    skipSpace();
+    const start = position;
+    const c = peek();
+    if (c === "(") {
+      position++;
+      const inner = sum();
+      close();
+      return inner;
+    }
+    if (c !== undefined && /[0-9.]/.test(c)) {
+      while (peek() !== undefined && /[0-9.]/.test(peek() as string)) position++;
+      const rest = source.slice(position);
+      if (/^[eE]/.test(rest)) {
+        const digitsAt = /^[eE][+-]/.test(rest) ? 2 : 1;
+        if (/[0-9]/.test(rest[digitsAt] ?? "")) {
+          position += digitsAt;
+          while (peek() !== undefined && /[0-9]/.test(peek() as string)) position++;
+        }
+      }
+      while (peek() !== undefined && /[A-Za-z]/.test(peek() as string)) position++;
+      const token = source.slice(start, position);
+      const parsed = parseSpiceNumber(token);
+      return parsed ? parsed.value : fail(`'${token}' is not a finite number`);
+    }
+    if (c !== undefined && /[A-Za-z_]/.test(c)) {
+      while (peek() !== undefined && /[A-Za-z0-9_$.]/.test(peek() as string)) position++;
+      const name = source.slice(start, position);
+      skipSpace();
+      if (peek() === "(") {
+        if (name.toLowerCase() !== "sqrt") fail(`function '${name}' is not supported`);
+        position++;
+        const inner = sum();
+        close();
+        if (inner === "symbolic") return inner;
+        if (inner < 0) fail(`sqrt of a negative number (${inner})`);
+        return Math.sqrt(inner);
+      }
+      if (isNonFiniteSpelling(name)) fail(`'${name}' is not a finite number`);
+      return "symbolic";
+    }
+    if (c === undefined) return fail("the expression ends where a value was expected");
+    return unexpected(c);
+  };
+
+  try {
+    const value = sum();
+    skipSpace();
+    const c = peek();
+    if (c !== undefined) unexpected(c);
+    if (value === "symbolic") return { kind: "expression" };
+    // Folding constants can overflow where no single number did: `1e308*10`.
+    if (!Number.isFinite(value))
+      return { kind: "refused", reason: "the value is not a finite number" };
+    return { kind: "number", value };
+  } catch (error) {
+    if (error instanceof ArithmeticError) return { kind: "refused", reason: error.message };
+    throw error;
+  }
 }
 
 /** Just the number, for callers that do not care how it was written. */
@@ -153,15 +356,37 @@ export function looksNumeric(raw: string): boolean {
 }
 
 /**
- * What to store for a typed parameter, or null to refuse the edit.
+ * What to store for a typed numeric parameter, or null to refuse the edit.
  *
- * - a number the solver can read  -> that number
- * - an expression or reference    -> the text, unchanged
- * - a malformed number            -> null, so the previous value survives
+ * - a number the solver can read      -> that number
+ * - arithmetic, an expression, a name -> the text, unchanged; the solver evaluates it
+ * - anything the solver would refuse  -> null, so the previous value survives
  */
 export function paramValueFrom(raw: string): number | string | null {
-  const parsed = parseSpiceNumber(raw);
-  if (parsed !== null) return parsed.value;
-  if (looksNumeric(raw)) return null;
-  return raw;
+  // A braced expression or a bare parameter name is the compiler's to resolve (§5.2), and it
+  // reaches the netlist only as the number it resolves to, so it is kept as written.
+  if (raw.trim().startsWith("{")) return raw;
+  const reading = readNetlistScalar(raw);
+  switch (reading.kind) {
+    // Not `parseSpiceNumber`: that is the number grammar alone, which reads `1k*rbase` as 1000.
+    case "number":
+      return hasOperator(raw.trim()) ? raw : reading.value;
+    case "expression":
+      return raw;
+    case "refused":
+      return null;
+  }
+}
+
+/**
+ * What to store for a parameter that is not a number -- a path, a name, a list -- which is never
+ * refused here: its grammar is not the netlist number grammar.
+ *
+ * A plain number is still stored as one, as it always was. Text holding an operator is kept as
+ * written, because the number grammar alone would read `1k*x` as 1000, and a path such as
+ * `../capture.csv` is not arithmetic.
+ */
+export function textParamValueFrom(raw: string): number | string {
+  if (hasOperator(raw.trim())) return raw;
+  return parseSpiceNumber(raw)?.value ?? raw;
 }
