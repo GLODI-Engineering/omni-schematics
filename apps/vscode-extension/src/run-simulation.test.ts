@@ -1637,6 +1637,51 @@ describe("the compiler's map, carried but not read (#70)", () => {
     expect(result.provenance).toEqual(provenance);
   });
 
+  it("writes each signal's block and port into the result document (#360)", async () => {
+    // So a result opened from the Explorer later -- with no compile behind it -- resolves the
+    // way this run does now. `provenance` above resolves `I(v1)` to `supply` (no port) and
+    // `V(n_out)` to `cap`'s `p1`; `V(n_in)` is on no map, and is written with neither key.
+    const result = await runSimulation(
+      { ...request, provenance },
+      {
+        runDirectory: runDirectory(),
+        resolve: () => found,
+        spawn: fakeSolver(),
+        onOutput: collect().onOutput,
+        now: () => new Date("2026-11-25T12:00:00.000Z"),
+      },
+    );
+
+    if (!result.ok) throw new Error(result.summary);
+    const document = JSON.parse(fs.readFileSync(result.resultPath, "utf8"));
+    expect(validateGsimSimResultDocument(document)).toBe(true);
+    const byName = new Map(
+      document.signals.map((signal: { name: string }) => [signal.name, signal] as const),
+    );
+    expect(byName.get("I(v1)")).toMatchObject({ block: "supply" });
+    expect(byName.get("I(v1)")).not.toHaveProperty("port");
+    expect(byName.get("V(n_out)")).toMatchObject({ block: "cap", port: "p1" });
+    expect(byName.get("V(n_in)")).not.toHaveProperty("block");
+    expect(byName.get("V(n_in)")).not.toHaveProperty("port");
+  });
+
+  it("writes no block for any signal when the run had no map", async () => {
+    const result = await runSimulation(request, {
+      runDirectory: runDirectory(),
+      resolve: () => found,
+      spawn: fakeSolver(),
+      onOutput: collect().onOutput,
+      now: () => new Date("2026-11-25T12:00:00.000Z"),
+    });
+
+    if (!result.ok) throw new Error(result.summary);
+    const document = JSON.parse(fs.readFileSync(result.resultPath, "utf8"));
+    for (const signal of document.signals) {
+      expect(signal).not.toHaveProperty("block");
+      expect(signal).not.toHaveProperty("port");
+    }
+  });
+
   it("carries no map back when the request had none, rather than an empty one", async () => {
     // An imported `.cir` has no document behind it. An empty map would read as "resolved to
     // nothing" where the truth is "nobody asked", and the viewer must then show names.

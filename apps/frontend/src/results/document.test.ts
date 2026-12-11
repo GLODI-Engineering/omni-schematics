@@ -6,6 +6,7 @@ import {
   buildGsimSimResult,
   defaultLayout,
   parseGsimSimResult,
+  readGsimSimResult,
   serializeGsimSimResult,
 } from "./document";
 
@@ -115,6 +116,27 @@ describe("parse rejects what it cannot plot", () => {
       signals: [{ name: "V(out)", unit: "V", quantity: "voltage", dataset: "b__out" }],
     };
     expect(() => parseGsimSimResult(JSON.stringify(doc))).toThrow(/run-17\.h5/);
+  });
+
+  it("reads back the block and port a samples document records for each signal (#360)", () => {
+    const doc = {
+      schema_version: 2,
+      run: RUN,
+      data: { kind: "samples", path: "data.gsim_samples", pyramid: true },
+      sweep: { name: "t", unit: "s", domain: "time" },
+      signals: [
+        { name: "V(out)", unit: "", block: "cap", port: "p1" },
+        { name: "I(L1)", unit: "", block: "L1" },
+        { name: "V(mid)", unit: "" },
+        { name: "V(old)", unit: "", block: "" },
+      ],
+    };
+    const parsed = readGsimSimResult(JSON.stringify(doc));
+    if (parsed.kind !== "samples") throw new Error("expected a samples document");
+    expect([...parsed.external.recorded]).toEqual([
+      ["V(out)", { block: "cap", port: "p1" }],
+      ["I(L1)", { block: "L1" }],
+    ]);
   });
 
   it("writes a self-contained file from the viewer's own export", () => {

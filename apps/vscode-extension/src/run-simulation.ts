@@ -41,6 +41,7 @@ import type {
   RunRequest,
   RunResult,
 } from "@gensim/webview-protocol";
+import { indexProvenance, originFieldsOf } from "@gensim/webview-protocol";
 
 import { type StaleAction, checkCodeBlockFreshness } from "./code-block-staleness";
 import { type BuildIo, runCodeBuild } from "./code-build";
@@ -732,6 +733,7 @@ export async function runSimulation(
     onOutput([line("warning", `${log.unreadableLines} event record(s) could not be read`)]);
   }
 
+  const origins = indexProvenance(request.provenance);
   const manifest = buildManifest({
     runId: path.basename(runDirectory),
     analysis: request.analysis,
@@ -744,11 +746,18 @@ export async function runSimulation(
     // so the solver writes none, and inventing volts from a `V(` prefix would
     // be a guess about a name the engine chose.
     sweep: { name: index.sweep.name || "t", unit: index.sweep.unit || "s", domain: "time" },
-    signals: index.signals.map((signal) => ({
-      name: signal.name,
-      unit: signal.unit,
-      ...(signal.quantity ? { quantity: signal.quantity } : {}),
-    })),
+    // Which drawn block each signal came from, by the same rules the viewer uses on a fresh run
+    // (#360), so a result opened from the Explorer tomorrow resolves as this one does today.
+    // Only the unambiguous case is written: the document has one `block`/`port` per signal.
+    signals: index.signals.map((signal) => {
+      const { block, port } = originFieldsOf(origins, signal.name);
+      return {
+        name: signal.name,
+        unit: signal.unit,
+        ...(signal.quantity ? { quantity: signal.quantity } : {}),
+        ...(block ? { block, ...(port ? { port } : {}) } : {}),
+      };
+    }),
     created: (deps.now ?? (() => new Date()))().toISOString(),
   });
 

@@ -30,6 +30,15 @@ export {
   readDiagnostic,
 } from "./diagnostic";
 
+export type { SignalOrigin, SignalOriginFields, SignalOriginIndex } from "./signal-origins";
+export {
+  blocksOfTarget,
+  formatBlockPath,
+  indexProvenance,
+  originFieldsOf,
+  originsOfSignal,
+} from "./signal-origins";
+
 /** Which surface a webview is hosting. */
 export type WebviewRole = "schematic" | "library" | "waveform" | "results";
 
