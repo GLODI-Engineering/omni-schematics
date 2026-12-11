@@ -13,7 +13,7 @@
         "domain": "physical-electrical",
         "fidelity": "ideal",
         "position": [
-          40,
+          -120,
           240
         ],
         "rotation": 90,
@@ -26,7 +26,7 @@
       },
       {
         "id": "m1",
-        "type": "physical-electrical.semiconductor.mosfet_n",
+        "type": "ideal.switch",
         "paradigm": "physical-network",
         "domain": "physical-electrical",
         "fidelity": "ideal",
@@ -37,16 +37,20 @@
         "rotation": 0,
         "mirror": "none",
         "params": {
-          "model": "NMOS",
-          "W": 1e-06,
-          "L": 1.8e-07
+          "body_g_breakdown": 0,
+          "body_g_off": 1e-9,
+          "body_g_on": 5,
+          "body_v_breakdown": -100,
+          "body_v_f": 0.6,
+          "r_on": 0.01,
+          "v_gs_th": 5
         },
         "ic": {},
         "label": "M1"
       },
       {
         "id": "m2",
-        "type": "physical-electrical.semiconductor.mosfet_n",
+        "type": "ideal.switch",
         "paradigm": "physical-network",
         "domain": "physical-electrical",
         "fidelity": "ideal",
@@ -57,60 +61,98 @@
         "rotation": 0,
         "mirror": "none",
         "params": {
-          "model": "NMOS",
-          "W": 1e-06,
-          "L": 1.8e-07
+          "body_g_breakdown": 0,
+          "body_g_off": 1e-9,
+          "body_g_on": 5,
+          "body_v_breakdown": -100,
+          "body_v_f": 0.6,
+          "r_on": 0.01,
+          "v_gs_th": 5
         },
         "ic": {},
         "label": "M2"
       },
       {
         "id": "v3",
-        "type": "source.voltage.pulse",
-        "paradigm": "physical-network",
-        "domain": "physical-electrical",
+        "type": "source.pulsewave",
+        "paradigm": "signal-flow",
+        "domain": "signal",
         "fidelity": "ideal",
         "position": [
-          140,
-          80
+          20,
+          60
         ],
-        "rotation": 90,
+        "rotation": 0,
         "mirror": "none",
         "params": {
-          "V1": 0,
-          "V2": 10,
-          "TD": 0,
-          "TR": 1e-07,
-          "TF": 1e-07,
-          "PW": 4.2e-05,
-          "PER": 0.0001
+          "v1": 0,
+          "v2": 10,
+          "td": 0,
+          "tr": 1e-7,
+          "tf": 1e-7,
+          "pw": 0.000042,
+          "per": 0.0001
         },
         "ic": {},
         "label": "V3"
       },
       {
         "id": "v2",
-        "type": "source.voltage.pulse",
-        "paradigm": "physical-network",
-        "domain": "physical-electrical",
+        "type": "source.pulsewave",
+        "paradigm": "signal-flow",
+        "domain": "signal",
         "fidelity": "ideal",
         "position": [
-          140,
-          320
+          20,
+          260
         ],
-        "rotation": 90,
+        "rotation": 0,
         "mirror": "none",
         "params": {
-          "V1": 0,
-          "V2": 10,
-          "TD": 4.3e-05,
-          "TR": 1e-07,
-          "TF": 1e-07,
-          "PW": 5.6e-05,
-          "PER": 0.0001
+          "v1": 0,
+          "v2": 10,
+          "td": 0.000043,
+          "tr": 1e-7,
+          "tf": 1e-7,
+          "pw": 0.000056,
+          "per": 0.0001
         },
         "ic": {},
         "label": "V2"
+      },
+      {
+        "id": "drv1",
+        "type": "converter.sig2phys",
+        "paradigm": "converter",
+        "domain": "mixed",
+        "fidelity": "ideal",
+        "position": [
+          140,
+          60
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "domain": "voltage"
+        },
+        "ic": {}
+      },
+      {
+        "id": "drv2",
+        "type": "converter.sig2phys",
+        "paradigm": "converter",
+        "domain": "mixed",
+        "fidelity": "ideal",
+        "position": [
+          140,
+          260
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "domain": "voltage"
+        },
+        "ic": {}
       },
       {
         "id": "l1",
@@ -178,16 +220,7 @@
           "block": "m1",
           "port": "d"
         },
-        "waypoints": [
-          [
-            220,
-            240
-          ],
-          [
-            220,
-            80
-          ]
-        ],
+        "waypoints": [],
         "pinned": false,
         "net": null,
         "kind": "physical-electrical"
@@ -237,41 +270,61 @@
         "kind": "physical-electrical"
       },
       {
-        "id": "w-v3p-m1g",
+        "id": "w-v3-drv1",
         "from": {
           "block": "v3",
-          "port": "p"
+          "port": "out"
+        },
+        "to": {
+          "block": "drv1",
+          "port": "in"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "signal"
+      },
+      {
+        "id": "w-drv1-m1g",
+        "from": {
+          "block": "drv1",
+          "port": "out"
         },
         "to": {
           "block": "m1",
           "port": "g"
         },
-        "waypoints": [
-          [
-            200,
-            80
-          ]
-        ],
+        "waypoints": [],
         "pinned": false,
         "net": null,
         "kind": "physical-electrical"
       },
       {
-        "id": "w-v2p-m2g",
+        "id": "w-v2-drv2",
         "from": {
           "block": "v2",
-          "port": "p"
+          "port": "out"
+        },
+        "to": {
+          "block": "drv2",
+          "port": "in"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "signal"
+      },
+      {
+        "id": "w-drv2-m2g",
+        "from": {
+          "block": "drv2",
+          "port": "out"
         },
         "to": {
           "block": "m2",
           "port": "g"
         },
-        "waypoints": [
-          [
-            200,
-            320
-          ]
-        ],
+        "waypoints": [],
         "pinned": false,
         "net": null,
         "kind": "physical-electrical"
@@ -334,64 +387,7 @@
           "block": "m2",
           "port": "s"
         },
-        "waypoints": [
-          [
-            40,
-            380
-          ],
-          [
-            400,
-            380
-          ]
-        ],
-        "pinned": false,
-        "net": null,
-        "kind": "physical-electrical"
-      },
-      {
-        "id": "w-v3n-v1n",
-        "from": {
-          "block": "v3",
-          "port": "n"
-        },
-        "to": {
-          "block": "v1",
-          "port": "n"
-        },
-        "waypoints": [
-          [
-            140,
-            400
-          ],
-          [
-            40,
-            380
-          ]
-        ],
-        "pinned": false,
-        "net": null,
-        "kind": "physical-electrical"
-      },
-      {
-        "id": "w-v2n-m2s",
-        "from": {
-          "block": "v2",
-          "port": "n"
-        },
-        "to": {
-          "block": "m2",
-          "port": "s"
-        },
-        "waypoints": [
-          [
-            140,
-            420
-          ],
-          [
-            400,
-            380
-          ]
-        ],
+        "waypoints": [],
         "pinned": false,
         "net": null,
         "kind": "physical-electrical"
@@ -461,14 +457,14 @@
           "id": "buck_pwm",
           "type": "TRAN",
           "t_end": 0.01,
-          "t_step": 1e-05,
+          "t_step": 0.00001,
           "uic": true
         }
       ],
       "default_analysis": "buck_pwm"
     },
     "metadata": {
-      "notes": "Synchronous buck: V1=12V in, M1 high-side / M2 low-side switch at 10 kHz (PER=100us) with ~42% duty and 1us dead time (V3/V2 PULSE gate drives), L1=1mH, C1=100uF, R1=5 ohm load -> ~5V/1A output. Matches the default TRAN settings (t_end=10ms, t_step=10us, i.e. 100 switching cycles) so it runs cleanly with no setup needed -- just open this file and click Run."
+      "notes": "Synchronous buck: V1=12V in, M1 high-side / M2 low-side switch at 10 kHz (PER=100us) with ~42% duty and 1us dead time, L1=1mH, C1=100uF, R1=5 ohm load -> ~5V/1A output. M1 and M2 are the engine's ideal switch (v_gs_th=5), each gate driven by a 0-10 V pulse (V3, V2) through a sig2phys converter in the voltage domain, as the engine requires. Matches the default TRAN settings (t_end=10ms, t_step=10us, i.e. 100 switching cycles) so it runs cleanly with no setup needed -- just open this file and click Run."
     }
   }
 }
