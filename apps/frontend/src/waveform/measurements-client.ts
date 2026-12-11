@@ -10,6 +10,7 @@
  * vitest, and any host that blocks workers): a measurement that is a little
  * slow is better than a bar that silently shows nothing.
  */
+import { coveredSamples } from "./measured";
 import { type MeasurementKey, type MeasurementResult, computeMeasurement } from "./measurements";
 import type { MeasureResponse, WorkerRequest } from "./measurements.worker";
 import type { WaveformSignal } from "./types";
@@ -68,14 +69,9 @@ function computeInline(request: MeasureRequest): MeasurementTable {
   const table: MeasurementTable = {};
   for (const signal of request.signals) {
     const perSignal: Partial<Record<MeasurementKey, MeasurementResult>> = {};
+    const { time, values } = coveredSamples(signal);
     for (const measurement of request.measurements) {
-      perSignal[measurement] = computeMeasurement(
-        measurement,
-        signal.time,
-        signal.values,
-        from,
-        to,
-      );
+      perSignal[measurement] = computeMeasurement(measurement, time, values, from, to);
     }
     table[signalKey(signal)] = perSignal;
   }
@@ -95,7 +91,8 @@ export function measure(request: MeasureRequest): Promise<MeasurementTable> {
     if (loaded.has(key)) continue;
     // Copied, not transferred: transferring detaches the arrays on this
     // side and the chart would have nothing left to draw.
-    const load: WorkerRequest = { type: "load", key, time: signal.time, values: signal.values };
+    const { time, values } = coveredSamples(signal);
+    const load: WorkerRequest = { type: "load", key, time, values };
     active.postMessage(load);
     loaded.add(key);
   }

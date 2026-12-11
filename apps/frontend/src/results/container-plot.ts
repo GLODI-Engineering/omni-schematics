@@ -34,13 +34,20 @@
 import type { RunProvenance } from "@gensim/webview-protocol";
 
 import type { SignalDetail } from "../ipc/types";
+import { useGraphStore } from "../store/graph";
 import { useIpcStore } from "../store/ipc";
 import { useWaveformStore } from "../store/waveform";
+import { fileSourceBlockIds } from "../waveform/measured";
 import { populateWaveformViewer } from "../waveform/populate";
 import type { SignalRef, WaveformSignal } from "../waveform/types";
 import type { RecordedOrigin } from "./document";
 import type { SamplesReadTarget } from "./samples-host";
-import { ContainerSource, type SamplesSignal, hostFetcher } from "./samples-source";
+import {
+  type CaptureWindow,
+  ContainerSource,
+  type SamplesSignal,
+  hostFetcher,
+} from "./samples-source";
 import { indexProvenance, originFieldsOf } from "./signal-origins";
 
 /** Open containers, by the sim id their signals are cached under. */
@@ -79,6 +86,55 @@ function originLookup(
     };
   }
   return null;
+}
+
+/**
+ * For each open run, which of its signals replay a capture and the span each capture covers.
+ *
+ * Decided once, when the run is opened, and kept for every later window: a zoom re-caches the
+ * signals and must not lose either answer.
+ */
+const captureIndexes = new Map<string, CaptureLookup>();
+
+/** `covered` for a signal that a file source produced, `measured` for any capture output. */
+type CaptureLookup = (
+  name: string,
+  block: string | undefined,
+) => { measured: boolean; covered?: [number, number] };
+
+/**
+ * Which signals of a run are measurements, and where each measurement ends (#108).
+ *
+ * The footer names each file source as the **netlist** spells it, and a signal reaches the
+ * viewer under its own netlist name and, when the compile's map resolved it, its drawn block. A
+ * file source's output carries the source's own name, so the name alone answers for a result
+ * opened with no map behind it; with a map, the element the footer names leads to the drawn
+ * block, which also catches an output spelled differently from its block. Netlist names are
+ * compared case-blind, as `signal-origins.ts` compares them.
+ *
+ * `captureBlocks` -- the file sources on the sheet when the run was opened -- is the answer an
+ * engine without `sources` still allows: such a capture is marked as measured and drawn whole,
+ * because nothing says where it ends.
+ */
+function captureLookup(
+  captures: readonly CaptureWindow[],
+  provenance: RunProvenance | undefined,
+  captureBlocks: ReadonlySet<string>,
+): CaptureLookup {
+  const byName = new Map(captures.map((c) => [c.block.toLowerCase(), c.covered] as const));
+  const byBlock = new Map<string, [number, number]>();
+  for (const element of provenance?.elements ?? []) {
+    const covered = byName.get(element.element.toLowerCase());
+    // Only a block at the top of the path: `originFieldsOf` names a signal's block only then,
+    // so a deeper match could never meet a signal to apply to.
+    if (covered && element.blocks.length === 1) byBlock.set(element.blocks[0] as string, covered);
+  }
+  return (name, block) => {
+    const covered =
+      byName.get(name.toLowerCase()) ?? (block === undefined ? undefined : byBlock.get(block));
+    if (covered) return { measured: true, covered };
+    return { measured: block !== undefined && captureBlocks.has(block) };
+  };
 }
 
 /** The last window asked of each run, so a redraw does not refetch it. */
@@ -135,6 +191,7 @@ function evictOldSources(): void {
     lastWindow.delete(oldest);
     lastWindowBytes.delete(oldest);
     originIndexes.delete(oldest);
+    captureIndexes.delete(oldest);
   }
 }
 
@@ -147,6 +204,7 @@ export function closeContainers(): void {
   lastWindow.clear();
   lastWindowBytes.clear();
   originIndexes.clear();
+  captureIndexes.clear();
 }
 
 /**
@@ -314,6 +372,14 @@ export async function plotContainer(options: {
   const origins = originLookup(provenance, recorded);
   originIndexes.delete(simId);
   if (origins) originIndexes.set(simId, origins);
+  captureIndexes.set(
+    simId,
+    captureLookup(
+      source.captures,
+      provenance,
+      fileSourceBlockIds(useGraphStore.getState().document.model.blocks),
+    ),
+  );
   evictOldSources();
 
   const names = source.names();
@@ -384,10 +450,12 @@ async function loadWindow(
   // the entry, so a signal that did not say which block it came from after a zoom would have
   // lost the answer the first draw had.
   const origins = originIndexes.get(simId) ?? null;
+  const captures = captureIndexes.get(simId);
 
   names.forEach((name, index) => {
     const meta = byName.get(name);
     const where = origins ? origins(name) : {};
+    const capture = captures?.(name, where.block);
     const signal: WaveformSignal = {
       simId,
       name,
@@ -399,6 +467,10 @@ async function loadWindow(
       values: slice.columns[index] ?? new Float64Array(slice.sweep.length),
       ...(where.block === undefined ? {} : { blockId: where.block }),
       ...(where.port === undefined ? {} : { portId: where.port }),
+      // Set here as well as by `applySignalMetadata`, because that runs once, before the first
+      // window is cached, and `cacheSignal` replaces the entry on every window after it.
+      ...(capture?.measured ? { measured: true } : {}),
+      ...(capture?.covered ? { covered: capture.covered } : {}),
     };
     // Replaced, not merged: this *is* the samples for the window on screen, so
     // a previous window's points must not be left beside it. `cacheSignal`

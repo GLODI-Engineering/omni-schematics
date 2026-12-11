@@ -10,6 +10,7 @@
  * current is 20 A.
  */
 
+import { isCovered } from "./measured";
 import { formatValue } from "./theme";
 import type { SignalRef, WaveformSignal } from "./types";
 
@@ -57,6 +58,9 @@ export function readingFor(signal: WaveformSignal, x: number): PointReading | nu
   const xv = signal.time[index];
   const yv = signal.values[index];
   if (xv === undefined || yv === undefined) return null;
+  // Past the end of a capture there is a value -- the one that drove the circuit -- but no
+  // reading: the instrument had stopped (#108).
+  if (!isCovered(signal.covered, xv)) return null;
   return { name: signal.name, index, x: xv, y: yv };
 }
 

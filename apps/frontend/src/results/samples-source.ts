@@ -71,6 +71,52 @@ export interface SamplesSignal {
   analysis: string;
 }
 
+/**
+ * The span of the run a file source's capture really covers, as the engine reports it (#108).
+ *
+ * `block` is the file source's name **in the netlist**, not a document block id, and `covered`
+ * is `[tStart, tEnd]` in seconds after the block's `tshift`. Past `tEnd` the source still drove
+ * the circuit -- it held, repeated or dropped to zero, as `after=` said -- but nothing measured
+ * that, so a viewer must not draw it as a measurement.
+ */
+export interface CaptureWindow {
+  block: string;
+  covered: [number, number];
+}
+
+/**
+ * The footer's `sources`, read leniently.
+ *
+ * `general-simulator` writes the key from 0.18.0 on, and writes `[]` when the run has no file
+ * source. A footer from an older engine has no key at all, and that reads as an empty list: the
+ * viewer then draws every trace as before, which is the only thing it can honestly do without
+ * the answer. An entry that is not a name and two finite numbers is skipped rather than refusing
+ * the container, because a malformed hint about where a capture ends is no reason to show no
+ * result at all.
+ */
+export function captureWindowsOf(footerJson: string): CaptureWindow[] {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(footerJson);
+  } catch {
+    return [];
+  }
+  if (typeof raw !== "object" || raw === null) return [];
+  const sources = (raw as { sources?: unknown }).sources;
+  if (!Array.isArray(sources)) return [];
+  const windows: CaptureWindow[] = [];
+  for (const entry of sources) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const { block, covered } = entry as { block?: unknown; covered?: unknown };
+    if (typeof block !== "string" || block.length === 0 || !Array.isArray(covered)) continue;
+    const [from, to] = covered;
+    if (typeof from !== "number" || typeof to !== "number") continue;
+    if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) continue;
+    windows.push({ block, covered: [from, to] });
+  }
+  return windows;
+}
+
 /** One window: a shared sweep grid and one column per requested signal. */
 export interface SamplesWindow {
   sweep: Float64Array;
@@ -120,6 +166,8 @@ export class ContainerSource {
     readonly extent: [number, number] | null,
     /** Bytes fetched since the file was opened, the prologue included. */
     public bytesFetched: number,
+    /** Where each file source's capture ends, from the footer. Empty for an older engine. */
+    readonly captures: CaptureWindow[],
   ) {}
 
   /**
@@ -193,6 +241,9 @@ export class ContainerSource {
       file.rows(),
       span.length === 2 ? [span[0] as number, span[1] as number] : null,
       fetched,
+      // Read here rather than through `SamplesFile`: the footer is already in hand as text, and
+      // the crate's reader is pinned to a `gsim-samples` that predates the key.
+      captureWindowsOf(footerJson),
     );
   }
 

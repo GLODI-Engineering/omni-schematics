@@ -81,3 +81,68 @@ export const MEASURED_DASH = [6, 4];
 export function measuredLabel(label: string): string {
   return `${label} (measured)`;
 }
+
+/**
+ * Whether time `t` lies in the span a capture covers (#108).
+ *
+ * A signal with no `covered` is covered everywhere: it is either computed, or a capture from an
+ * engine that did not say where it ends, and in both cases the samples are all there is to go on.
+ */
+export function isCovered(covered: readonly [number, number] | undefined, t: number): boolean {
+  return covered === undefined || (t >= covered[0] && t <= covered[1]);
+}
+
+/**
+ * `values` with every sample outside `covered` replaced by a gap, for the chart.
+ *
+ * Past its last sample a file source still drives the circuit -- it holds, repeats or drops to
+ * zero, as its `after=` says -- and the engine reports those values like any others, because
+ * they are what the solver used. None of them was measured. Drawing them in a measurement's
+ * dash would show a recording the instrument never made, so they become `null`, which is what
+ * uPlot draws as a gap. Not `NaN`: uPlot treats only `null` and `undefined` as missing, and a
+ * `NaN` would reach the canvas as a coordinate.
+ *
+ * Returns `values` untouched when every sample is covered, which is every computed signal and
+ * every capture that outlasts the run.
+ */
+export function maskOutsideCoverage(
+  time: ArrayLike<number>,
+  values: Float64Array,
+  covered: readonly [number, number] | undefined,
+): Float64Array | (number | null)[] {
+  if (covered === undefined) return values;
+  let outside = false;
+  for (let i = 0; i < values.length; i++) {
+    if (!isCovered(covered, time[i] as number)) {
+      outside = true;
+      break;
+    }
+  }
+  if (!outside) return values;
+  const masked: (number | null)[] = new Array(values.length);
+  for (let i = 0; i < values.length; i++) {
+    masked[i] = isCovered(covered, time[i] as number) ? (values[i] as number) : null;
+  }
+  return masked;
+}
+
+/**
+ * The samples of a signal that its capture covers, for a measurement.
+ *
+ * An RMS or a mean taken over a window that runs past the end of a capture would average in
+ * the held value, which nobody measured. Clipped here, the number describes the recording.
+ */
+export function coveredSamples(signal: {
+  time: Float64Array;
+  values: Float64Array;
+  covered?: readonly [number, number];
+}): { time: Float64Array; values: Float64Array } {
+  const { time, values, covered } = signal;
+  if (covered === undefined) return { time, values };
+  let first = 0;
+  while (first < time.length && (time[first] as number) < covered[0]) first++;
+  let last = time.length - 1;
+  while (last >= first && (time[last] as number) > covered[1]) last--;
+  if (first === 0 && last === time.length - 1) return { time, values };
+  return { time: time.subarray(first, last + 1), values: values.subarray(first, last + 1) };
+}

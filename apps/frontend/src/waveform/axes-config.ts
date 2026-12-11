@@ -2,7 +2,7 @@ import type uPlot from "uplot";
 
 import { reduceToBudget } from "./decimator";
 import { refLabel } from "./history";
-import { MEASURED_DASH, measuredLabel } from "./measured";
+import { MEASURED_DASH, maskOutsideCoverage, measuredLabel } from "./measured";
 import { CHART_THEME_FALLBACK, type ChartTheme, formatLogTicks, formatTicks } from "./theme";
 import type { SignalRef, WaveformSignal } from "./types";
 
@@ -411,16 +411,21 @@ export function buildAlignedData(
   // bucket — which is exactly the arrangement the crate was written to end.
   const reduced = reduceToBudget(timeSlice, columns, maxPoints);
 
-  const data: uPlot.AlignedData = [reduced.time];
+  const series: ((number | null)[] | Float64Array)[] = [];
   for (let i = 0; i < refs.length; i++) {
     // Display gain is applied *after* the reduction: it scales at most
     // `maxPoints` values instead of every sample in the window. A positive
     // gain cannot change which sample of a bucket is its extreme, and a
     // negative one only swaps which end of the pair is drawn first — both
     // extremes are still there, so the band is unchanged.
-    data.push(applyGain(reduced.columns[i] as Float64Array, (refs[i] as SignalRef).gain));
+    const ref = refs[i] as SignalRef;
+    const scaled = applyGain(reduced.columns[i] as Float64Array, ref.gain);
+    // Masked after the reduction, against the reduced grid, so the decimator never sees a gap
+    // and the cost is one pass over the points on screen.
+    const covered = cache.get(`${ref.simId}::${ref.signalName}`)?.covered;
+    series.push(maskOutsideCoverage(reduced.time, scaled, covered));
   }
-  return data;
+  return [reduced.time, ...series];
 }
 
 /**

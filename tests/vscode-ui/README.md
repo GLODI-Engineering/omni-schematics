@@ -37,6 +37,14 @@ schematic and checks the canvas actually gained a block that rendered, with no c
 error. It is the broad net: one catalogue entry whose symbol throws, or whose insert
 silently does nothing, fails the run and names itself.
 
+**`capture-window.mjs`** is #108: a file source whose capture ends at 1.5 ms of a 3 ms run must
+be drawn as a measurement up to 1.5 ms and not after it, while the gain it drives, which was
+simulated, runs to 3 ms. It reads the chart's own series out of the Waveforms webview, so it
+checks what uPlot was given rather than what the store holds. It needs a `SOLVER` at
+`general-simulator` 0.18.0 or later, the first to write `sources` in the footer. Against the code
+before #108 it fails two of its five steps: the capture is not labelled measured and is drawn to
+3 ms.
+
 **`measured-feedback.mjs`** is the editor half of gsim-core#143, which is a gesture rather than a
 number and so cannot be made by a unit test. `converter.phys2sig` had no input port: the node it
 measured was a net name typed into a parameter, while the compiler is the thing that *invents*

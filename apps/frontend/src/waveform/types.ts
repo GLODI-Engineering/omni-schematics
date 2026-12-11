@@ -135,4 +135,14 @@ export interface WaveformSignal {
    * trace must not change what it claims to be because the sheet was edited.
    */
   measured?: boolean;
+  /**
+   * `[tStart, tEnd]` of the run that the capture behind this trace actually recorded (#108).
+   *
+   * Set only on a file source's own output, and only when the engine reported the span (the
+   * `.gsim_samples` footer's `sources`, from `general-simulator` 0.18.0). The samples outside it
+   * are real -- they are what drove the circuit -- but nothing measured them, so the chart draws
+   * a gap there and readouts and measurements leave them out. Absent means "no boundary known",
+   * never "covers the whole run".
+   */
+  covered?: [number, number];
 }
