@@ -283,7 +283,7 @@ function compilesToTheExpectedNetlist(engine, compileDocument, name, documentPat
  * a bare Node script with no transpiler. Re-implementing it here in JavaScript
  * would be a third writer of the format, which is the disease #174 is about.
  * That comparison lives in `apps/frontend/src/file/engine-agreement.test.ts`,
- * which runs in the `frontend` job where TypeScript is available, and which is
+ * which runs in the `gates` job where TypeScript is available, and which is
  * where the four features the engine's writer drops are recorded (#200).
  *
  * The five examples are flat — no subsystem, no `.SUBCKT` body, no boundary

@@ -71,14 +71,20 @@ your later contributions too.
 
 ## The gate
 
-Run this before opening a pull request. CI runs the same thing.
+Run this before opening a pull request. CI's `gates` job runs the same file.
 
 ```sh
 pnpm install
-pnpm build
-pnpm test
-pnpm typecheck
+./scripts/gates.sh
 ```
+
+`scripts/gates.sh` runs the build, the typecheck, both workspaces' unit tests, biome, the
+architectural invariants, the generated-file and example checks, the L4 fixture copy, the Rust
+crate, and the repository's own checks. Its header lists what it leaves to other CI jobs and why.
+Those are the checks against other repositories' default branches, the ones that need a gsim_py
+build, the real-VS-Code integration suite and Playwright. Change that file, not this page, when
+the gate changes; `scripts/check-documented-gate-is-ci.sh` fails if a command list comes back
+here.
 
 Two invariants in `AGENTS.md` decide most review questions:
 

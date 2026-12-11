@@ -13,7 +13,7 @@
  *
  * #158 settled this for the engine: the bundle is **committed**, binary and
  * all, because the alternative is a Rust toolchain plus `wasm-pack` on the
- * way to every `pnpm --filter @gensim/frontend build` — in the `frontend`
+ * way to every `pnpm --filter @gensim/frontend build` — in the `gates`
  * job, the `vscode-extension` job, the `e2e` job, a contributor's first
  * checkout, and the watch loop of anyone editing a React component. It is
  * the same trade `apps/vscode-extension/media/frontend` already makes and it

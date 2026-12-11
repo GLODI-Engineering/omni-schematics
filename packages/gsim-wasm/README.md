@@ -74,7 +74,7 @@ Needs `wasm-pack` 0.13.1 and a Rust toolchain. Commit `pkg/` and
 
 The bundle is committed rather than built on demand because the alternative is
 a Rust toolchain plus `wasm-pack` on the way to every `pnpm --filter
-@gensim/frontend build`: the `frontend` job, the `vscode-extension` job, the
+@gensim/frontend build`: the `gates` job, the `vscode-extension` job, the
 `e2e` job, a contributor's first checkout, and the watch loop of anyone editing
 a React component. The engine changes a few times a month; the frontend is
 built hundreds of times a day.

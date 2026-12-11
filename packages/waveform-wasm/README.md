@@ -35,7 +35,7 @@ problem #157 exists to end. So:
   missing, or if **anything in `crates/waveform-store` changed** since the
   build. The crate is in this repository, so that question is answered exactly
   and offline, rather than by asking a remote branch where its HEAD is.
-* CI runs it as `waveform-wasm-drift`, and the `frontend` job runs every
+* CI runs it as `waveform-wasm-drift`, and the `gates` job runs every
   assertion about reduction *through this bundle* — `src/test-setup.ts` loads
   it — so a bundle that reduces differently from the crate fails there.
 

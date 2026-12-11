@@ -391,11 +391,14 @@ appearing in a log you might paste into an issue.
 ## Testing
 
 ```sh
-pnpm test                                     # vitest, both workspaces
-pnpm typecheck
+./scripts/gates.sh                            # the gate CI runs: build, typecheck, unit tests, checks
 pnpm e2e                                      # Playwright, dev harness
 xvfb-run -a pnpm test:extension:integration   # real VS Code via @vscode/test-electron
 ```
+
+`scripts/gates.sh` is the gate. Its header lists what it leaves to other CI jobs and why. The
+two commands after it are among those, because each needs something the gate does not set up:
+a browser for Playwright, and a VS Code instance with a display for the integration suite.
 
 The integration suite launches an actual VS Code, loads the extension, and
 asserts on state pulled out of the live webviews — activation, the custom
