@@ -59,14 +59,31 @@ textarea:focus-visible {
   overflow: hidden;
 }
 
-/* Inspector rail inside the schematic editor surface. */
+/* Inspector rail inside the schematic editor surface.
+ *
+ * Background, text and fields all come from the host's theme (#471). The background used to be
+ * a fixed white while the text inherited VS Code's foreground, so in a dark theme every label
+ * was near-white on white. The fallbacks are the dev harness's own surface colours. */
 .inspector-slot {
   width: 320px;
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
-  background: #ffffff;
-  border-left: 1px solid #dbe4ee;
+  background: var(--vscode-sideBar-background, var(--vscode-editor-background, var(--surface-bg)));
+  color: var(--vscode-sideBar-foreground, var(--vscode-foreground, var(--surface-fg)));
+  border-left: 1px solid var(--vscode-panel-border, var(--vscode-sideBar-border, #dbe4ee));
+}
+
+.inspector-slot input,
+.inspector-slot select,
+.inspector-slot textarea {
+  color: var(--vscode-input-foreground, inherit);
+  background: var(--vscode-input-background, var(--surface-bg));
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border, #cbd5e1));
+}
+
+.inspector-slot input::placeholder {
+  color: var(--vscode-input-placeholderForeground, rgb(127 127 127 / 90%));
 }
 
 @media (max-width: 960px) {
@@ -648,7 +665,7 @@ textarea:focus-visible {
 }
 
 .inspector-panel__empty {
-  color: #475569;
+  color: var(--vscode-descriptionForeground, #475569);
   font-size: 13px;
 }
 
@@ -659,10 +676,10 @@ textarea:focus-visible {
 
 .inspector-field__input {
   width: 100%;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--vscode-input-border, #cbd5e1);
   border-radius: 8px;
   padding: 8px 10px;
-  background: #ffffff;
+  background: var(--vscode-input-background, #ffffff);
 }
 
 .inspector-field__input.is-invalid {
@@ -2142,7 +2159,7 @@ textarea:focus-visible {
 }
 
 .param-expression-input__resolved {
-  color: #64748b;
+  color: var(--vscode-descriptionForeground, #64748b);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -2151,7 +2168,7 @@ textarea:focus-visible {
  * about the field rather than as the field's own value -- the distinction the word itself
  * makes, said twice. */
 .param-expression-input__inherited {
-  color: #94a3b8;
+  color: var(--vscode-descriptionForeground, #94a3b8);
   font-size: 11px;
   font-style: italic;
   white-space: nowrap;
@@ -3796,7 +3813,7 @@ textarea:focus-visible {
 .inspector-field__hint {
   display: block;
   margin-top: 2px;
-  color: #64748b;
+  color: var(--vscode-descriptionForeground, #64748b);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
