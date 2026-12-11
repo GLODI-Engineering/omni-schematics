@@ -5,6 +5,7 @@ import { SidebarItem } from "./SidebarItem";
 import { SimulatorSelect } from "./SimulatorSelect";
 import { qualifiersForCollidingLabels } from "./duplicate-labels";
 import { insertCatalogBlock } from "./insert";
+import { isSignalControlledSource, offeredInPalette } from "./palette-offer";
 import { searchCatalog } from "./search";
 import { supportsBlock } from "./simulator-compat";
 
@@ -55,6 +56,7 @@ interface DisplayEntry {
 }
 
 function familyKey(name: string): FamilyKey | null {
+  if (isSignalControlledSource(name)) return null;
   if (
     name.startsWith("source.voltage.") ||
     name.startsWith("physical_electrical.source.voltage_")
@@ -206,16 +208,19 @@ export function LibraryActivity() {
   // can compile it. This used to read a hand-written list of supported type names that had
   // drifted out of all recognition — it matched none of the catalogue's types, so the palette's
   // filter was deciding what to show from an answer that was wrong about everything.
+  // A second spelling kept only so old sheets open is never offered (see `palette-offer.ts`),
+  // and is not counted below as hidden by the simulator, which is a different statement.
+  const offeredCatalog = useMemo(() => catalog.filter(offeredInPalette), [catalog]);
   const rawVisibleCatalog = useMemo(
-    () => catalog.filter((entry) => supportsBlock(activeSimulator, entry.name)),
-    [catalog, activeSimulator],
+    () => offeredCatalog.filter((entry) => supportsBlock(activeSimulator, entry.name)),
+    [offeredCatalog, activeSimulator],
   );
 
   const visibleCatalog = useMemo(() => dedupeAndCollapse(rawVisibleCatalog), [rawVisibleCatalog]);
 
-  // The engine ships two blocks called "Step" and two called "Scope". Neither
-  // pair is a duplicate -- they compile to different templates -- so the list
-  // has to say which is which rather than show the same word twice (#213).
+  // Two rows that share a label must say which is which rather than show the same word
+  // twice (#213). The case that prompted it, a second "Step" and "Scope" under their GSF v2
+  // spellings, is no longer offered at all; this stays for any later collision.
   const qualifiers = useMemo(
     () => qualifiersForCollidingLabels(visibleCatalog.map((item) => item.entry)),
     [visibleCatalog],
@@ -300,8 +305,8 @@ export function LibraryActivity() {
           {matches.length === 0 ? (
             <p className="library-activity__empty">
               Nothing matches “{query}”.{" "}
-              {rawVisibleCatalog.length < catalog.length
-                ? `${catalog.length - rawVisibleCatalog.length} components are hidden because the selected simulator cannot compile them.`
+              {rawVisibleCatalog.length < offeredCatalog.length
+                ? `${offeredCatalog.length - rawVisibleCatalog.length} components are hidden because the selected simulator cannot compile them.`
                 : null}
             </p>
           ) : (

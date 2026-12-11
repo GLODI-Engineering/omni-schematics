@@ -868,6 +868,54 @@
       ]
     },
     {
+      "type": "source.voltage.signal",
+      "emits": {
+        "card": "element_and_block",
+        "letter": "V",
+        "kind": "sig2phys"
+      },
+      "node_ports": [
+        "p",
+        "n"
+      ],
+      "unstamped_ports": [],
+      "output_ports": [],
+      "dynamic_outputs": false,
+      "vector_output": false,
+      "params": [],
+      "ratings": [
+        "i_max",
+        "i_sat",
+        "v_max",
+        "hold",
+        "on_violation",
+        "severity"
+      ]
+    },
+    {
+      "type": "source.current.signal",
+      "emits": {
+        "card": "element_and_block",
+        "letter": "I",
+        "kind": "sig2phys"
+      },
+      "node_ports": [
+        "p",
+        "n"
+      ],
+      "unstamped_ports": [],
+      "output_ports": [],
+      "dynamic_outputs": false,
+      "vector_output": false,
+      "params": [],
+      "ratings": [
+        "v_max",
+        "hold",
+        "on_violation",
+        "severity"
+      ]
+    },
+    {
       "type": "passive.transformer",
       "emits": {
         "card": "composite",

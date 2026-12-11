@@ -88,22 +88,22 @@ describe("#213: two blocks with the same label are told apart", () => {
     expect(qualifiers.get("c.other")).toBeUndefined();
   });
 
-  it("gives the panel's two Step rows different accessible names", () => {
+  it("offers one Step row: the legacy spelling still opens but is not offered", () => {
     useLibraryStore.setState({
       catalog: CATALOG,
       activeSimulator: "general-simulator",
       recentlyUsed: [],
     });
     render(<LibraryActivity />);
+    // This used to expect two rows, "Step" and "Step (legacy spelling)", told apart
+    // by their labels. Distinct labels did not make the second row worth having: it
+    // compiles exactly as the first, and a person has no reason to choose it. The
+    // display catalogue now tags it `legacy-spelling`, so it stays in the catalogue
+    // (above: `CATALOG["signal_flow.source.step"]` still resolves) and leaves the list.
     const steps = screen.getAllByRole("button", { name: /^Step/ });
-    const names = steps.map((button) => button.getAttribute("aria-label"));
-    expect(names).toHaveLength(2);
-    // Distinct, which is the thing that matters, and distinct in the engine's
-    // own labels rather than through a qualifier appended here: gsim-core
-    // 0.6.3 named the legacy spelling for what it is.
-    expect(new Set(names).size).toBe(2);
-    expect(names).toContain("Step");
-    expect(names).toContain("Step (legacy spelling)");
+    expect(steps.map((button) => button.getAttribute("aria-label"))).toEqual(["Step"]);
+    const scopes = screen.getAllByRole("button", { name: /^Scope/ });
+    expect(scopes.map((button) => button.getAttribute("aria-label"))).toEqual(["Scope"]);
   });
 });
 

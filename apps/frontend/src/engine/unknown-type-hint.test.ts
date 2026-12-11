@@ -33,7 +33,9 @@ describe("unknownTypeHint (#126)", () => {
   it("is the engine's own suggestion of close compilable types", () => {
     const hint = unknownTypeHint("source.voltage.quantum");
     expect(hint).toContain("closest compilable types");
-    expect(hint).toContain("'source.voltage.sin'");
+    // Which types are nearest is the engine's answer and moves as it grows (gsim-core#245
+    // added `source.voltage.signal`, nearer than `.sin`); that they are its own is the point.
+    expect(hint).toMatch(/closest compilable types are: 'source\.voltage\./);
   });
 
   it("says so when nothing is close, as for the old spellings in comprehensive.gsim_sch", () => {

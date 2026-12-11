@@ -33,6 +33,21 @@ describe("deriveDisplayLabels", () => {
     expect(labels.get("d")).toBe("L1");
   });
 
+  it("designates a signal-controlled source like any other source, though it is a converter", () => {
+    // gsim-core#245: paradigm `converter`, but it compiles to an element V or I,
+    // so it is named V1 / I1. The bare signal-to-physical block stays unnamed.
+    const labels = deriveDisplayLabels([
+      block("dc", "source.voltage.dc"),
+      block("vs", "source.voltage.signal", undefined, "converter"),
+      block("is", "source.current.signal", undefined, "converter"),
+      block("s2p", "converter.sig2phys", undefined, "converter"),
+    ]);
+    expect(labels.get("dc")).toBe("V1");
+    expect(labels.get("vs")).toBe("V2");
+    expect(labels.get("is")).toBe("I1");
+    expect(labels.has("s2p")).toBe(false);
+  });
+
   it("keeps an authored label instead of inventing one", () => {
     const labels = deriveDisplayLabels([block("a", "passive.resistor", "Rsense")]);
     expect(labels.get("a")).toBe("Rsense");

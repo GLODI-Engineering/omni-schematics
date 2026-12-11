@@ -27,6 +27,18 @@ export interface FlowBlockData {
 const UNDESIGNATED = /ground|junction|probe|annotation|\bnode\b/;
 
 /**
+ * Converter-paradigm types that are nonetheless circuit elements with a SPICE
+ * letter of their own, so they are designated like any physical part.
+ *
+ * A signal-controlled source is paradigm `converter` because it has a signal
+ * input as well as two electrical terminals, but what it compiles to is an
+ * element `V` (or `I`) in the netlist, and the reader wants "V1" beside it as on
+ * any other source. `converter.sig2phys` is not here: it is a block, not an
+ * element, and its symbol already says what it is.
+ */
+const DESIGNATED_CONVERTERS = /^source\.(voltage|current)\.signal$/;
+
+/**
  * Reference designators for every physical part that has no authored label.
  *
  * A document written by hand or emitted by a script usually has no `label` on
@@ -60,7 +72,9 @@ export function deriveDisplayLabels(blocks: Block[]): Map<string, string> {
       labels.set(block.id, authored);
       continue;
     }
-    if (block.paradigm !== "physical-network" || UNDESIGNATED.test(block.type.toLowerCase())) {
+    const designated =
+      block.paradigm === "physical-network" || DESIGNATED_CONVERTERS.test(block.type);
+    if (!designated || UNDESIGNATED.test(block.type.toLowerCase())) {
       continue;
     }
     const prefix = refdesPrefix(block.type);

@@ -31,7 +31,14 @@ const EXAMPLES = join(REPO_ROOT, "examples");
 const EXPECTED = join(EXAMPLES, "expected-netlists");
 const WASM = join(REPO_ROOT, "packages", "gsim-wasm", "pkg", "gsim_wasm_bg.wasm");
 
-const NAMES = ["buck_converter", "boost_converter", "llc_converter", "pfc_boost", "psfb_converter"];
+const NAMES = [
+  "buck_converter",
+  "boost_converter",
+  "llc_converter",
+  "pfc_boost",
+  "psfb_converter",
+  "signal_controlled_source",
+];
 
 let engine: Engine;
 

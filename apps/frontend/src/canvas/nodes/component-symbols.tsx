@@ -352,6 +352,73 @@ function currentArrowGlyph(y: number): ReactNode {
   );
 }
 
+// ── Signal-controlled sources (gsim-core#245) ────────────────────────────────
+/**
+ * A dependent-source **diamond** on a 40 x 40 body, with the signal input `u`
+ * entering at the top vertex and the electrical terminals `p` (left) and `n`
+ * (right) at the side vertices.
+ *
+ * The diamond is what tells a reader at a glance that the value is controlled
+ * rather than fixed: IEC 60617 / IEEE 315 draw a dependent source as a diamond
+ * and an independent one as a circle, and the four dependent sources here
+ * (`symbols/dependent-source-art.tsx`) already do. A circle with a stub on top
+ * read as an ordinary source. This one is smaller than theirs because its body
+ * is the engine's 40 x 40 (every port at offset 20), not their 120 x 80.
+ *
+ * The marks inside belong to terminals, as the DC source's do (#380): `+` sits
+ * by `p` and `−` by `n`, and the current arrow points from `p` to `n`, the
+ * direction a positive `u` drives current through the source. So their
+ * positions turn with the part, and only the lettering is held upright.
+ */
+function signalSourceRender(ctx: SymbolContext, kind: "voltage" | "current"): ReactNode {
+  const cx = ctx.width / 2;
+  const y = ctx.height / 2;
+  const r = 13;
+  const mark = (x: number, glyph: string, size: number) => (
+    <UprightText
+      ctx={ctx}
+      x={x}
+      y={y}
+      fontSize={size}
+      fill={STROKE}
+      textAnchor="middle"
+      dominantBaseline="central"
+    >
+      {glyph}
+    </UprightText>
+  );
+  return (
+    <g data-source={`signal-${kind}`} data-shape="diamond">
+      <line x1={0} y1={y} x2={cx - r} y2={y} stroke={STROKE} strokeWidth={SW} />
+      <line x1={cx + r} y1={y} x2={ctx.width} y2={y} stroke={STROKE} strokeWidth={SW} />
+      <line x1={cx} y1={0} x2={cx} y2={y - r} stroke={STROKE} strokeWidth={SW} />
+      <polygon
+        points={`${cx - r},${y} ${cx},${y - r} ${cx + r},${y} ${cx},${y + r}`}
+        fill={FILL}
+        stroke={STROKE}
+        strokeWidth={SW}
+        strokeLinejoin="round"
+      />
+      {kind === "voltage" ? (
+        <g data-polarity="signal">
+          {mark(cx - 5, "+", 8)}
+          {mark(cx + 5, "−", 10)}
+        </g>
+      ) : (
+        <g data-direction="p-to-n">
+          <line x1={cx - 7} y1={y} x2={cx + 4} y2={y} stroke={STROKE} strokeWidth={SW} />
+          <path
+            d={`M ${cx + 8} ${y} L ${cx + 3} ${y - 3} L ${cx + 3} ${y + 3} Z`}
+            fill={STROKE}
+            stroke={STROKE}
+            strokeWidth={SW * 0.5}
+          />
+        </g>
+      )}
+    </g>
+  );
+}
+
 // ── Diode ────────────────────────────────────────────────────────────────────
 function diodeRender(ctx: SymbolContext, kind: "standard" | "zener" = "standard"): ReactNode {
   const y = ctx.height / 2;
@@ -1271,6 +1338,11 @@ export const SCHEMATIC_SYMBOLS: Record<string, SchematicSymbol> = {
   "source.voltage.noise": voltageSource(noiseGlyph),
   "source.voltage.random": voltageSource(noiseGlyph),
   "source.voltage.rf_port": voltageSource(sineGlyph),
+
+  // Signal-controlled sources: the value is the signal at `u`, so there is no
+  // parameter to show under the symbol.
+  "source.voltage.signal": { render: (ctx) => signalSourceRender(ctx, "voltage") },
+  "source.current.signal": { render: (ctx) => signalSourceRender(ctx, "current") },
 
   // Current sources
   "source.current.dc": currentSource(currentArrowGlyph),

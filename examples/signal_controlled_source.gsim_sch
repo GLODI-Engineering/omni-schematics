@@ -1,0 +1,158 @@
+{
+  "schema_version": 2,
+  "model": {
+    "id": "signal_controlled_source",
+    "name": "Signal-controlled source",
+    "grid": 20,
+    "params": [],
+    "blocks": [
+      {
+        "id": "sine",
+        "type": "source.sinwave",
+        "paradigm": "signal-flow",
+        "domain": "signal",
+        "fidelity": "ideal",
+        "position": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "freq": 50.0,
+          "phase": 0.0,
+          "td": 0.0,
+          "theta": 0.0,
+          "v0": 0.0,
+          "va": 10.0
+        },
+        "ic": {}
+      },
+      {
+        "id": "vs",
+        "type": "source.voltage.signal",
+        "paradigm": "converter",
+        "domain": "mixed",
+        "fidelity": "ideal",
+        "position": [
+          320,
+          140
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {}
+      },
+      {
+        "id": "rload",
+        "type": "passive.resistor",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          320,
+          280
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "R": 10.0
+        },
+        "ic": {}
+      },
+      {
+        "id": "gnd",
+        "type": "routing.ground",
+        "paradigm": "routing",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          420,
+          420
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {}
+      }
+    ],
+    "wires": [
+      {
+        "id": "wire1",
+        "from": {
+          "block": "sine",
+          "port": "out"
+        },
+        "to": {
+          "block": "vs",
+          "port": "u"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "signal"
+      },
+      {
+        "id": "wire2",
+        "from": {
+          "block": "vs",
+          "port": "p"
+        },
+        "to": {
+          "block": "rload",
+          "port": "p"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire3",
+        "from": {
+          "block": "rload",
+          "port": "n"
+        },
+        "to": {
+          "block": "vs",
+          "port": "n"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire4",
+        "from": {
+          "block": "gnd",
+          "port": "gnd"
+        },
+        "to": {
+          "block": "rload",
+          "port": "n"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      }
+    ],
+    "lines": [],
+    "nets": [],
+    "simulation": {
+      "default_analysis": "tran",
+      "analyses": [
+        {
+          "id": "tran",
+          "type": "TRAN",
+          "t_start": 0.0,
+          "t_end": 0.21,
+          "t_step": 0.00002
+        }
+      ]
+    },
+    "metadata": {},
+    "subckt_defs": []
+  }
+}

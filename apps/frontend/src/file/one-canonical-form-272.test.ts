@@ -267,7 +267,7 @@ describe("the key order is the schema's, read from the generated table", () => {
 
 describe("open a shipped example, save it, and the bytes do not move", () => {
   it("finds the examples at all", () => {
-    expect(examples.length).toBe(5);
+    expect(examples.length).toBe(6);
   });
 
   it.each(examples)("%s is byte-identical after a round trip", (name) => {
