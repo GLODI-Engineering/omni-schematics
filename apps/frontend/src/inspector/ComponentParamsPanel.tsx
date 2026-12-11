@@ -3,7 +3,7 @@ import { resolveBlockMetadata } from "../canvas/subckt-metadata";
 import { blockDomainOf } from "../library/block-domain";
 import { supportsBlock } from "../library/simulator-compat";
 import type { Block, BlockMetadata, ParamValue } from "../model/types";
-import { paramValueFrom } from "../netlist/spice-number";
+import { paramValueFrom, textParamValueFrom } from "../netlist/spice-number";
 import { useGraphStore, useLibraryStore, useUiStore } from "../store";
 import { BusInspector, isBusBlockType } from "./BusInspector";
 
@@ -18,6 +18,8 @@ interface ParamRowSpec {
   defaultValue: number | string;
   description: string;
   unit?: string;
+  /** Whether the value is read by the netlist number grammar, and so may be refused. */
+  numeric?: boolean;
 }
 
 interface Props {
@@ -91,9 +93,9 @@ function paramValueToString(value: ParamValue | undefined): string {
  * is a legitimate SPICE parameter reference or expression (`{Rload}`), and
  * flattening those would break a real feature to fix a different one.
  */
-function parseCommit(raw: string, fallback: number | string): ParamValue | null {
+function parseCommit(raw: string, fallback: number | string, numeric: boolean): ParamValue | null {
   if (raw.trim() === "") return fallback;
-  return paramValueFrom(raw);
+  return numeric ? paramValueFrom(raw) : textParamValueFrom(raw);
 }
 
 function ParamRow({
@@ -126,7 +128,7 @@ function ParamRow({
         placeholder={String(param.defaultValue)}
         onChange={(e) => setDraft(e.currentTarget.value)}
         onBlur={() => {
-          const next = parseCommit(draft, param.defaultValue);
+          const next = parseCommit(draft, param.defaultValue, param.numeric ?? true);
           // null means "a number with a suffix the solver cannot read" —
           // leave the stored value alone rather than saving something a run
           // will choke on later.
@@ -134,7 +136,7 @@ function ParamRow({
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
-            const next = parseCommit(draft, param.defaultValue);
+            const next = parseCommit(draft, param.defaultValue, param.numeric ?? true);
             if (next !== null) onCommit(next);
             (e.currentTarget as HTMLInputElement).blur();
           }
@@ -308,6 +310,7 @@ export function ComponentParamsPanel({ blockId, onClose }: Props) {
                       label: param.label,
                       defaultValue: (param.default ?? "") as number | string,
                       description: param.description ?? "",
+                      numeric: param.type === "number" || param.type === "integer",
                     }}
                     value={paramValueToString(block.params[param.name])}
                     onCommit={(next) => commitParam(param.name, next)}
