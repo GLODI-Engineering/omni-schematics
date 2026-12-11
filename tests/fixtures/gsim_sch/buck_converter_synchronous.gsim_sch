@@ -235,12 +235,7 @@
           "block": "m2",
           "port": "d"
         },
-        "waypoints": [
-          [
-            300,
-            180
-          ]
-        ],
+        "waypoints": [],
         "pinned": false,
         "net": null,
         "kind": "physical-electrical"
@@ -255,16 +250,7 @@
           "block": "l1",
           "port": "p"
         },
-        "waypoints": [
-          [
-            400,
-            220
-          ],
-          [
-            480,
-            180
-          ]
-        ],
+        "waypoints": [],
         "pinned": false,
         "net": null,
         "kind": "physical-electrical"
@@ -342,11 +328,15 @@
         "waypoints": [
           [
             600,
-            180
+            200
           ],
           [
             600,
-            140
+            80
+          ],
+          [
+            640,
+            80
           ]
         ],
         "pinned": false,
@@ -366,11 +356,15 @@
         "waypoints": [
           [
             600,
-            180
+            200
           ],
           [
-            700,
-            140
+            600,
+            80
+          ],
+          [
+            780,
+            80
           ]
         ],
         "pinned": false,
@@ -404,15 +398,11 @@
         },
         "waypoints": [
           [
-            660,
-            140
-          ],
-          [
-            660,
+            640,
             380
           ],
           [
-            400,
+            320,
             380
           ]
         ],
@@ -432,15 +422,11 @@
         },
         "waypoints": [
           [
-            800,
-            140
-          ],
-          [
-            800,
+            780,
             380
           ],
           [
-            400,
+            320,
             380
           ]
         ],
