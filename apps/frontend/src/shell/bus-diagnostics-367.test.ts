@@ -82,7 +82,7 @@ describe("bus diagnostics through L4 (#367)", () => {
       (m) => {
         m.bus_types = [{ name: "meas", members: ["v", "v", "p"] }];
       },
-      ["bundle"],
+      ["bundle", "taps"],
     ],
     [
       "unknown-bus-member",
@@ -141,6 +141,23 @@ describe("bus diagnostics through L4 (#367)", () => {
       expect(diagnosticBlocks(read)).toEqual(blocks);
     });
   }
+
+  it("duplicate-bus-type: a name declared twice is refused, naming no block (gsim-core#228)", () => {
+    const read = refusal((m) => {
+      m.bus_types.push({ name: "meas", members: ["v", "i", "p"] });
+    });
+    expect(read?.code).toBe("duplicate-bus-type");
+    expect(read?.stage).toBe("compile");
+    expect(diagnosticBlocks(read)).toEqual([]);
+  });
+
+  it("invalid-bus-type on a type no block uses names no block, so nothing is marked (gsim-core#230)", () => {
+    const read = refusal((m) => {
+      m.bus_types.push({ name: "spare", members: [] });
+    });
+    expect(read?.code).toBe("invalid-bus-type");
+    expect(diagnosticBlocks(read)).toEqual([]);
+  });
 
   it("refuses a wire past the creator's last member pin, naming the creator and the port", () => {
     const read = refusal((m) => {
