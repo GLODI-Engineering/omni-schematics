@@ -1,0 +1,267 @@
+{
+  "schema_version": 2,
+  "model": {
+    "id": "bus-creator",
+    "name": "Bus creator on a declared type",
+    "grid": 10,
+    "params": [],
+    "blocks": [
+      {
+        "id": "cv",
+        "type": "source.const",
+        "paradigm": "signal-flow",
+        "domain": "signal",
+        "fidelity": "ideal",
+        "position": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "value": 1
+        },
+        "ic": {},
+        "label": "cv"
+      },
+      {
+        "id": "ci",
+        "type": "source.const",
+        "paradigm": "signal-flow",
+        "domain": "signal",
+        "fidelity": "ideal",
+        "position": [
+          0,
+          100
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "value": 2
+        },
+        "ic": {},
+        "label": "ci"
+      },
+      {
+        "id": "cp",
+        "type": "source.const",
+        "paradigm": "signal-flow",
+        "domain": "signal",
+        "fidelity": "ideal",
+        "position": [
+          0,
+          200
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "value": 3
+        },
+        "ic": {},
+        "label": "cp"
+      },
+      {
+        "id": "bundle",
+        "type": "routing.bus_creator",
+        "paradigm": "signal-flow",
+        "domain": "signal",
+        "fidelity": "ideal",
+        "position": [
+          240,
+          60
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "bus_type": "meas"
+        },
+        "ic": {},
+        "label": "bundle"
+      },
+      {
+        "id": "taps",
+        "type": "routing.bus_selector",
+        "paradigm": "signal-flow",
+        "domain": "signal",
+        "fidelity": "ideal",
+        "position": [
+          480,
+          60
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "bus_type": "meas",
+          "select": [
+            "v",
+            "p"
+          ]
+        },
+        "ic": {},
+        "label": "taps"
+      },
+      {
+        "id": "s1",
+        "type": "sinks.scope",
+        "paradigm": "signal-flow",
+        "domain": "signal",
+        "fidelity": "n_a",
+        "position": [
+          720,
+          0
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {},
+        "label": "s1"
+      },
+      {
+        "id": "s2",
+        "type": "sinks.scope",
+        "paradigm": "signal-flow",
+        "domain": "signal",
+        "fidelity": "n_a",
+        "position": [
+          720,
+          160
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {},
+        "label": "s2"
+      }
+    ],
+    "wires": [
+      {
+        "id": "w1",
+        "from": {
+          "block": "cv",
+          "port": "out"
+        },
+        "to": {
+          "block": "bundle",
+          "port": "in0"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "kind": "signal",
+        "label": null
+      },
+      {
+        "id": "w2",
+        "from": {
+          "block": "ci",
+          "port": "out"
+        },
+        "to": {
+          "block": "bundle",
+          "port": "in1"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "kind": "signal",
+        "label": null
+      },
+      {
+        "id": "w3",
+        "from": {
+          "block": "cp",
+          "port": "out"
+        },
+        "to": {
+          "block": "bundle",
+          "port": "in2"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "kind": "signal",
+        "label": null
+      },
+      {
+        "id": "w4",
+        "from": {
+          "block": "bundle",
+          "port": "out"
+        },
+        "to": {
+          "block": "taps",
+          "port": "in"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "kind": "signal",
+        "label": null
+      },
+      {
+        "id": "w5",
+        "from": {
+          "block": "taps",
+          "port": "out0"
+        },
+        "to": {
+          "block": "s1",
+          "port": "in"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "kind": "signal",
+        "label": null
+      },
+      {
+        "id": "w6",
+        "from": {
+          "block": "taps",
+          "port": "out1"
+        },
+        "to": {
+          "block": "s2",
+          "port": "in"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "kind": "signal",
+        "label": null
+      }
+    ],
+    "lines": [],
+    "nets": [],
+    "simulation": {
+      "default_analysis": "tran1",
+      "analyses": [
+        {
+          "id": "op1",
+          "type": "OP"
+        },
+        {
+          "id": "tran1",
+          "type": "TRAN",
+          "t_end": 2.0,
+          "t_step": 0.02
+        }
+      ]
+    },
+    "metadata": {
+      "description": "Three constants bundled by a routing.bus_creator on the declared bus type meas {v, i, p}; a routing.bus_selector taps v and p to two scopes.",
+      "covers": [
+        "model.bus_types",
+        "routing.bus_creator pins from count_of bus_members (#450, gsim-core#226)",
+        "routing.bus_selector"
+      ]
+    },
+    "bus_types": [
+      {
+        "name": "meas",
+        "members": [
+          "v",
+          "i",
+          "p"
+        ]
+      }
+    ]
+  },
+  "metadata": {
+    "description": "bus creator on meas{v,i,p}"
+  }
+}

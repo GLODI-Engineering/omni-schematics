@@ -8568,6 +8568,9 @@
           "type": "string"
         }
       ],
+      "port_sigs": {
+        "in*": "[1]"
+      },
       "ports": {
         "inputs": [],
         "outputs": [
@@ -8580,7 +8583,19 @@
             "offset": 20,
             "side": "right"
           }
-        ]
+        ],
+        "variadic_inputs": {
+          "count_from": "bus_type",
+          "count_of": "bus_members",
+          "template": {
+            "id": "in",
+            "kind": {
+              "domain": "signal"
+            },
+            "label": "",
+            "side": "left"
+          }
+        }
       },
       "version": 1,
       "label": "Bus Creator",
