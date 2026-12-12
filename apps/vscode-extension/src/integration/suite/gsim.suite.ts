@@ -943,15 +943,23 @@ suite("Omni Schematics — VS Code integration", () => {
         name: "vout",
       });
       assert.equal(named.refusal, null, "naming the output node is accepted");
-      const report = await api.probe<{ netlist: string | null }>(
+      // #538: the #492 test above leaves its measurements in the sheet, reading V(n_cout_p), the
+      // generated name this rename removes. They follow the rename now, so the run keeps them
+      // (this test used to run with none, which is how the owner's DAB sheet broke unseen).
+      const document = await api.probe<string>("schematic", "documentText");
+      assert.match(document, /"out": "V\(vout\)"/, "vout_avg reads the node's new name");
+      assert.doesNotMatch(document, /V\(n_cout_p\)/, "nothing still reads the generated name");
+      const report = await api.probe<{ netlist: string | null; toasts: string[] }>(
         "schematic",
         "run",
-        // No measurements: the #492 test above leaves its own in the sheet, and they read
-        // V(n_cout_p), a column this rename removes.
-        { tEnd: 1e-4, tStep: 1e-7, measurements: [] },
+        { tEnd: 1e-4, tStep: 1e-7 },
         120_000,
       );
       assert.match(report.netlist ?? "", /^cout vout 0 /m, "the netlist names the node vout");
+      assert.ok(
+        report.toasts.some((toast) => toast.startsWith("Simulation finished")),
+        `the renamed sheet runs, measurements and all; got ${JSON.stringify(report.toasts)}`,
+      );
 
       const runsDir = path.join(workspaceDir(), ".gsim", "runs");
       const runs = fs.readdirSync(runsDir).sort();
@@ -961,6 +969,11 @@ suite("Omni Schematics — VS Code integration", () => {
       );
       const names = (manifest.signals as { name: string }[]).map((signal) => signal.name);
       assert.ok(names.includes("V(vout)"), `the run has a V(vout) column, got ${names.join(", ")}`);
+      const measured = (manifest.measurements ?? []) as { name: string; value: number | null }[];
+      assert.ok(
+        measured.some((m) => m.name === "vout_avg" && typeof m.value === "number"),
+        `vout_avg was taken on V(vout), got ${JSON.stringify(measured)}`,
+      );
     });
 
     test("a failing run still reveals the channel, with its reason (#159, #525)", async () => {
