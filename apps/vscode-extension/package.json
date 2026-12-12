@@ -451,7 +451,7 @@
     "test": "vitest run",
     "test:unit": "vitest run",
     "test:integration": "tsc -p ./ && node ./out/integration/runTests.js",
-    "package": "node ../../scripts/check-webviews-fresh.mjs && node ../../scripts/check-bundled-examples.mjs && node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\" && vsce package --no-dependencies --out ../../omni-schematics.vsix && node ../../scripts/check-vsix-licence.mjs ../../omni-schematics.vsix"
+    "package": "tsc -p ./ && node ../../scripts/bundle-extension-host.mjs && node ../../scripts/check-webviews-fresh.mjs && node ../../scripts/check-bundled-examples.mjs && node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\" && vsce package --no-dependencies --out ../../omni-schematics.vsix && node ../../scripts/check-vsix-licence.mjs ../../omni-schematics.vsix && node ../../scripts/check-vsix-requires.mjs ../../omni-schematics.vsix"
   },
   "devDependencies": {
     "@types/glob": "^9.0.0",
@@ -459,11 +459,12 @@
     "@types/node": "^22.0.0",
     "@types/vscode": "^1.90.0",
     "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "0.21.5",
     "glob": "^13.0.6",
     "mocha": "^12.0.0",
     "typescript": "^5.6.3",
-    "vitest": "^2.1.4",
-    "@vscode/vsce": "^3.2.0"
+    "vitest": "^2.1.4"
   },
   "license": "AGPL-3.0-or-later",
   "repository": {

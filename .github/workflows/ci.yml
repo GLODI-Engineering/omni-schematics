@@ -129,6 +129,44 @@ jobs:
           fi
 
   # ---------------------------------------------------------------------------
+  # The packaged .vsix, installed as a user installs it (#491). 0.18.0 shipped a
+  # host that could not activate -- it required a package the .vsix does not
+  # carry -- and every other test loads the extension from the checkout, where
+  # that package sits in node_modules. This installs the archive with VS Code's
+  # own --install-extension into a clean profile, opens an example and presses
+  # Run with a released solver.
+  # ---------------------------------------------------------------------------
+  packaged-vsix:
+    name: The packaged .vsix installs, activates and runs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: package the .vsix
+        run: pnpm package
+      - name: fetch a released solver
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.18.0 --repo GLODI-Engineering/general-simulator \
+            --pattern general-simulator-linux-x86_64.tar.gz --dir "$RUNNER_TEMP" --clobber
+          tar -xzf "$RUNNER_TEMP/general-simulator-linux-x86_64.tar.gz" -C "$RUNNER_TEMP"
+      - name: install it into a clean profile, open an example, press Run
+        env:
+          GSIM_GENERAL_SIMULATOR_PATH: ${{ runner.temp }}/general-simulator-linux-x86_64/general-simulator
+        run: |
+          set -o pipefail
+          xvfb-run -a node tests/packaged-vsix/run.mjs omni-schematics.vsix | tee /tmp/packaged.log
+          # The probe skips Run without a solver; here one is always given, so its
+          # absence from the log means the run was not checked.
+          grep -q "^\[packaged\] Run finished" /tmp/packaged.log
+
+  # ---------------------------------------------------------------------------
   # E2E: Playwright smoke + undo/redo + persistence + perf (FE-40)
   # Runs after the frontend build succeeds; uploads artifacts on failure.
   # ---------------------------------------------------------------------------
