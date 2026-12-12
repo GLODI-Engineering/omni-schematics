@@ -4223,3 +4223,154 @@ textarea:focus-visible {
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+
+/* #492: the Measurements panel. A row is wider than an analysis, so the dialog widens with it. */
+.sim-settings-dialog:has(.measurements-editor),
+.sim-settings-dialog:has(.measurements-editor) .sim-settings-panel {
+  width: min(980px, calc(100vw - 32px));
+}
+.measurements-editor {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.measurements-editor__table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.measurements-editor__table th {
+  text-align: left;
+  font-weight: 600;
+  color: #475569;
+  padding: 2px 6px 4px 0;
+}
+.measurements-editor__table td {
+  padding: 2px 6px 2px 0;
+  vertical-align: top;
+}
+.measurements-editor input,
+.measurements-editor select {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 3px 6px;
+  font: inherit;
+}
+.measurements-row__name {
+  width: 7em;
+}
+.measurements-row__field--signal {
+  width: 10em;
+}
+.measurements-row__field--number,
+.measurements-row__field--integer,
+.measurements-row__field--occurrence {
+  width: 5.5em;
+}
+.measurements-row__window {
+  white-space: nowrap;
+}
+.measurements-row__window input + input {
+  margin-left: 4px;
+}
+.measurements-row__others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.measurements-row__other {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #475569;
+}
+.measurements-row__result {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.measurements-row__warning {
+  display: block;
+  color: #b45309;
+  font-size: 11px;
+}
+.measurements-editor > button {
+  justify-self: start;
+  border: 1px dashed #94a3b8;
+  border-radius: 8px;
+  background: transparent;
+  color: #475569;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.measurements-editor__text {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--vscode-editor-font-family, ui-monospace, monospace);
+  font-size: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 6px;
+}
+.measurements-editor__text-label {
+  color: #475569;
+}
+.measurements-editor__errors {
+  margin: 0;
+  padding-left: 18px;
+  color: #b91c1c;
+}
+.measurements-editor__empty,
+.measurements-editor__note {
+  margin: 0;
+  color: #64748b;
+}
+/* #492: the signal picker's list, drawn in the page under the field. */
+.signal-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.signal-picker__toggle {
+  border: none;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+  padding: 0 2px;
+  margin-left: -20px;
+}
+.signal-picker__list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  min-width: 100%;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 2px 0 0;
+  padding: 2px 0;
+  list-style: none;
+  background: var(--vscode-dropdown-background, #fff);
+  color: var(--vscode-dropdown-foreground, #0f172a);
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+  font-family: var(--vscode-editor-font-family, ui-monospace, monospace);
+  font-size: 12px;
+}
+.signal-picker__option {
+  padding: 2px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.signal-picker__option.is-active,
+.signal-picker__option:hover {
+  background: var(--vscode-list-activeSelectionBackground, #dbeafe);
+}
+.signal-picker__option {
+  display: block;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}

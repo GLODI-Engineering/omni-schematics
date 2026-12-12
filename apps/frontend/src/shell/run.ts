@@ -350,6 +350,8 @@ async function runOnHost(request: RunRequest): Promise<void> {
   // one a browser-hosted shell has.
   useUiStore.getState().focusBottomTab("core.output");
 
+  // A row's result is the last run's, so a new run starts with none (#492).
+  useIpcStore.getState().setRunMeasurements(null);
   const result: RunResult = await requestRun(request);
   useIpcStore.getState().setRunStartedAt(null);
 
@@ -357,6 +359,8 @@ async function runOnHost(request: RunRequest): Promise<void> {
     reportRunFailure(result.summary, result.detail);
     return;
   }
+  // The Measurements panel shows each row's result beside it.
+  useIpcStore.getState().setRunMeasurements(result.measurements ?? null);
 
   // Findings before the verdict: a run can exit 0 having found a rating
   // exceeded, and `worstSeverity` — not the exit status — is what decides

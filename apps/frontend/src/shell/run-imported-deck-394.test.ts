@@ -43,6 +43,7 @@ vi.mock("../store", () => ({
       setActiveEditorTab: vi.fn(),
       appendOutput: vi.fn(),
       setRunStartedAt,
+      setRunMeasurements: vi.fn(),
       setLastNetlist: vi.fn(),
       importedNetlist: deck.text,
     }),

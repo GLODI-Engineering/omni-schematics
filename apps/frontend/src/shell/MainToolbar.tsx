@@ -139,7 +139,7 @@ export function MainToolbar({ onAction }: MainToolbarProps) {
         <button
           type="button"
           className="main-toolbar__sim-time"
-          title="Analyses and initial conditions"
+          title="Analyses, initial conditions and measurements"
           aria-label="Simulation"
           onClick={() => setSimDialogOpen(true)}
         >
