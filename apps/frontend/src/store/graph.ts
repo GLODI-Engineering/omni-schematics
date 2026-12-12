@@ -2,10 +2,12 @@ import { create } from "zustand";
 import { registerBusTypesSource, withBusTypes } from "../canvas/nodes/bus-types-source";
 
 import { netOf } from "../canvas/edges/junctions";
+import { getBlockBoundingBox } from "../canvas/geometry";
 import { SYMBOL_SCALE, getMetadataPortCenters } from "../canvas/nodes/port-hit-test";
 import { resolveBlockBbox } from "../canvas/nodes/resolve-ports";
 import { rerouteEndSegment } from "../canvas/router/attachment";
-import { type RouterComponent, getObstacles } from "../canvas/router/obstacles";
+import { backwardLeads, bodiesCrossed } from "../canvas/router/drawing-faults";
+import { type ObstacleBox, type RouterComponent, getObstacles } from "../canvas/router/obstacles";
 import {
   GRID,
   type RouteSegment,
@@ -135,6 +137,40 @@ function portExitSideForWireEndpoint(
  * nets always takes priority over tidying one.
  */
 const SAME_NET_WEIGHT = 0.35;
+
+/**
+ * What a candidate route pays for each fault the sheet metrics count (#536), in the order a
+ * reader is misled by them. A run through a body is scored with the blocked routes, at 1e6.
+ * Then a run laid along a wire of another net, which reads as one conductor; then a lead that
+ * turns back into its own symbol; then a crossing of another net, which a hop makes readable.
+ * Each is far above the length-based overlap cost, so a tidier route only wins among routes
+ * with the same faults.
+ */
+const CROSS_NET_OVERLAP_COST = 3e5;
+const BACKWARD_LEAD_COST = 1e5;
+const CROSSING_COST = 1e3;
+
+/** How many times the wires routed on one pass are routed again against all the others. */
+const IMPROVEMENT_PASSES = 2;
+
+/** How many runs of other nets the route crosses, at a point inside both. */
+function foreignCrossings(
+  pts: Array<[number, number]>,
+  occupied: RouteSegment[],
+  net: string | number | undefined,
+): number {
+  let count = 0;
+  for (const seg of pointsToSegments(pts, net)) {
+    for (const other of occupied) {
+      if (other.axis === seg.axis) continue;
+      if (net !== undefined && other.net === net) continue;
+      if (other.at > seg.lo && other.at < seg.hi && seg.at > other.lo && seg.at < other.hi) {
+        count += 1;
+      }
+    }
+  }
+  return count;
+}
 
 /**
  * How far a wire must stay from a terminal belonging to a different net.
@@ -290,13 +326,36 @@ function isOrthogonal(points: Array<[number, number]>): boolean {
   return true;
 }
 
-export function rerouteWiresForBlocks(model: ModelGraph, touchedBlockIds: Set<string>): void {
+export function rerouteWiresForBlocks(
+  model: ModelGraph,
+  touchedBlockIds: Set<string>,
+  options: { keepDrawn?: boolean } = {},
+): void {
   // Ports are resolved against this model's bus types, not the store's: on load
   // the two differ (#367).
-  withBusTypes(model.bus_types, () => rerouteWiresIn(model, touchedBlockIds));
+  withBusTypes(model.bus_types, () => rerouteWiresIn(model, touchedBlockIds, options));
 }
 
-function rerouteWiresIn(model: ModelGraph, touchedBlockIds: Set<string>): void {
+/**
+ * A wire whose written waypoints still make a square path between its two ends as they are now.
+ * That path is the author's drawing; re-routing it on open replaced a hand-drawn sheet with the
+ * router's own guess (#536).
+ */
+function drawnPathStillFits(model: ModelGraph, wire: Wire): boolean {
+  if (wire.waypoints.length === 0) return false;
+  const from = portCenterForWireEndpoint(model, wire.from);
+  const to = portCenterForWireEndpoint(model, wire.to);
+  return from !== null && to !== null && isOrthogonal([from, ...wire.waypoints, to]);
+}
+
+function rerouteWiresIn(
+  model: ModelGraph,
+  touchedBlockIds: Set<string>,
+  { keepDrawn = false }: { keepDrawn?: boolean },
+): void {
+  const kept = new Set(
+    keepDrawn ? model.wires.filter((w) => drawnPathStillFits(model, w)).map((w) => w.id) : [],
+  );
   const obstacles = modelToRouterComponents(model);
 
   // Which net each wire belongs to, by the same rule the junction dots use:
@@ -325,21 +384,110 @@ function rerouteWiresIn(model: ModelGraph, touchedBlockIds: Set<string>): void {
     }
   }
 
+  // Every symbol's drawn body, the wire's own included: the router's obstacle boxes leave out
+  // the blocks a wire ends on, so without these a wire could run back through its own symbol
+  // (#536). Scored with the same rules the sheet metrics count.
+  const bodies = model.blocks
+    .filter((block) => block.type !== "routing.junction")
+    .map((block) =>
+      getBlockBoundingBox(
+        block,
+        resolveBlockMetadata(block, useLibraryStore.getState().catalog, model.subckt_defs),
+      ),
+    );
+
   const occupied: RouteSegment[] = [];
   for (const wire of model.wires) {
     const fromMoved = touchedBlockIds.has(wire.from.block);
     const toMoved = touchedBlockIds.has(wire.to.block);
-    if (!wire.pinned && (fromMoved || toMoved)) continue;
+    if (!wire.pinned && !kept.has(wire.id) && (fromMoved || toMoved)) continue;
     const from = portCenterForWireEndpoint(model, wire.from);
     const to = portCenterForWireEndpoint(model, wire.to);
     if (!from || !to) continue;
     occupied.push(...pointsToSegments([from, ...wire.waypoints, to], netById.get(wire.id)));
   }
 
+  const obstaclesFor = (
+    net: number | undefined,
+    from: [number, number],
+    to: [number, number],
+  ): ObstacleBox[] => [
+    ...getObstacles(obstacles, from[0], from[1], to[0], to[1]),
+    ...nodePoints
+      .filter((node) => node.net !== net)
+      .map((node) => ({
+        x: node.at[0] - FOREIGN_NODE_CLEARANCE,
+        y: node.at[1] - FOREIGN_NODE_CLEARANCE,
+        w: FOREIGN_NODE_CLEARANCE * 2,
+        h: FOREIGN_NODE_CLEARANCE * 2,
+      })),
+  ];
+
+  // A wire with no waypoints of its own has never been routed, so route it
+  // whole rather than patching its ends. Routing runs between *approach*
+  // points -- one step out along each port's own facing -- and the port
+  // points are put back afterwards. That is what stops a wire reaching a
+  // port from the wrong side: the last thing it does is come in along the
+  // port's own normal, so it cannot arrive through the body behind it. The
+  // leading and trailing segments still run along the port's axis, which is
+  // the property FE-20 pins.
+  const routeWhole = (
+    wire: Wire,
+    from: [number, number],
+    to: [number, number],
+    occ: RouteSegment[],
+  ) => {
+    const net = netById.get(wire.id);
+    const wireObstacles = obstaclesFor(net, from, to);
+    const fromDir = portExitDirForWireEndpoint(model, wire.from);
+    const toDir = portExitDirForWireEndpoint(model, wire.to);
+    const fromSide = portExitSideForWireEndpoint(model, wire.from);
+    const toSide = portExitSideForWireEndpoint(model, wire.to);
+    const cost = (pts: Array<[number, number]>) =>
+      (routeBlocked(pts, wireObstacles) ? 1e6 : 0) +
+      bodiesCrossed(pts, bodies) * 1e6 +
+      (routeOverlap(pts, occ, net) > 0 ? CROSS_NET_OVERLAP_COST : 0) +
+      backwardLeads(pts, fromSide, toSide) * BACKWARD_LEAD_COST +
+      foreignCrossings(pts, occ, net) * CROSSING_COST +
+      routeOverlap(pts, occ, net, SAME_NET_WEIGHT);
+
+    let best: Array<[number, number]> | null = null;
+    let bestCost = Number.POSITIVE_INFINITY;
+    for (const outSteps of APPROACH_STEPS) {
+      for (const inSteps of APPROACH_STEPS) {
+        const fa = approachPoint(from, fromSide, outSteps);
+        const ta = approachPoint(to, toSide, inSteps);
+        const middle = routeOrtho(
+          fa[0],
+          fa[1],
+          ta[0],
+          ta[1],
+          fromDir ?? inferRouteDir(from, wire),
+          wireObstacles,
+          toDir,
+          { occupied: occ, net, sameNetWeight: SAME_NET_WEIGHT },
+        );
+        const candidate = simplifyPts([from, ...middle, to]);
+        if (!isOrthogonal(candidate)) continue;
+        // The shortest lead out is tried first and wins every tie, so a
+        // wire only takes a longer one when it actually buys separation.
+        const score = cost(candidate);
+        if (score < bestCost) {
+          bestCost = score;
+          best = candidate;
+          if (score === 0) break;
+        }
+      }
+      if (bestCost === 0) break;
+    }
+    return { best, bestCost, cost };
+  };
+  const routedWhole = new Set<string>();
+
   model.wires = model.wires.map((wire) => {
     const fromMoved = touchedBlockIds.has(wire.from.block);
     const toMoved = touchedBlockIds.has(wire.to.block);
-    if (wire.pinned || (!fromMoved && !toMoved)) {
+    if (wire.pinned || kept.has(wire.id) || (!fromMoved && !toMoved)) {
       return wire;
     }
 
@@ -378,46 +526,10 @@ function rerouteWiresIn(model: ModelGraph, touchedBlockIds: Set<string>): void {
     // leading and trailing segments still run along the port's axis, which is
     // the property FE-20 pins.
     if (fromMoved && toMoved && wire.waypoints.length === 0) {
-      const fromSide = portExitSideForWireEndpoint(model, wire.from);
-      const toSide = portExitSideForWireEndpoint(model, wire.to);
-      const head = points[0] as [number, number];
-      const tail = points[points.length - 1] as [number, number];
-      const cost = (pts: Array<[number, number]>) =>
-        (routeBlocked(pts, wireObstacles) ? 1e6 : 0) +
-        routeOverlap(pts, occupied, net, SAME_NET_WEIGHT);
-
-      let best: Array<[number, number]> | null = null;
-      let bestCost = Number.POSITIVE_INFINITY;
-      for (const outSteps of APPROACH_STEPS) {
-        for (const inSteps of APPROACH_STEPS) {
-          const fa = approachPoint(head, fromSide, outSteps);
-          const ta = approachPoint(tail, toSide, inSteps);
-          const middle = routeOrtho(
-            fa[0],
-            fa[1],
-            ta[0],
-            ta[1],
-            fromDir ?? inferRouteDir(from, wire),
-            wireObstacles,
-            toDir,
-            { occupied, net, sameNetWeight: SAME_NET_WEIGHT },
-          );
-          const whole = simplifyPts([from, ...middle, to]);
-          if (!isOrthogonal(whole)) continue;
-          // The shortest lead out is tried first and wins every tie, so a
-          // wire only takes a longer one when it actually buys separation.
-          const score = cost(whole);
-          if (score < bestCost) {
-            bestCost = score;
-            best = whole;
-            if (score === 0) break;
-          }
-        }
-        if (bestCost === 0) break;
-      }
-
+      const { best } = routeWhole(wire, from, to, occupied);
       if (best) {
         occupied.push(...pointsToSegments(best, net));
+        routedWhole.add(wire.id);
         return { ...wire, waypoints: best.slice(1, -1) };
       }
     }
@@ -470,6 +582,33 @@ function rerouteWiresIn(model: ModelGraph, touchedBlockIds: Set<string>): void {
     occupied.push(...pointsToSegments(points, net));
     return { ...wire, waypoints: points.slice(1, -1) };
   });
+
+  // Each wire above was routed against only the wires before it, so the first wire to reach a
+  // free run took it, even where a later wire had no other way to its pin: the ground rail went
+  // to whichever wire came first in the file (#536). Route each wire again against all the
+  // others, and keep the new route only where it is strictly better.
+  for (let pass = 0; pass < IMPROVEMENT_PASSES && routedWhole.size > 0; pass += 1) {
+    let changed = false;
+    model.wires = model.wires.map((wire) => {
+      if (!routedWhole.has(wire.id)) return wire;
+      const from = portCenterForWireEndpoint(model, wire.from);
+      const to = portCenterForWireEndpoint(model, wire.to);
+      if (!from || !to) return wire;
+      const others: RouteSegment[] = [];
+      for (const other of model.wires) {
+        if (other.id === wire.id) continue;
+        const a = portCenterForWireEndpoint(model, other.from);
+        const b = portCenterForWireEndpoint(model, other.to);
+        if (!a || !b) continue;
+        others.push(...pointsToSegments([a, ...other.waypoints, b], netById.get(other.id)));
+      }
+      const { best, bestCost, cost } = routeWhole(wire, from, to, others);
+      if (!best || bestCost >= cost([from, ...wire.waypoints, to])) return wire;
+      changed = true;
+      return { ...wire, waypoints: best.slice(1, -1) };
+    });
+    if (!changed) break;
+  }
 }
 
 function createEmptyModel(): ModelDocument {
@@ -633,9 +772,12 @@ export const useGraphStore = create<GraphStoreState>((set, get) => ({
 
     const normalized = structuredClone(document);
     if (normalized.model.blocks.length > 0 && normalized.model.wires.length > 0) {
+      // A wire with no waypoints, or whose waypoints no longer meet its pins, is routed. A wire
+      // whose written path still fits is the author's drawing and is kept as written (#536).
       rerouteWiresForBlocks(
         normalized.model,
         new Set(normalized.model.blocks.map((block) => block.id)),
+        { keepDrawn: true },
       );
     }
 

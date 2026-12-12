@@ -28,10 +28,17 @@ import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 import { type FlowBlockData, deriveFlowEdges, deriveFlowNodes } from "./derive-flow-state";
 import { resolveDroppedBlock, screenToModelCoords, setActiveDragBlock } from "./dnd";
 import WireEdge from "./edges/WireEdge";
+import { wireEndTips } from "./edges/end-tips";
 import { computeHops } from "./edges/hops";
 import { type Junction, computeJunctions } from "./edges/junctions";
 import { applySegDrag } from "./edges/segment-drag";
-import { type PinSide, type WireEnds, buildWirePoints, wireRenderPoints } from "./edges/wire-path";
+import {
+  type PinSide,
+  type WireEnds,
+  type WireTips,
+  buildWirePoints,
+  wireRenderPoints,
+} from "./edges/wire-path";
 import { schematicBounds } from "./fit-bounds";
 import { GridLayer } from "./grid/GridLayer";
 import {
@@ -864,23 +871,23 @@ function CanvasSurface() {
   // Endpoints are port lead tips; without them a three-way node formed by
   // wires that *end* at the same port is invisible to junction detection.
   const junctions = useMemo(() => {
-    const tips = new Map<string, [number, number]>();
-    const sides = new Map<string, PinSide>();
-    for (const block of blocks) {
-      const metadata = resolveBlockMetadata(block, catalog, activeSubcktDefsFromStore());
-      if (!metadata) continue;
-      for (const port of getMetadataPortCenters(block, metadata)) {
-        tips.set(`${block.id}:${port.id}`, [port.stubTip.x, port.stubTip.y]);
-        sides.set(`${block.id}:${port.id}`, port.rotatedSide);
-      }
-    }
+    const { tips, sides } = wireEndTips(blocks, (block) =>
+      resolveBlockMetadata(block, catalog, activeSubcktDefsFromStore()),
+    );
     // Which way each wire's two pins face, so an auto-routed wire leaves and enters along
     // them rather than doubling back over a symbol (#437).
     const ends = new Map<string, WireEnds>();
+    // Where each wire's two ends are in the model, so the edge can draw from the exact point
+    // rather than from React Flow's handle box, which can sit a pixel off (#536).
+    const at = new Map<string, WireTips>();
     for (const wire of wires) {
       ends.set(wire.id, {
         from: sides.get(`${wire.from.block}:${wire.from.port}`),
         to: sides.get(`${wire.to.block}:${wire.to.port}`),
+      });
+      at.set(wire.id, {
+        from: tips.get(`${wire.from.block}:${wire.from.port}`),
+        to: tips.get(`${wire.to.block}:${wire.to.port}`),
       });
     }
     const resolve = (wire: (typeof wires)[number]) => {
@@ -888,12 +895,17 @@ function CanvasSurface() {
       const to = tips.get(`${wire.to.block}:${wire.to.port}`);
       return from && to ? ([from, to] as [[number, number], [number, number]]) : null;
     };
-    return { dots: computeJunctions(wires, resolve), hops: computeHops(wires, resolve), ends };
+    return {
+      dots: computeJunctions(wires, resolve),
+      hops: computeHops(wires, resolve),
+      ends,
+      at,
+    };
   }, [wires, blocks, catalog]);
 
   const edges = useMemo(
-    () => deriveFlowEdges(wires, junctions.hops, junctions.ends),
-    [wires, junctions.hops, junctions.ends],
+    () => deriveFlowEdges(wires, junctions.hops, junctions.ends, junctions.at),
+    [wires, junctions.hops, junctions.ends, junctions.at],
   );
 
   const applySelection = (updater: (selection: Set<string>) => Set<string>) => {
