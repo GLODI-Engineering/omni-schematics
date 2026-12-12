@@ -64,6 +64,21 @@ export interface WebviewInit {
    * either way (`gsim/editorProblems`); this only decides whether the webview repeats them.
    */
   showProblemsTab?: boolean;
+  /**
+   * Present for a schematic inside a workspace folder (#516): the folder, as the user sees it,
+   * and the sheet's directory relative to it. The engine lets the sheet's build plan reach files
+   * anywhere under that root and refuses a path that leaves it (gsim-core#256). Absent outside
+   * every folder, which keeps the engine's old rule.
+   */
+  buildRoot?: BuildRoot;
+}
+
+/** What `compileIn` checks build paths against (gsim-core#256). */
+export interface BuildRoot {
+  /** The root as shown to the user: the workspace folder's name. */
+  root: string;
+  /** The sheet's directory relative to the root, `/`-separated; `""` for the root itself. */
+  sheetDir: string;
 }
 
 // ---------------------------------------------------------------------------

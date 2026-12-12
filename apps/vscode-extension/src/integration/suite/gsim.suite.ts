@@ -43,6 +43,7 @@ interface MountReport {
   hasLibraryItems: number;
   hasWaveform: boolean;
   hasMainToolbar: boolean;
+  buildRoot: { root: string; sheetDir: string } | null;
 }
 
 interface DropReport {
@@ -132,6 +133,17 @@ suite("Omni Schematics — VS Code integration", () => {
       assert.ok(report.childElementCount > 0, "React rendered into #root");
       assert.equal(report.hasCanvas, true, ".canvas-flow is in the DOM");
       assert.equal(report.hasMainToolbar, true, ".main-toolbar is in the DOM");
+    });
+
+    test("the sheet compiles in its workspace folder, the build root (#516)", async () => {
+      const report = await api.probe<MountReport>("schematic", "mounted");
+      const folder = vscode.workspace.getWorkspaceFolder(schematicUri());
+      assert.ok(folder, "the sample sheet is in the test workspace");
+      const sheetDir = path
+        .relative(folder.uri.fsPath, path.dirname(schematicUri().fsPath))
+        .split(path.sep)
+        .join("/");
+      assert.deepEqual(report.buildRoot, { root: folder.name, sheetDir });
     });
 
     test("the custom editor is the active editor for the file", () => {

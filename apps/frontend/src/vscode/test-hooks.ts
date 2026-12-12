@@ -346,6 +346,8 @@ const PROBES: Record<string, Probe> = {
       hasLibraryItems: document.querySelectorAll(".library-item").length,
       hasWaveform: el(".waveform-tab") !== null || el(".waveform-empty") !== null,
       hasMainToolbar: el(".main-toolbar") !== null,
+      // The build root the host named for this sheet (#516); null outside every folder.
+      buildRoot: getWebviewInit()?.buildRoot ?? null,
     };
   },
 

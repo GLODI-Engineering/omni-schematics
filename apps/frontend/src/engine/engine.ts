@@ -39,7 +39,7 @@
 import init from "@gensim/gsim-wasm";
 import * as engine from "@gensim/gsim-wasm";
 import { compileDocument } from "@gensim/gsim-wasm/compile";
-import type { CompileResult, Engine } from "@gensim/gsim-wasm/compile";
+import type { CompileOptions, CompileResult, Engine } from "@gensim/gsim-wasm/compile";
 import wasmUrl from "@gensim/gsim-wasm/wasm?url";
 
 export type { CompileResult };
@@ -100,8 +100,12 @@ export function resetEngineForTests(): void {
  * Throws the engine's own `Error`, message intact, when the document does not
  * compile.
  */
-export function compileSchematic(engineModule: Engine, document: unknown): CompileResult {
-  return compileDocument(engineModule, document as object);
+export function compileSchematic(
+  engineModule: Engine,
+  document: unknown,
+  options: CompileOptions = {},
+): CompileResult {
+  return compileDocument(engineModule, document as object, undefined, options);
 }
 
 /** The engine's version string, once it is loaded. */

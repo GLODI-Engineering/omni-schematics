@@ -66,7 +66,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fileURLToPath } from "node:url";
 
@@ -87,6 +87,10 @@ const REPO_ROOT = resolve(__dirname, "..");
 const STRICT = process.argv.includes("--check");
 
 const EXAMPLES_DIR = join(REPO_ROOT, "examples");
+// The build root an example compiles in, as the editor names one for a sheet in a workspace
+// folder (#516): the repository is the folder, `examples` the sheet's directory in it. One route
+// for the webview, this checker and the release gate (decision 0003).
+const BUILD_ROOT = { buildRoot: { root: basename(REPO_ROOT), sheetDir: "examples" } };
 const EXPECTED_DIR = join(EXAMPLES_DIR, "expected-netlists");
 const CATALOG = join(REPO_ROOT, "apps", "frontend", "src", "library", "engine-catalog.json");
 
@@ -223,7 +227,7 @@ function compilesToTheExpectedNetlist(engine, compileDocument, name, documentPat
 
   let result;
   try {
-    result = compileDocument(engine, readFileSync(documentPath, "utf8"));
+    result = compileDocument(engine, readFileSync(documentPath, "utf8"), undefined, BUILD_ROOT);
   } catch (error) {
     return { ok: false, reason: error instanceof Error ? error.message : String(error) };
   }
@@ -325,7 +329,7 @@ function engineRoundTripsLosslessly(engine, compileDocument, name, documentPath)
   const expectedNetlist = join(EXPECTED_DIR, `${name}.net`);
   if (existsSync(expectedNetlist)) {
     try {
-      const recompiled = compileDocument(engine, once);
+      const recompiled = compileDocument(engine, once, undefined, BUILD_ROOT);
       const expected = readFileSync(expectedNetlist, "utf8");
       if (recompiled.netlist !== expected) {
         problems.push(

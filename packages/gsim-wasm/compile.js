@@ -72,11 +72,28 @@ export function asDocumentText(input) {
  *
  * Throws the engine's own `Error`, message and all, on a document that does
  * not compile (`floating-port`, `unknown-type`, a missing parameter).
+ *
+ * `options.buildRoot` (`{root, sheetDir}`, #516) is what the host knows that the document does
+ * not: the workspace folder the sheet sits in, and its directory relative to it. With one, the
+ * engine's `compileIn` lets a build plan reach files anywhere under that root and refuses a path
+ * that leaves it, naming the root (gsim-core#256). Without one, `compile`'s old rule holds: no
+ * `..` in a build path at all. Every caller that has a root passes it here, so the webview's
+ * compile, the example checker and the release gate give one verdict (decision 0003).
  */
-export function compileDocument(engine, input, target = DEFAULT_TARGET) {
+export function compileDocument(engine, input, target = DEFAULT_TARGET, options = {}) {
   const document = JSON.parse(engine.loadDocument(asDocumentText(input)));
   const model = "model" in document ? document.model : document;
-  const result = JSON.parse(engine.compile(JSON.stringify(model), target));
+  const modelJson = JSON.stringify(model);
+  const root = options.buildRoot;
+  const result = JSON.parse(
+    root
+      ? engine.compileIn(
+          modelJson,
+          target,
+          JSON.stringify({ build_root: { root: root.root, sheet_dir: root.sheetDir } }),
+        )
+      : engine.compile(modelJson, target),
+  );
   return {
     netlist: result.netlist,
     notes: result.notes ?? [],

@@ -135,6 +135,27 @@ describe.skipIf(compiler === null)("a real build, with whatever compiler this ma
     expect(record.compiler.program).toBe(compiler);
   });
 
+  it("builds a sheet in exp/a against a shared library two folders up (#516)", () => {
+    // What a build root makes possible (gsim-core#256): the engine passes `../../lib/src/...`
+    // when it stays inside the workspace folder, and the host builds it from the sheet's folder.
+    const workspace = scratch();
+    fs.mkdirSync(path.join(workspace, "lib", "src"), { recursive: true });
+    fs.writeFileSync(path.join(workspace, "lib", "src", "cscript_gain.c"), SOURCE);
+    const cwd = path.join(workspace, "exp", "a");
+    fs.mkdirSync(cwd, { recursive: true });
+
+    const shared = {
+      ...step("2"),
+      sources: ["../../lib/src/cscript_gain.c"],
+      includes: ["../../lib/src"],
+    };
+    const outcome = runCodeBuild([shared], realIo, options(cwd), () => {});
+    expect(outcome.ok).toBe(true);
+    // The library lands beside the sheet, and nothing is written into the shared folder.
+    expect(fs.existsSync(path.join(cwd, artifactFile("./gain", process.platform)))).toBe(true);
+    expect(fs.readdirSync(path.join(workspace, "lib", "src"))).toEqual(["cscript_gain.c"]);
+  });
+
   it("does not rebuild when nothing changed, and does when the circuit's number does", () => {
     // The sequence that matters, in one test because the second half is only meaningful after
     // the first: an artifact newer than its source, built for a different circuit, is the case

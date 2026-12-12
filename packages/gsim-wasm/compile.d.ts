@@ -135,10 +135,24 @@ export interface CompileResult {
 
 export declare function asDocumentText(input: string | object): string;
 
+/** What `compileIn` checks a build plan's paths against (#516, gsim-core#256). */
+export interface BuildRoot {
+  /** The root as shown to the user, which the engine's refusal names. */
+  root: string;
+  /** The sheet's directory relative to the root, `/`-separated; `""` for the root itself. */
+  sheetDir: string;
+}
+
+export interface CompileOptions {
+  /** With a root, a build path may use `..` within it; without one, not at all. */
+  buildRoot?: BuildRoot;
+}
+
 export declare function compileDocument(
   engine: Engine,
   input: string | object,
   target?: string,
+  options?: CompileOptions,
 ): CompileResult;
 
 /**

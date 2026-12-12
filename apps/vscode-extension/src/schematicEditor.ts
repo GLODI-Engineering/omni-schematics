@@ -16,6 +16,7 @@
  */
 import * as vscode from "vscode";
 
+import { buildRootFor } from "./build-root";
 import { DIAGNOSTIC_SOURCE } from "./code-diagnostics";
 import {
   type EditorProblem,
@@ -171,6 +172,7 @@ export class SchematicEditorProvider implements vscode.CustomEditorProvider<Sche
         documentUri: document.uri.toString(),
         documentText: document.text,
         showProblemsTab: showProblemsTab(),
+        buildRoot: buildRootFor(document.uri.fsPath, workspaceFolderOf(document.uri)),
       },
       this.host.log,
     );
@@ -219,4 +221,10 @@ export class SchematicEditorProvider implements vscode.CustomEditorProvider<Sche
     this.settingsWatch.dispose();
     this.panels.clear();
   }
+}
+
+/** The workspace folder holding `uri`, as `buildRootFor` takes it; none outside every folder. */
+function workspaceFolderOf(uri: vscode.Uri): { name: string; fsPath: string } | undefined {
+  const folder = vscode.workspace.getWorkspaceFolder(uri);
+  return folder ? { name: folder.name, fsPath: folder.uri.fsPath } : undefined;
 }
