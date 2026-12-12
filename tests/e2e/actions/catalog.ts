@@ -82,7 +82,11 @@ export function allComponents(): ComponentSpec[] {
   // Every component a person can place. An entry the display catalogue tags `legacy-spelling`
   // (the GSF v2 Step and Scope) stays in the catalogue so old sheets open, but the palette and
   // Quick Insert do not offer it (`palette-offer.ts`, #489), and these specs place through them.
-  const offered = raw.filter(({ metadata }) => !(metadata.tags ?? []).includes("legacy-spelling"));
+  // An entry tagged `deprecated` (converter.sig2phys, #518) is kept for the same reason.
+  const offered = raw.filter(({ metadata }) => {
+    const tags = metadata.tags ?? [];
+    return !tags.includes("legacy-spelling") && !tags.includes("deprecated");
+  });
   cached = offered.map(({ metadata }) => {
     const groups: Array<[RawPort[] | undefined, PortSpec["direction"]]> = [
       [metadata.ports?.inputs, "in"],
