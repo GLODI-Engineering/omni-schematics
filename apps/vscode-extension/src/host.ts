@@ -193,6 +193,8 @@ export class GsimHost implements vscode.Disposable {
   private runStatus: vscode.StatusBarItem | undefined;
   /** `general-simulator --version` by binary path, asked once per path per session. */
   private readonly solverVersions = new Map<string, string | undefined>();
+  /** Whether each binary's `--help` lists `--progress`, asked once per path per session. */
+  private readonly solverTakesProgress = new Map<string, boolean>();
 
   /** sim id of the most recent finished simulation, for the waveform panel. */
   lastSimId: string | null = null;
@@ -655,6 +657,24 @@ export class GsimHost implements vscode.Disposable {
     return version;
   }
 
+  /**
+   * Whether `binary` takes `--progress` (#525), read from its own `--help`. An engine older than
+   * the flag (v0.7.0 has none) refuses it and exits 1; such a run simply reports no progress.
+   */
+  private takesProgress(binary: string): boolean {
+    const known = this.solverTakesProgress.get(binary);
+    if (known !== undefined) return known;
+    let takes = false;
+    try {
+      const answer = spawnSync(binary, ["--help"], { encoding: "utf8", timeout: 5000 });
+      takes = `${answer.stdout ?? ""}${answer.stderr ?? ""}`.includes("--progress");
+    } catch {
+      takes = false;
+    }
+    this.solverTakesProgress.set(binary, takes);
+    return takes;
+  }
+
   /** The status bar's running item (#525): `text` while a run goes, hidden when undefined. */
   private showRunStatus(text: string | undefined): void {
     if (text === undefined) {
@@ -808,6 +828,7 @@ export class GsimHost implements vscode.Disposable {
               stdio: ["ignore", "pipe", "pipe"],
             }),
           onChild: (child) => this.runningChildren.set(requestId, child),
+          takesProgress: (binary) => this.takesProgress(binary),
           onProgress: ({ time, tFinal }) => {
             const percent = percentOf(time, tFinal);
             if (percent !== lastPercent) {

@@ -154,6 +154,11 @@ export interface RunDependencies {
    * When given, the run asks for them; a `dc` run reports none.
    */
   onProgress?: (point: ProgressPoint) => void;
+  /**
+   * Whether this binary takes `--progress`. An engine older than the flag refuses an unknown
+   * argument and exits 1, so a run with an old solver must not ask for it. Absent means yes.
+   */
+  takesProgress?: (binary: string) => boolean;
   /** Abandon the run after this long. `undefined` waits indefinitely. */
   timeoutMs?: number;
   /**
@@ -630,7 +635,10 @@ export async function runSimulation(
     tEnd: request.tEnd,
     tStep: request.tStep,
     timeoutMs: deps.timeoutMs,
-    progress: deps.onProgress !== undefined && request.mode === "transient",
+    progress:
+      deps.onProgress !== undefined &&
+      request.mode === "transient" &&
+      (deps.takesProgress?.(solver.binary) ?? true),
   };
   // The exact command, verbatim, before it runs. A run that fails is far
   // easier to explain when the user can paste the line into a terminal, and it

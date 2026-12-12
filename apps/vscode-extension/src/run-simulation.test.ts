@@ -1697,3 +1697,36 @@ describe("the compiler's map, carried but not read (#70)", () => {
     expect("provenance" in result).toBe(false);
   });
 });
+
+describe("a run's progress (#525)", () => {
+  const progressEvents = `${JSON.stringify({ record: "progress", step: 9, t_final: 0.001, time: 0.001 })}\n`;
+
+  it("asks for --progress and reports the engine's records", async () => {
+    const out = collect();
+    const seen: { time: number; tFinal: number }[] = [];
+    const result = await runSimulation(request, {
+      runDirectory: runDirectory(),
+      resolve: () => found,
+      spawn: fakeSolver({ events: progressEvents }),
+      onOutput: out.onOutput,
+      onProgress: (point) => seen.push(point),
+    });
+    expect(result.ok).toBe(true);
+    expect(texts(out.lines).some((text) => text.endsWith("--progress"))).toBe(true);
+    expect(seen).toEqual([{ time: 0.001, tFinal: 0.001 }]);
+  });
+
+  it("does not ask a solver older than the flag, which would refuse it", async () => {
+    const out = collect();
+    const result = await runSimulation(request, {
+      runDirectory: runDirectory(),
+      resolve: () => found,
+      spawn: fakeSolver(),
+      onOutput: out.onOutput,
+      onProgress: () => {},
+      takesProgress: () => false,
+    });
+    expect(result.ok).toBe(true);
+    expect(texts(out.lines).some((text) => text.includes("--progress"))).toBe(false);
+  });
+});
