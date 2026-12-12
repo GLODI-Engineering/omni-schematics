@@ -440,6 +440,33 @@ const PROBES: Record<string, Probe> = {
       [...row.querySelectorAll("td")].map((cell) => cell.textContent ?? ""),
     ),
 
+  /**
+   * The Simulation editor's Measurements panel as drawn (#492): opens it the way a person does
+   * (the toolbar's Simulation button, then the Measurements tab), reads each row's name and
+   * result, and closes it again.
+   */
+  measurementsPanel: async () => {
+    const opened = document.querySelector(".measurements-editor") === null;
+    if (opened) {
+      document.querySelector<HTMLButtonElement>('button[aria-label="Simulation"]')?.click();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+        .find((tab) => tab.textContent === "Measurements")
+        ?.click();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    const rows = [...document.querySelectorAll<HTMLElement>(".measurements-row")].map((row) => ({
+      name: row.dataset.measurement ?? "",
+      result: row.querySelector(".measurements-row__result")?.textContent ?? "",
+    }));
+    if (opened) {
+      document
+        .querySelector<HTMLButtonElement>('button[aria-label="Close simulation editor"]')
+        ?.click();
+    }
+    return rows;
+  },
+
   /** What the editor said about it, which is how a refusal reaches the user. */
   toasts: () => useToastStore.getState().toasts.map((toast) => toast.message),
 

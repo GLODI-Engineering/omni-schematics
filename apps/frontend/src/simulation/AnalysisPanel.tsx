@@ -52,7 +52,7 @@ export function AnalysisPanel({ onClose }: Props) {
         onClose?.();
       }}
     >
-      <SimulationEditor onClose={onClose} tabs={["analyses", "ic"]} />
+      <SimulationEditor onClose={onClose} tabs={["analyses", "ic", "measurements"]} />
     </form>
   );
 }

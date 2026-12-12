@@ -1,7 +1,7 @@
 /**
  * FE-61: SimulationEditor — v2 simulation editor with 3 sub-editors.
  *
- * Tabs: Analyses | Initial Conditions
+ * Tabs: Analyses | Initial Conditions | Measurements (#492)
  *
  * There used to be a Solver tab, offering `abstol`, `reltol`, `vntol` and an
  * integration method. No run read any of them (#493): the run passes `--dt`
@@ -21,12 +21,14 @@ import { useResolvedParams } from "../params/readout";
 import { useGraphStore } from "../store";
 import { AnalysisRow } from "./AnalysisRow";
 import { ICEditor } from "./ICEditor";
+import { MeasurementsEditor } from "./MeasurementsEditor";
 
-type TabId = "analyses" | "ic";
+type TabId = "analyses" | "ic" | "measurements";
 
 const ALL_TABS: Array<{ id: TabId; label: string }> = [
   { id: "analyses", label: "Analyses" },
   { id: "ic", label: "Initial Conditions" },
+  { id: "measurements", label: "Measurements" },
 ];
 
 let _idCounter = 0;
@@ -37,11 +39,11 @@ function genId(): string {
 
 interface Props {
   onClose?: () => void;
-  /** Which sub-editors to show, in order. Defaults to both. */
+  /** Which sub-editors to show, in order. Defaults to all three. */
   tabs?: TabId[];
 }
 
-export function SimulationEditor({ onClose, tabs = ["analyses", "ic"] }: Props) {
+export function SimulationEditor({ onClose, tabs = ["analyses", "ic", "measurements"] }: Props) {
   const document = useGraphStore((state) => state.document);
   const simulation: Simulation = document.model.simulation;
 
@@ -162,6 +164,8 @@ export function SimulationEditor({ onClose, tabs = ["analyses", "ic"] }: Props) 
             }
           />
         )}
+
+        {activeTab === "measurements" && <MeasurementsEditor />}
       </div>
 
       {onClose && (

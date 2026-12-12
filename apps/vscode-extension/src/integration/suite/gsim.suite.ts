@@ -797,6 +797,21 @@ suite("Omni Schematics — VS Code integration", () => {
       assert.ok(shown, `the panel shows vout_avg, got ${JSON.stringify(rows)}`);
       assert.equal(shown[2], "V", "with its unit");
       assert.equal(shown[3], avg.window, "and its window");
+
+      // And beside its row in the schematic's Measurements panel (#492).
+      const panel = await api.probe<{ name: string; result: string }[]>(
+        "schematic",
+        "measurementsPanel",
+        {},
+        10_000,
+      );
+      const row = panel.find((entry) => entry.name === "vout_avg");
+      assert.ok(row, `the Measurements panel has the vout_avg row, got ${JSON.stringify(panel)}`);
+      assert.match(row.result, /^-?[0-9.e+-]+ V$/, `the row shows the result, got "${row.result}"`);
+      assert.ok(
+        Math.abs(Number.parseFloat(row.result) - avg.value) <= Math.abs(avg.value) * 1e-5,
+        `the row's ${row.result} is the recorded ${avg.value}`,
+      );
     });
 
     /**
