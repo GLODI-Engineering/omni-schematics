@@ -4292,6 +4292,18 @@ textarea:focus-visible {
   color: #b45309;
   font-size: 11px;
 }
+/* #538: the one-click repair of a stale reference. */
+.measurements-row__fix {
+  margin-left: 4px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+/* #539: the measurement a refused run named. */
+.measurements-row--flagged > td {
+  background: rgba(220, 38, 38, 0.08);
+  box-shadow: inset 0 1px 0 #dc2626, inset 0 -1px 0 #dc2626;
+}
 .measurements-editor > button {
   justify-self: start;
   border: 1px dashed #94a3b8;

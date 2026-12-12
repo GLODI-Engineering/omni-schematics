@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnalysisPanel } from "../simulation/AnalysisPanel";
-import { useIpcStore } from "../store";
+import { useIpcStore, useUiStore } from "../store";
 import type { RunWindow } from "../store/ipc";
 import { ActiveTabToolbar } from "./ActiveTabToolbar";
 import { RunAnalysisMenu, formatSimTime } from "./RunAnalysisMenu";
@@ -47,7 +47,12 @@ export function MainToolbar({ onAction }: MainToolbarProps) {
   const runStartedAt = useIpcStore((state) => state.runStartedAt);
   const runWindow = useIpcStore((state) => state.runWindow);
 
-  const [simDialogOpen, setSimDialogOpen] = useState(false);
+  // In the store (#539), so a refused run's "Open Measurements" can open it too.
+  const simDialogOpen = useUiStore((state) => state.simulationDialog !== null);
+  const setSimDialogOpen = (open: boolean) =>
+    open
+      ? useUiStore.getState().openSimulationDialog()
+      : useUiStore.getState().closeSimulationDialog();
 
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => attachHorizontalWheelScroll(toolbarRef.current), []);

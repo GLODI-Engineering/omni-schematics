@@ -55,6 +55,15 @@ export interface GsimTestApi {
 
   /** What the status bar's running item says now, or undefined before the first run (#525). */
   runStatusText(): string | undefined;
+
+  /** The last refused run's notification: its text and buttons (#539). */
+  refusalNotice(): { text: string; buttons: string[] } | undefined;
+
+  /** Press one of that notification's buttons, as a person would (#539). */
+  pressRefusalButton(label: string): Promise<void>;
+
+  /** The local error log's path (#539). */
+  errorLogPath(): string | undefined;
 }
 
 const DEFAULT_TIMEOUT_MS = 20_000;
@@ -154,6 +163,9 @@ export function createTestApi(host: GsimHost): GsimTestApi {
     },
 
     runStatusText: () => host.runStatusText(),
+    refusalNotice: () => host.refusalNotice(),
+    pressRefusalButton: (label) => host.pressRefusalButton(label),
+    errorLogPath: () => host.errorLog?.fsPath,
   };
 }
 
