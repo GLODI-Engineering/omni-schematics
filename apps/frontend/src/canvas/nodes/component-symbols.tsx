@@ -215,6 +215,49 @@ function coupledInductorRender(ctx: SymbolContext): ReactNode {
   );
 }
 
+// ── Three coupled windings (gsim-core#278) ───────────────────────────────────
+/**
+ * `passive.three_winding_inductor` on its 60 x 100 body: the primary `p1`/`n1`
+ * on the left (y = 20 / 60) and two secondaries on the right, `p2`/`n2`
+ * (y = 20 / 40) and `p3`/`n3` (y = 60 / 80), with a laminated core between.
+ * Each winding's dot is at its `+` terminal, as the engine's doc states, so a
+ * centre tap (`n2` joined to `p3`) reads as one secondary split in two.
+ */
+function threeWindingRender(ctx: SymbolContext): ReactNode {
+  const { width: w } = ctx;
+  const leftX = w * 0.33;
+  const rightX = w * 0.67;
+  const coreX1 = w * 0.47;
+  const coreX2 = w * 0.53;
+  const winding = (side: "left" | "right", y0: number, y1: number) => {
+    const x = side === "left" ? leftX : rightX;
+    const edge = side === "left" ? 0 : w;
+    return (
+      <g>
+        <line x1={edge} y1={y0} x2={x} y2={y0} />
+        <path d={verticalInductorPath(x, y0, y1, side === "left")} />
+        <line x1={edge} y1={y1} x2={x} y2={y1} />
+        <circle
+          cx={side === "left" ? x - 4 : x + 4}
+          cy={y0 + 2}
+          r={1.6}
+          fill={STROKE}
+          stroke="none"
+        />
+      </g>
+    );
+  };
+  return (
+    <g fill="none" stroke={STROKE} strokeWidth={SW} strokeLinecap="round" data-windings="3">
+      {winding("left", 20, 60)}
+      {winding("right", 20, 40)}
+      {winding("right", 60, 80)}
+      <line x1={coreX1} y1={16} x2={coreX1} y2={84} strokeWidth={SW * 0.8} />
+      <line x1={coreX2} y1={16} x2={coreX2} y2={84} strokeWidth={SW * 0.8} />
+    </g>
+  );
+}
+
 // ── Source body (circle with leads) ──────────────────────────────────────────
 function sourceCircle(ctx: SymbolContext, glyph: ReactNode, turnsWithPart?: ReactNode): ReactNode {
   const y = ctx.height / 2;
@@ -1656,6 +1699,7 @@ export const SCHEMATIC_SYMBOLS: Record<string, SchematicSymbol> = {
   // already draws exactly that, and its ports (p1/n1/p2/n2) match.
   "physical_electrical.passive.transformer": { render: (ctx) => coupledInductorRender(ctx) },
   "physical_electrical.passive.mutual_inductor": { render: (ctx) => coupledInductorRender(ctx) },
+  "passive.three_winding_inductor": { render: (ctx) => threeWindingRender(ctx) },
   "routing.ground": { staticLabel: "GND", render: (ctx) => peGroundRender(ctx) },
 };
 
