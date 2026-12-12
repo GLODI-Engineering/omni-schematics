@@ -9,7 +9,8 @@
  *   gsim-core. A line that does not read shows the engine's message and column; the rows of
  *   every line that does are kept, and so is the row a bad line was editing.
  */
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import type { Measurement, MeasurementType, Simulation } from "../model/types";
 import { parseSpiceNumber } from "../netlist/spice-number";
@@ -63,6 +64,37 @@ function formatResult(value: number | null, unit: string): string {
   return unit ? `${Number(text)} ${unit}` : String(Number(text));
 }
 
+/** Where the signal list sits, in viewport pixels: under the field, or above it. */
+export interface ListPlace {
+  left: number;
+  width: number;
+  maxHeight: number;
+  top?: number;
+  bottom?: number;
+}
+
+const LIST_MAX_HEIGHT = 220;
+const LIST_GAP = 2;
+const VIEWPORT_MARGIN = 8;
+
+/** Under the field when the list fits there or there is more room below, else above it. */
+export function placeList(
+  rect: { left: number; top: number; bottom: number; width: number },
+  viewportHeight: number,
+): ListPlace {
+  const below = viewportHeight - rect.bottom - LIST_GAP - VIEWPORT_MARGIN;
+  const above = rect.top - LIST_GAP - VIEWPORT_MARGIN;
+  const base = { left: rect.left, width: rect.width };
+  if (below >= LIST_MAX_HEIGHT || below >= above) {
+    return { ...base, top: rect.bottom + LIST_GAP, maxHeight: Math.min(LIST_MAX_HEIGHT, below) };
+  }
+  return {
+    ...base,
+    bottom: viewportHeight - rect.top + LIST_GAP,
+    maxHeight: Math.min(LIST_MAX_HEIGHT, above),
+  };
+}
+
 interface RowProps {
   entry: Measurement;
   signals: readonly string[] | null;
@@ -76,6 +108,10 @@ interface RowProps {
  * `producedSignals`) offered as a list under the field that narrows as you type. Drawn in the
  * page rather than as a `<datalist>`, whose popup is the browser's own and differs between
  * VS Code builds.
+ *
+ * The list is portalled to `document.body` and placed with `position: fixed` from the field's
+ * rectangle, so the dialog's scrolling content does not clip it (#522); it opens above the
+ * field when there is more room there.
  */
 function SignalPicker({
   label,
@@ -101,12 +137,29 @@ function SignalPicker({
   // An exact match still shows the rest, so the list is a picker and not only a completion.
   const offered = matches.length === 1 && matches[0] === value ? all : matches;
   const shown = open && offered.length > 0;
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const [place, setPlace] = useState<ListPlace | null>(null);
+  useLayoutEffect(() => {
+    if (!shown) return;
+    const update = () => {
+      const rect = anchorRef.current?.getBoundingClientRect();
+      if (rect) setPlace(placeList(rect, window.innerHeight));
+    };
+    update();
+    // Capture, so a scroll of the dialog's own content moves the list with its field.
+    window.addEventListener("scroll", update, true);
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
+    };
+  }, [shown]);
   const choose = (signal: string) => {
     onChange(signal);
     setOpen(false);
   };
   return (
-    <span className="signal-picker">
+    <span className="signal-picker" ref={anchorRef}>
       <input
         aria-label={label}
         title={title}
@@ -149,29 +202,48 @@ function SignalPicker({
       >
         ▾
       </button>
-      {shown ? (
-        <ul id={listId} aria-label={`${label} signals`} className="signal-picker__list">
-          {offered.map((signal, index) => (
-            <li key={signal}>
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-selected={index === active}
-                className={
-                  index === active ? "signal-picker__option is-active" : "signal-picker__option"
-                }
-                onMouseDown={(event) => {
-                  // Before the input's blur closes the list.
-                  event.preventDefault();
-                  choose(signal);
-                }}
-              >
-                {signal}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {shown
+        ? createPortal(
+            <ul
+              id={listId}
+              aria-label={`${label} signals`}
+              className="signal-picker__list"
+              style={
+                place
+                  ? {
+                      left: `${place.left}px`,
+                      minWidth: `${place.width}px`,
+                      maxHeight: `${place.maxHeight}px`,
+                      ...(place.top === undefined
+                        ? { bottom: `${place.bottom}px` }
+                        : { top: `${place.top}px` }),
+                    }
+                  : { visibility: "hidden" }
+              }
+            >
+              {offered.map((signal, index) => (
+                <li key={signal}>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-selected={index === active}
+                    className={
+                      index === active ? "signal-picker__option is-active" : "signal-picker__option"
+                    }
+                    onMouseDown={(event) => {
+                      // Before the input's blur closes the list.
+                      event.preventDefault();
+                      choose(signal);
+                    }}
+                  >
+                    {signal}
+                  </button>
+                </li>
+              ))}
+            </ul>,
+            document.body,
+          )
+        : null}
     </span>
   );
 }
