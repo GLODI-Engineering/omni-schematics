@@ -4198,5 +4198,28 @@
     "efficiency",
     "zvs",
     "loss_closure"
-  ]
+  ],
+  "element_currents": {
+    "letters": [
+      "V",
+      "L",
+      "E",
+      "H",
+      "R",
+      "C",
+      "D",
+      "I",
+      "G",
+      "F"
+    ],
+    "computed": [
+      "R",
+      "C",
+      "D",
+      "I",
+      "G",
+      "F"
+    ],
+    "since_engine": "0.19.0"
+  }
 }
