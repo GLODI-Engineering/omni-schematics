@@ -108,7 +108,14 @@ async function netlistForRun(): Promise<{
   }
 
   try {
-    const { netlist, notes, codeBuild, provenance } = compileSchematic(engine, model);
+    // The workspace folder the sheet sits in, which lets its build plan reach a shared library
+    // elsewhere in it (#516); none outside every folder, or in the browser harness.
+    const buildRoot = getWebviewInit()?.buildRoot;
+    const { netlist, notes, codeBuild, provenance } = compileSchematic(
+      engine,
+      model,
+      buildRoot ? { buildRoot } : {},
+    );
     publishCompilerNotes(notes);
     ipc.appendOutput("── Netlist ────────────────────────────────────────");
     for (const line of netlist.split("\n")) {
