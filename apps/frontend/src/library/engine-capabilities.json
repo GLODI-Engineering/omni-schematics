@@ -189,6 +189,8 @@
         }
       ],
       "ratings": [
+        "i_max",
+        "i_sat",
         "v_max",
         "hold",
         "on_violation",
@@ -224,6 +226,8 @@
         }
       ],
       "ratings": [
+        "i_max",
+        "i_sat",
         "v_max",
         "hold",
         "on_violation",
@@ -321,6 +325,8 @@
         }
       ],
       "ratings": [
+        "i_max",
+        "i_sat",
         "v_max",
         "hold",
         "on_violation",
@@ -509,6 +515,8 @@
         }
       ],
       "ratings": [
+        "i_max",
+        "i_sat",
         "v_max",
         "hold",
         "on_violation",
@@ -629,6 +637,8 @@
         }
       ],
       "ratings": [
+        "i_max",
+        "i_sat",
         "v_max",
         "hold",
         "on_violation",
@@ -737,6 +747,8 @@
         }
       ],
       "ratings": [
+        "i_max",
+        "i_sat",
         "v_max",
         "hold",
         "on_violation",
@@ -796,6 +808,8 @@
         }
       ],
       "ratings": [
+        "i_max",
+        "i_sat",
         "v_max",
         "hold",
         "on_violation",
@@ -861,6 +875,8 @@
         }
       ],
       "ratings": [
+        "i_max",
+        "i_sat",
         "v_max",
         "hold",
         "on_violation",
@@ -909,6 +925,8 @@
       "vector_output": false,
       "params": [],
       "ratings": [
+        "i_max",
+        "i_sat",
         "v_max",
         "hold",
         "on_violation",
@@ -1210,6 +1228,13 @@
           "required": true,
           "form": "scalar"
         }
+      ],
+      "ratings": [
+        "i_max",
+        "i_sat",
+        "hold",
+        "on_violation",
+        "severity"
       ]
     },
     {
@@ -1241,6 +1266,8 @@
         }
       ],
       "ratings": [
+        "i_max",
+        "i_sat",
         "v_max",
         "hold",
         "on_violation",
@@ -1346,6 +1373,8 @@
         }
       ],
       "ratings": [
+        "i_max",
+        "i_sat",
         "v_max",
         "hold",
         "on_violation",
@@ -1400,6 +1429,8 @@
         }
       ],
       "ratings": [
+        "i_max",
+        "i_sat",
         "v_max",
         "hold",
         "on_violation",
