@@ -3389,12 +3389,24 @@ textarea:focus-visible {
 
 .measurements-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 12px;
+  gap: 2px 12px;
   border-bottom: 1px solid var(--wave-border);
   background: var(--wave-surface);
   padding: 4px 8px 5px;
   overflow-x: auto;
+}
+
+/* The chooser takes a row of its own under the controls, full width, so its
+   chips lie flat in rows instead of shrinking to one chip per line beside
+   them (#506). Capped and scrolled: unfolded, it still leaves the plot most
+   of the cell. */
+.measurements-bar__choices {
+  flex: 1 0 100%;
+  max-height: 64px;
+  overflow-y: auto;
+  min-width: 0;
 }
 
 .measurements-bar__controls {
