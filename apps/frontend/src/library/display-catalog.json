@@ -646,7 +646,7 @@
       "label": "Scope (legacy spelling)",
       "category": "sinks",
       "description": "Signal scope sink, under the GSF v2 spelling `signal_flow.sink.scope`. Identical to Scope: both emit no netlist card at all. Kept so a sheet saved under this name still opens; place Scope on a new sheet.",
-      "tags": ["signal-flow", "sink"],
+      "tags": ["signal-flow", "sink", "legacy-spelling"],
       "symbol": {
         "bbox": [70, 40],
         "shape": "rect",
@@ -657,7 +657,7 @@
       "label": "Step (legacy spelling)",
       "category": "signal",
       "description": "Step input, under the GSF v2 spelling `signal_flow.source.step`. Identical to Step: both compile to the same `kind=pulsewave` card. Kept so a sheet saved under this name still opens; place Step on a new sheet.",
-      "tags": ["signal-flow", "source"],
+      "tags": ["signal-flow", "source", "legacy-spelling"],
       "symbol": {
         "bbox": [60, 40],
         "shape": "rect",
@@ -933,6 +933,52 @@
         "bbox": [70, 40],
         "shape": "rect",
         "text": "FILE"
+      }
+    },
+    "source.voltage.signal": {
+      "label": "Signal-controlled voltage source",
+      "category": "sources",
+      "description": "A voltage source whose value follows a signal: the voltage from p (+) to n (−) is the signal at u, in volts, at every step. This is how a signal drives a voltage into a circuit.",
+      "tags": ["source", "electrical", "voltage", "signal", "controlled"],
+      "symbol": {
+        "bbox": [40, 40],
+        "shape": "rect",
+        "text": "V"
+      }
+    },
+    "source.current.signal": {
+      "label": "Signal-controlled current source",
+      "category": "sources",
+      "description": "A current source whose value follows a signal: the current through the source from p to n is the signal at u, in amperes, so a positive u leaves at n and returns at p. This is how a signal drives a current into a circuit.",
+      "tags": ["source", "electrical", "current", "signal", "controlled"],
+      "symbol": {
+        "bbox": [40, 40],
+        "shape": "rect",
+        "text": "I"
+      }
+    },
+    "source.pwc": {
+      "label": "Piecewise-Constant Source",
+      "category": "sources",
+      "description": "Piecewise-constant signal source: holds each breakpoint's value until the next one. Two points make a step.",
+      "tags": ["source", "signal", "piecewise", "staircase", "setpoint"],
+      "main_param": "points",
+      "symbol": {
+        "bbox": [60, 40],
+        "shape": "rect",
+        "text": "PWC"
+      }
+    },
+    "source.pwl": {
+      "label": "Piecewise-Linear Source",
+      "category": "sources",
+      "description": "Piecewise-linear signal source: interpolates linearly between breakpoints, and holds the first and last values outside them. Two points make a ramp.",
+      "tags": ["source", "signal", "piecewise", "ramp", "profile"],
+      "main_param": "points",
+      "symbol": {
+        "bbox": [60, 40],
+        "shape": "rect",
+        "text": "PWL"
       }
     }
   }

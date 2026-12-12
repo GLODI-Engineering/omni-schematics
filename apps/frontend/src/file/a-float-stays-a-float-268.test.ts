@@ -177,7 +177,7 @@ const isReal = (literal: string) => /[.eE]/.test(literal);
 describe("a saved sheet keeps every float a float (#268)", () => {
   it("finds the examples at all", () => {
     // The gate this file replaces reported five examples OK while reading none.
-    expect(files.length).toBe(5);
+    expect(files.length).toBe(6);
   });
 
   it("reads its own scanner's output back as the document", () => {

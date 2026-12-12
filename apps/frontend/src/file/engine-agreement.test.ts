@@ -75,6 +75,7 @@ const EXAMPLE_NAMES = [
   "llc_converter",
   "pfc_boost",
   "psfb_converter",
+  "signal_controlled_source",
 ];
 
 let engine: Engine & {

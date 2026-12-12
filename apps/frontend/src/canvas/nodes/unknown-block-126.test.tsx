@@ -71,9 +71,11 @@ describe("an unknown block type (#126)", () => {
     const { container } = renderUnknown("source.voltage.quantum");
     const node = container.querySelector(".canvas-node--broken");
     expect(node?.textContent).toContain('unknown block "source.voltage.quantum"');
+    // The engine's own nearest types, whichever they are: naming one here broke
+    // when gsim-core#245 added `source.voltage.signal`, which is nearer than `.sin`.
     await waitFor(() =>
-      expect(container.querySelector(".canvas-node__hint")?.textContent).toContain(
-        "'source.voltage.sin'",
+      expect(container.querySelector(".canvas-node__hint")?.textContent).toMatch(
+        /closest compilable types(?: are)?: 'source\.voltage\./,
       ),
     );
   });

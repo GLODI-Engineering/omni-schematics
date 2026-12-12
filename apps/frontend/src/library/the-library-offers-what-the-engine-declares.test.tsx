@@ -52,6 +52,7 @@ import { loadCatalogFromManifest } from "./catalog";
 import { getCatalogEntry } from "./catalog-core";
 import engineCatalog from "./engine-catalog.json";
 import { createBlockFromMetadata } from "./insert";
+import { offeredInPalette } from "./palette-offer";
 
 const LIBRARY_DIR = dirname(fileURLToPath(import.meta.url));
 
@@ -62,6 +63,7 @@ interface CatalogueEntry {
     label: string;
     paradigm?: string;
     compilable?: boolean;
+    tags?: string[];
   };
 }
 
@@ -152,11 +154,43 @@ describe("the library offers what the engine declares", () => {
 
     // The other half of the drift: a list typed by hand is also a list that forgets. Five
     // signal-flow components were missing from `GROUPS` and the engine compiles all of them.
+    // Less the second spellings the display catalogue marks as kept only for old sheets.
     const signalFlow = declared
-      .filter((entry) => entry.paradigm === "signal-flow" && entry.compilable !== false)
+      .filter(
+        (entry) =>
+          entry.paradigm === "signal-flow" && entry.compilable !== false && offeredInPalette(entry),
+      )
       .map((entry) => entry.name);
     expect(signalFlow.length).toBeGreaterThan(19);
     expect(signalFlow.filter((name) => !offered.has(name))).toEqual([]);
+  });
+
+  it("offers one Step and one Scope, not their legacy second spellings", () => {
+    render(<LibraryActivity />);
+
+    const offered = rows()
+      .map((row) => engineNameOf(row))
+      .filter((name): name is string => name !== null);
+    // Both spellings are still in the catalogue, so a sheet saved under either opens.
+    expect(declaredNames.has("signal_flow.source.step")).toBe(true);
+    expect(declaredNames.has("signal_flow.sink.scope")).toBe(true);
+    expect(offered.filter((name) => /step|scope/.test(name)).sort()).toEqual([
+      "signal.step",
+      "sinks.scope",
+    ]);
+  });
+
+  it("offers each signal-controlled source as a row of its own (gsim-core#245)", () => {
+    render(<LibraryActivity />);
+
+    const offered = rows()
+      .map((row) => engineNameOf(row))
+      .filter((name): name is string => name !== null);
+    expect(offered).toContain("source.voltage.signal");
+    expect(offered).toContain("source.current.signal");
+    const labels = rows().map((row) => row.textContent ?? "");
+    expect(labels.some((text) => text.includes("Signal-controlled voltage source"))).toBe(true);
+    expect(labels.some((text) => text.includes("Signal-controlled current source"))).toBe(true);
   });
 
   it("builds the Routing group from the paradigm, so it is the engine's set exactly", () => {

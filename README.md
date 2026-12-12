@@ -213,7 +213,8 @@ you own rather than one the editor dictates. See
 
 ### The example schematics
 
-Five textbook converters ship inside the `.vsix`. **Omni Schematics: Open
+Five textbook converters and one signal-to-circuit sheet ship inside the
+`.vsix`. **Omni Schematics: Open
 Example Schematic…** in the command palette opens a copy of one into your
 workspace — a copy, so that editing it cannot damage the installation and your
 changes survive the next update.
@@ -225,8 +226,9 @@ changes survive the next update.
 | `pfc_boost` | full-bridge rectifier feeding a boost stage | 230 V RMS, 50 Hz | 400 V bus |
 | `llc_converter` | half bridge, series `Lr`/`Cr`, parallel `Lm`, transformer, secondary bridge | 400 V | ~48 V |
 | `psfb_converter` | four switches, transformer, output `LC` filter | 400 V | ~48 V |
+| `signal_controlled_source` | a sine signal driving a signal-controlled voltage source into a resistor | 10 V peak, 50 Hz signal | 10 V peak across 10 Ω, 1 A peak |
 
-All five switch at 100 kHz and run **open loop**: the gate drives are fixed
+The five converters switch at 100 kHz and run **open loop**: the gate drives are fixed
 pulse trains, not a regulator. They are here to show the topology and to give
 you something that runs on the first click, not to serve as reference designs.
 

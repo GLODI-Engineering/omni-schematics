@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { BlockMetadata } from "../model/types";
 import { useLibraryStore } from "../store";
 import { insertCatalogBlock } from "./insert";
+import { isSignalControlledSource, offeredInPalette } from "./palette-offer";
 import { searchCatalog } from "./search";
 
 export interface QuickInsertProps {
@@ -19,6 +20,7 @@ interface DisplayEntry {
 type FamilyKey = "resistor" | "capacitor" | "inductor" | "voltage-source" | "current-source";
 
 function familyKey(name: string): FamilyKey | null {
+  if (isSignalControlledSource(name)) return null;
   if (
     name.startsWith("source.voltage.") ||
     name.startsWith("physical_electrical.source.voltage_")
@@ -181,7 +183,10 @@ export function QuickInsert({ position, onInsert, onClose }: QuickInsertProps) {
   const catalog = useLibraryStore((state) => Object.values(state.catalog));
   const recent = useLibraryStore((state) => state.recentlyUsed);
 
-  const collapsedCatalog = useMemo(() => dedupeAndCollapse(catalog), [catalog]);
+  const collapsedCatalog = useMemo(
+    () => dedupeAndCollapse(catalog.filter(offeredInPalette)),
+    [catalog],
+  );
   const collapsedRecent = useMemo(
     () => collapseRecent(collapsedCatalog, recent),
     [collapsedCatalog, recent],

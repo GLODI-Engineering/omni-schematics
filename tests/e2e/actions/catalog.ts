@@ -70,6 +70,7 @@ interface RawMetadata {
   paradigm?: string;
   domain?: string;
   category?: string;
+  tags?: string[];
   ports?: { inputs?: RawPort[]; outputs?: RawPort[]; inouts?: RawPort[] };
 }
 
@@ -78,7 +79,11 @@ let cached: ComponentSpec[] | null = null;
 export function allComponents(): ComponentSpec[] {
   if (cached) return cached;
   const raw = JSON.parse(readFileSync(MANIFEST, "utf8")) as Array<{ metadata: RawMetadata }>;
-  cached = raw.map(({ metadata }) => {
+  // Every component a person can place. An entry the display catalogue tags `legacy-spelling`
+  // (the GSF v2 Step and Scope) stays in the catalogue so old sheets open, but the palette and
+  // Quick Insert do not offer it (`palette-offer.ts`, #489), and these specs place through them.
+  const offered = raw.filter(({ metadata }) => !(metadata.tags ?? []).includes("legacy-spelling"));
+  cached = offered.map(({ metadata }) => {
     const groups: Array<[RawPort[] | undefined, PortSpec["direction"]]> = [
       [metadata.ports?.inputs, "in"],
       [metadata.ports?.outputs, "out"],

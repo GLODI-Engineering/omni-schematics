@@ -23,6 +23,7 @@ const TITLES: Record<string, string> = {
   pfc_boost: "PFC boost front end — 230 V mains, bridge rectifier, 400 V bus",
   llc_converter: "LLC resonant converter — half bridge, resonant tank, transformer",
   psfb_converter: "Phase-shifted full bridge — 400 V to 48 V, four switches",
+  signal_controlled_source: "Signal-controlled source — a sine signal drives a resistor",
 };
 
 export interface ExampleDocument {

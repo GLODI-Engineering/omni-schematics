@@ -868,6 +868,54 @@
       ]
     },
     {
+      "type": "source.voltage.signal",
+      "emits": {
+        "card": "element_and_block",
+        "letter": "V",
+        "kind": "sig2phys"
+      },
+      "node_ports": [
+        "p",
+        "n"
+      ],
+      "unstamped_ports": [],
+      "output_ports": [],
+      "dynamic_outputs": false,
+      "vector_output": false,
+      "params": [],
+      "ratings": [
+        "i_max",
+        "i_sat",
+        "v_max",
+        "hold",
+        "on_violation",
+        "severity"
+      ]
+    },
+    {
+      "type": "source.current.signal",
+      "emits": {
+        "card": "element_and_block",
+        "letter": "I",
+        "kind": "sig2phys"
+      },
+      "node_ports": [
+        "p",
+        "n"
+      ],
+      "unstamped_ports": [],
+      "output_ports": [],
+      "dynamic_outputs": false,
+      "vector_output": false,
+      "params": [],
+      "ratings": [
+        "v_max",
+        "hold",
+        "on_violation",
+        "severity"
+      ]
+    },
+    {
       "type": "passive.transformer",
       "emits": {
         "card": "composite",
@@ -1335,6 +1383,62 @@
       "dynamic_outputs": false,
       "vector_output": false,
       "params": []
+    },
+    {
+      "type": "source.pwc",
+      "emits": {
+        "card": "block",
+        "kind": "pwc"
+      },
+      "node_ports": [],
+      "unstamped_ports": [],
+      "output_ports": [
+        "out"
+      ],
+      "dynamic_outputs": false,
+      "vector_output": false,
+      "params": [
+        {
+          "param": "points",
+          "field": "points",
+          "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "repeat",
+          "field": "repeat",
+          "required": false,
+          "form": "scalar"
+        }
+      ]
+    },
+    {
+      "type": "source.pwl",
+      "emits": {
+        "card": "block",
+        "kind": "pwl"
+      },
+      "node_ports": [],
+      "unstamped_ports": [],
+      "output_ports": [
+        "out"
+      ],
+      "dynamic_outputs": false,
+      "vector_output": false,
+      "params": [
+        {
+          "param": "points",
+          "field": "points",
+          "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "repeat",
+          "field": "repeat",
+          "required": false,
+          "form": "scalar"
+        }
+      ]
     },
     {
       "type": "power.pwm2",

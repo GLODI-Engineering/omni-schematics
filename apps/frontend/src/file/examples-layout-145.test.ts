@@ -109,11 +109,16 @@ describe("every example says how it should be simulated", () => {
     expect(analyses.map((analysis) => analysis.id)).toContain(simulation?.default_analysis);
   });
 
-  it.each(files)("%s resolves its switching period at least 20 times", (name) => {
+  /** The examples whose period is not a 100 kHz switching period. */
+  const PERIOD_OF: Record<string, number> = { "signal_controlled_source.gsim_sch": 1 / 50 };
+
+  it.each(files)("%s resolves its period at least 20 times", (name) => {
     // The fault was not only "no analysis". It was a window that made the result
-    // unreadable, and a window can be wrong in the same way again. Every example
+    // unreadable, and a window can be wrong in the same way again. Every converter
     // here switches at 100 kHz (PERIOD = 10e-6 in each generator), so a t_step
-    // coarser than a twentieth of that period cannot show a switching edge.
+    // coarser than a twentieth of that period cannot show a switching edge. The
+    // signal-controlled source example switches nothing; its period is the 50 Hz
+    // sine it draws (FREQUENCY in its generator).
     const document = deserialize(readFileSync(join(EXAMPLES, name), "utf8"));
     const simulation = document.model.simulation as {
       default_analysis?: string;
@@ -123,7 +128,7 @@ describe("every example says how it should be simulated", () => {
       (candidate) => candidate.id === simulation.default_analysis,
     );
     expect(analysis).toBeDefined();
-    const SWITCHING_PERIOD = 10e-6;
+    const SWITCHING_PERIOD = PERIOD_OF[name] ?? 10e-6;
     expect(analysis?.t_step).toBeGreaterThan(0);
     expect(analysis?.t_step).toBeLessThanOrEqual(SWITCHING_PERIOD / 20);
     // And long enough to be worth plotting: at least ten switching periods.
