@@ -1,4 +1,5 @@
-import type { ModelDocument } from "../model/types";
+import { migrateLabelsToNets } from "../canvas/edges/net-name";
+import type { Model, ModelDocument } from "../model/types";
 import { canonicalizeBlockTypes } from "./canonical-types";
 import { validateModelDocument } from "./schema";
 
@@ -17,7 +18,18 @@ export function deserialize(input: string | Uint8Array): ModelDocument {
 
   // Aliases resolve to canonical names here, once, at the only door every
   // document comes through. See `canonical-types.ts`.
-  return canonicalizeBlockTypes(validateModelDocument(parsed));
+  const document = canonicalizeBlockTypes(validateModelDocument(parsed));
+  // #501: before the Label tool named the node, a wire's name lived only in `label`, which the
+  // compiler never reads. Carried into `net` here, at the same single door.
+  carryLabelsIntoNets(document.model);
+  return document;
+}
+
+function carryLabelsIntoNets(model: Model): void {
+  migrateLabelsToNets(model.wires);
+  for (const block of model.blocks) {
+    if (block.subsystem) carryLabelsIntoNets(block.subsystem);
+  }
 }
 
 export const deserializeModel = deserialize;

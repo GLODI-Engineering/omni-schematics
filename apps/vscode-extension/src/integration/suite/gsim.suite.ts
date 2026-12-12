@@ -746,6 +746,35 @@ suite("Omni Schematics — VS Code integration", () => {
         "the window really is narrower than the extent",
       );
     });
+
+    /**
+     * #501: the Label tool names the node, and the node's name is the run's column. Before, it
+     * wrote `wire.label`, which the compiler never reads, so `vout` still ran as `V(n_cout_p)`.
+     * `wire7` is the buck's L1.n -- C.p wire; the output node also holds `wire8`.
+     */
+    test("a node named with the Label tool is the run's column", async () => {
+      const named = await api.probe<{ refusal: string | null }>("schematic", "nameNode", {
+        wireId: "wire7",
+        name: "vout",
+      });
+      assert.equal(named.refusal, null, "naming the output node is accepted");
+      const report = await api.probe<{ netlist: string | null }>(
+        "schematic",
+        "run",
+        { tEnd: 1e-4, tStep: 1e-7 },
+        120_000,
+      );
+      assert.match(report.netlist ?? "", /^cout vout 0 /m, "the netlist names the node vout");
+
+      const runsDir = path.join(workspaceDir(), ".gsim", "runs");
+      const runs = fs.readdirSync(runsDir).sort();
+      const run = path.join(runsDir, runs[runs.length - 1] as string);
+      const manifest = JSON.parse(
+        fs.readFileSync(path.join(run, "result.gsim_sim_result"), "utf8"),
+      );
+      const names = (manifest.signals as { name: string }[]).map((signal) => signal.name);
+      assert.ok(names.includes("V(vout)"), `the run has a V(vout) column, got ${names.join(", ")}`);
+    });
   });
 
   // -------------------------------------------------------------------------

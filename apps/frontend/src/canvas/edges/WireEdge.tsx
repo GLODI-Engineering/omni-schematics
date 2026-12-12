@@ -3,7 +3,8 @@ import type { EdgeProps } from "reactflow";
 import type { Wire } from "../../model/types";
 import { useUiStore } from "../../store";
 import { useWireColorStore } from "../../store/wire-colors";
-import { mutateActiveModelFromStore } from "../model-mutation";
+
+import { commitNodeName } from "./commit-node-name";
 import { HOP_RADIUS } from "./hops";
 import { type Junction, computeJunctions } from "./junctions";
 import { REJECT_COLOR, isCausalDomain, wireColorForDomain } from "./wire-color";
@@ -37,14 +38,11 @@ export function WireEdge({
   const [editingLabel, setEditingLabel] = useState(false);
   const [draftLabel, setDraftLabel] = useState("");
 
+  // #501: the name is the node's, where the compiler reads it (`wire.net`), not a caption on one
+  // wire. A name the netlist would change, ground's name, or another node's name is refused here
+  // rather than compiled into something the author did not write.
   const commitLabel = () => {
-    if (wire) {
-      const trimmed = draftLabel.trim();
-      mutateActiveModelFromStore("label wire", (model) => {
-        const target = model.wires.find((w) => w.id === wire.id);
-        if (target) target.label = trimmed.length > 0 ? trimmed : null;
-      });
-    }
+    if (wire) commitNodeName(wire.id, draftLabel);
     setEditingLabel(false);
   };
 
@@ -170,7 +168,7 @@ export function WireEdge({
         onClick={(event) => {
           if (!wire || canvasTool !== "label") return;
           event.stopPropagation();
-          setDraftLabel(wire.label ?? "");
+          setDraftLabel(wire.net ?? wire.label ?? "");
           setEditingLabel(true);
         }}
       />
