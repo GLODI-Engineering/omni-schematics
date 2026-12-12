@@ -260,8 +260,19 @@ export function ToolbarOverflow({ rowRef }: ToolbarOverflowProps) {
     resize.observe(row);
     // The schematic segment appears and disappears with the active tab, which
     // renumbers every child after it. Cached widths belong to the old numbering.
-    const children = new MutationObserver(() => {
-      widths.current = [];
+    //
+    // The `⋯` button is itself a child of the row, though, and it comes and goes with the plan.
+    // Treating its arrival as a renumbering wiped the widths of the children it had just hidden,
+    // which measure 0 while hidden, so the next plan fitted everything, removed the button, and
+    // the removal planned the overflow again: a loop of some 30,000 mutations a second whenever
+    // the row overflowed at all (#496 made the default toolbar overflow at 1280 px and found it).
+    const children = new MutationObserver((records) => {
+      const onlyTheButton = records.every((record) =>
+        [...record.addedNodes, ...record.removedNodes].every(
+          (node) => node instanceof Element && node.classList.contains("gs-toolbar__overflow"),
+        ),
+      );
+      if (!onlyTheButton) widths.current = [];
       measure();
     });
     children.observe(row, { childList: true });
