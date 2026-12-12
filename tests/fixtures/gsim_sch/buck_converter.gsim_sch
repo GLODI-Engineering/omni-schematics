@@ -71,7 +71,7 @@
       },
       {
         "id": "gate_drive",
-        "type": "converter.sig2phys",
+        "type": "source.voltage.signal",
         "paradigm": "converter",
         "domain": "mixed",
         "fidelity": "ideal",
@@ -81,9 +81,7 @@
         ],
         "rotation": 0,
         "mirror": "none",
-        "params": {
-          "domain": "voltage"
-        },
+        "params": {},
         "ic": {}
       },
       {
@@ -339,7 +337,7 @@
         },
         "to": {
           "block": "gate_drive",
-          "port": "in"
+          "port": "u"
         },
         "waypoints": [],
         "pinned": false,
@@ -350,11 +348,26 @@
         "id": "w-drive-g",
         "from": {
           "block": "gate_drive",
-          "port": "out"
+          "port": "p"
         },
         "to": {
           "block": "sw",
           "port": "g"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w-gate_drive-ref",
+        "from": {
+          "block": "gate_drive",
+          "port": "n"
+        },
+        "to": {
+          "block": "sw",
+          "port": "s"
         },
         "waypoints": [],
         "pinned": false,

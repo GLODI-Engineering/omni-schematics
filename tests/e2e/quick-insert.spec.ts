@@ -6,6 +6,6 @@ test("Quick Insert reaches a component the toolbar has no button for", async ({ 
   // block, every converter — is reached by searching, so if this does not
   // work most of the catalog is untestable by mouse.
   const sheet = new SchematicPage(appPage);
-  const block = await sheet.insertType("converter.sig2phys");
-  expect(block.type).toContain("sig2phys");
+  const block = await sheet.insertType("converter.phys2sig");
+  expect(block.type).toContain("phys2sig");
 });

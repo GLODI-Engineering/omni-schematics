@@ -19,10 +19,12 @@ const OWNED = /^compiler-note:/;
 
 export function compilerNoteProblems(
   notes: readonly string[],
-): Array<{ id: string; severity: "info"; message: string }> {
+): Array<{ id: string; severity: "info" | "warning"; message: string }> {
   return notes.map((message, i) => ({
     id: `compiler-note:${i}`,
-    severity: "info" as const,
+    // #518: a deprecation is a note today and a refusal in the next release, so it is shown as
+    // a warning: an old sheet's converter.sig2phys gate drive must not read as routine.
+    severity: /\bdeprecated\b/.test(message) ? ("warning" as const) : ("info" as const),
     message,
   }));
 }

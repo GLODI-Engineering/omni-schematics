@@ -71,19 +71,17 @@
       },
       {
         "id": "gate_drive",
-        "type": "converter.sig2phys",
+        "type": "source.voltage.signal",
         "paradigm": "converter",
         "domain": "mixed",
         "fidelity": "ideal",
         "position": [
           160,
-          420
+          280
         ],
-        "rotation": 0,
-        "mirror": "none",
-        "params": {
-          "domain": "voltage"
-        },
+        "rotation": 90,
+        "mirror": "x",
+        "params": {},
         "ic": {}
       },
       {
@@ -200,7 +198,7 @@
         },
         "to": {
           "block": "gate_drive",
-          "port": "in"
+          "port": "u"
         },
         "waypoints": [],
         "pinned": false,
@@ -211,7 +209,7 @@
         "id": "wire3",
         "from": {
           "block": "gate_drive",
-          "port": "out"
+          "port": "p"
         },
         "to": {
           "block": "sw",
@@ -224,6 +222,21 @@
       },
       {
         "id": "wire4",
+        "from": {
+          "block": "gate_drive",
+          "port": "n"
+        },
+        "to": {
+          "block": "sw",
+          "port": "s"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire5",
         "from": {
           "block": "sw",
           "port": "s"
@@ -238,7 +251,7 @@
         "kind": "physical-electrical"
       },
       {
-        "id": "wire5",
+        "id": "wire6",
         "from": {
           "block": "dfw",
           "port": "k"
@@ -253,7 +266,7 @@
         "kind": "physical-electrical"
       },
       {
-        "id": "wire6",
+        "id": "wire7",
         "from": {
           "block": "dfw",
           "port": "a"
@@ -268,28 +281,13 @@
         "kind": "physical-electrical"
       },
       {
-        "id": "wire7",
-        "from": {
-          "block": "l1",
-          "port": "n"
-        },
-        "to": {
-          "block": "cout",
-          "port": "p"
-        },
-        "waypoints": [],
-        "pinned": false,
-        "net": null,
-        "kind": "physical-electrical"
-      },
-      {
         "id": "wire8",
         "from": {
           "block": "l1",
           "port": "n"
         },
         "to": {
-          "block": "rload",
+          "block": "cout",
           "port": "p"
         },
         "waypoints": [],
@@ -300,12 +298,12 @@
       {
         "id": "wire9",
         "from": {
-          "block": "cout",
+          "block": "l1",
           "port": "n"
         },
         "to": {
-          "block": "gnd",
-          "port": "gnd"
+          "block": "rload",
+          "port": "p"
         },
         "waypoints": [],
         "pinned": false,
@@ -315,7 +313,7 @@
       {
         "id": "wire10",
         "from": {
-          "block": "rload",
+          "block": "cout",
           "port": "n"
         },
         "to": {
@@ -329,6 +327,21 @@
       },
       {
         "id": "wire11",
+        "from": {
+          "block": "rload",
+          "port": "n"
+        },
+        "to": {
+          "block": "gnd",
+          "port": "gnd"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire12",
         "from": {
           "block": "vin",
           "port": "n"

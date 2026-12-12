@@ -88,13 +88,17 @@ def leg(sheet, name: str, delay: float, *, col: int, gate_row: int) -> None:
         pw=HALF,
         per=PERIOD,
     )
-    add(sheet, "converter.sig2phys", f"d_{name}_hi", at=cell(1, gate_row))
-    add(sheet, "converter.sig2phys", f"d_{name}_lo", at=cell(1, gate_row + 1))
+    add(sheet, "source.voltage.signal", f"d_{name}_hi", at=cell(1, gate_row))
+    add(sheet, "source.voltage.signal", f"d_{name}_lo", at=cell(1, gate_row + 1))
 
-    sheet.connect((f"g_{name}_hi", "out"), (f"d_{name}_hi", "in"), kind=SIG)
-    sheet.connect((f"d_{name}_hi", "out"), (f"{name}_hi", "g"), kind=EL)
-    sheet.connect((f"g_{name}_lo", "out"), (f"d_{name}_lo", "in"), kind=SIG)
-    sheet.connect((f"d_{name}_lo", "out"), (f"{name}_lo", "g"), kind=EL)
+    # Each drive's - sits on its own switch's s; the high side's is the leg
+    # midpoint (gsim-core#244).
+    sheet.connect((f"g_{name}_hi", "out"), (f"d_{name}_hi", "u"), kind=SIG)
+    sheet.connect((f"d_{name}_hi", "p"), (f"{name}_hi", "g"), kind=EL)
+    sheet.connect((f"d_{name}_hi", "n"), (f"{name}_hi", "s"), kind=EL)
+    sheet.connect((f"g_{name}_lo", "out"), (f"d_{name}_lo", "u"), kind=SIG)
+    sheet.connect((f"d_{name}_lo", "p"), (f"{name}_lo", "g"), kind=EL)
+    sheet.connect((f"d_{name}_lo", "n"), (f"{name}_lo", "s"), kind=EL)
 
     # The leg itself: bus -> hi -> midpoint -> lo -> ground.
     sheet.connect(("vbus", "p"), (f"{name}_hi", "d"), kind=EL)

@@ -87,24 +87,23 @@ test.describe("different domains", () => {
 });
 
 test.describe("converters are how domains meet", () => {
-  test("a signal drives an electrical node through sig2phys", async ({ appPage }) => {
-    // The engine enforces this shape: a switch gate driven straight from a
-    // signal source fails with GateTargetNotSig2Voltage. The canvas should
-    // make the legal shape drawable and the illegal one not.
+  test("a signal drives an electrical node through a signal-controlled source", async ({
+    appPage,
+  }) => {
+    // A signal enters the circuit only through a component that owns the crossing
+    // (gsim-core#244): a switch gate is driven by a source.voltage.signal, + on g and - on s.
+    // The canvas should make that shape drawable and the direct one not.
     const sheet = new SchematicPage(appPage);
 
     const gain = await sheet.add("control.gain", 0.12, 0.3);
-    const converter = await sheet.add("converter.sig2phys", 0.5, 0.3);
+    const source = await sheet.add("source.voltage.signal", 0.5, 0.3);
     const ground = await sheet.add("routing.ground", 0.85, 0.65);
 
-    const signalSide = await sheet.wire(
-      { block: gain, port: "out" },
-      { block: converter, port: "in" },
-    );
+    const signalSide = await sheet.wire({ block: gain, port: "out" }, { block: source, port: "u" });
     expect(signalSide.kind).toBe("signal");
 
     const electricalSide = await sheet.wire(
-      { block: converter, port: "out" },
+      { block: source, port: "n" },
       { block: ground, port: "gnd" },
     );
     expect(electricalSide.kind).toBe("physical-electrical");

@@ -431,6 +431,7 @@ def add(
     *,
     at: tuple[int, int] | None = None,
     rotation: int = 0,
+    mirror: str | None = None,
     **overrides: Any,
 ):
     """Add a block with the engine's declared defaults, overridden as given.
@@ -460,6 +461,8 @@ def add(
         placement["at"] = at  # type: ignore[assignment]
     if rotation:
         placement["rotation"] = rotation  # type: ignore[assignment]
+    if mirror:
+        placement["mirror"] = mirror  # type: ignore[assignment]
     return sheet.add(type_name, id=block_id, params=params, **placement)
 
 
