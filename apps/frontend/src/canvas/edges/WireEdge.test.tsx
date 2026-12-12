@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Wire } from "../../model/types";
 import { useGraphStore, useUiStore } from "../../store";
 import { useWireColorStore } from "../../store/wire-colors";
@@ -278,7 +278,7 @@ describe("FE-157: wire naming via the Label tool", () => {
     expect(screen.getByLabelText("Wire name")).toBeTruthy();
   });
 
-  it("typing a name and pressing Enter commits it to the wire and shows it near the wire", () => {
+  it("typing a name and pressing Enter commits it to the wire and shows it near the wire", async () => {
     useUiStore.getState().setCanvasTool("label");
     const wire = makeWire();
     loadModelWithWire(wire);
@@ -304,7 +304,11 @@ describe("FE-157: wire naming via the Label tool", () => {
     fireEvent.change(input, { target: { value: "Vin" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    expect(useGraphStore.getState().document.model.wires[0]?.label).toBe("Vin");
+    // After the compiler has had its say (#538): it is what knows the node's generated name, which
+    // the sheet's references are rewritten from. Here it cannot load, and the name lands anyway.
+    await vi.waitFor(() =>
+      expect(useGraphStore.getState().document.model.wires[0]?.label).toBe("Vin"),
+    );
 
     // Re-render with the freshly-committed wire object (as Canvas.tsx would
     // after the store update flows back through derive-flow-state) to

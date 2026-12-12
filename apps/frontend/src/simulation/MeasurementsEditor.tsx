@@ -12,6 +12,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { type NetOfPorts, staleReferenceFix } from "../canvas/edges/rename-references";
+import { compileSchematic } from "../engine/engine";
 import type { Measurement, MeasurementType, Simulation } from "../model/types";
 import { parseSpiceNumber } from "../netlist/spice-number";
 import { useParamEngine } from "../params/readout";
@@ -98,6 +100,8 @@ export function placeList(
 interface RowProps {
   entry: Measurement;
   signals: readonly string[] | null;
+  /** The compile's net map, for the stale-reference fix (#538). */
+  nets?: readonly NetOfPorts[] | null;
   result: string | null;
   onChange: (entry: Measurement) => void;
   onDelete: () => void;
@@ -309,7 +313,7 @@ function FieldInput({
   );
 }
 
-function MeasurementRow({ entry, signals, result, onChange, onDelete }: RowProps) {
+function MeasurementRow({ entry, signals, nets, result, onChange, onDelete }: RowProps) {
   const spec = measurementSpec(entry.type);
   const fields = spec?.fields ?? [];
   const out = fields.find((field) => field.name === "out");
@@ -324,6 +328,11 @@ function MeasurementRow({ entry, signals, result, onChange, onDelete }: RowProps
     signals !== null &&
     entry.out !== "" &&
     !signals.includes(entry.out);
+  // #538: the one-click repair of a reference the sheet no longer produces.
+  const fix =
+    signalMissing && signals !== null
+      ? staleReferenceFix(String(entry.out), signals, nets ?? undefined)
+      : null;
 
   return (
     <tr className="measurements-row" data-measurement={entry.name}>
@@ -368,6 +377,18 @@ function MeasurementRow({ entry, signals, result, onChange, onDelete }: RowProps
         {signalMissing ? (
           <span className="measurements-row__warning" role="note">
             not a signal this sheet produces
+            {fix ? (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  className="measurements-row__fix"
+                  onClick={() => onChange({ ...entry, out: fix })}
+                >
+                  Use {fix}
+                </button>
+              </>
+            ) : null}
           </span>
         ) : null}
       </td>
@@ -449,6 +470,19 @@ export function MeasurementsEditor() {
     [engine, modelKey],
   );
 
+  // The compile's net map, for the stale-reference fix (#538): which node a pin is on now.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on modelKey on purpose.
+  const nets = useMemo((): NetOfPorts[] | null => {
+    if (!engine) return null;
+    try {
+      const bare = { ...model, simulation: { ...model.simulation, measurements: [], rules: [] } };
+      const { provenance } = compileSchematic(engine, bare);
+      return (provenance as { nets?: NetOfPorts[] } | null)?.nets ?? null;
+    } catch {
+      return null;
+    }
+  }, [engine, modelKey]);
+
   // The text view: the document's list as text, unless the person is mid-edit in it.
   const [draft, setDraft] = useState<string | null>(null);
   const committed = useRef(JSON.stringify(entries));
@@ -518,6 +552,7 @@ export function MeasurementsEditor() {
               key={index}
               entry={entry}
               signals={signals}
+              nets={nets}
               result={resultOf(entry.name)}
               onChange={(next) => onRow(index, next)}
               onDelete={() => {
