@@ -4337,19 +4337,19 @@ textarea:focus-visible {
   padding: 0 2px;
   margin-left: -20px;
 }
+/* #522: portalled to the body and placed from the field (placeList), so the dialog's scrolling
+   content does not clip it; and in the dialog's own light colours, not the VS Code theme's
+   dropdown colours, which are dark in a dark theme while the dialog stays light. */
 .signal-picker__list {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 20;
-  min-width: 100%;
-  max-height: 220px;
+  position: fixed;
+  /* Above the simulation settings backdrop and its dialog (.sim-settings-backdrop, 20). */
+  z-index: 30;
   overflow-y: auto;
-  margin: 2px 0 0;
+  margin: 0;
   padding: 2px 0;
   list-style: none;
-  background: var(--vscode-dropdown-background, #fff);
-  color: var(--vscode-dropdown-foreground, #0f172a);
+  background: #fff;
+  color: #0f172a;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
@@ -4363,7 +4363,7 @@ textarea:focus-visible {
 }
 .signal-picker__option.is-active,
 .signal-picker__option:hover {
-  background: var(--vscode-list-activeSelectionBackground, #dbeafe);
+  background: #dbeafe;
 }
 .signal-picker__option {
   display: block;
