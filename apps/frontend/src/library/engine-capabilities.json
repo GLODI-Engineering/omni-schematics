@@ -1295,7 +1295,9 @@
         "d",
         "s"
       ],
-      "unstamped_ports": [],
+      "unstamped_ports": [
+        "g"
+      ],
       "output_ports": [],
       "dynamic_outputs": false,
       "vector_output": false,

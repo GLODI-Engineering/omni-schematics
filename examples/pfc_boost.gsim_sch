@@ -178,7 +178,7 @@
       },
       {
         "id": "gate_drive",
-        "type": "converter.sig2phys",
+        "type": "source.voltage.signal",
         "paradigm": "converter",
         "domain": "mixed",
         "fidelity": "ideal",
@@ -188,9 +188,7 @@
         ],
         "rotation": 0,
         "mirror": "none",
-        "params": {
-          "domain": "voltage"
-        },
+        "params": {},
         "ic": {}
       },
       {
@@ -469,7 +467,7 @@
         },
         "to": {
           "block": "gate_drive",
-          "port": "in"
+          "port": "u"
         },
         "waypoints": [],
         "pinned": false,
@@ -480,7 +478,7 @@
         "id": "wire15",
         "from": {
           "block": "gate_drive",
-          "port": "out"
+          "port": "p"
         },
         "to": {
           "block": "sw",
@@ -493,6 +491,21 @@
       },
       {
         "id": "wire16",
+        "from": {
+          "block": "gate_drive",
+          "port": "n"
+        },
+        "to": {
+          "block": "sw",
+          "port": "s"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire17",
         "from": {
           "block": "cbus",
           "port": "n"
@@ -507,7 +520,7 @@
         "kind": "physical-electrical"
       },
       {
-        "id": "wire17",
+        "id": "wire18",
         "from": {
           "block": "rload",
           "port": "n"

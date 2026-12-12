@@ -81,7 +81,7 @@ def build() -> Schematic:
         pw=PERIOD * DUTY,
         per=PERIOD,
     )
-    add(sheet, "converter.sig2phys", "gate_drive", at=cell(4, 4))
+    add(sheet, "source.voltage.signal", "gate_drive", at=cell(4, 4))
     add(sheet, "ideal.diode", "dboost", at=cell(5, 1))
     add(sheet, "passive.capacitor", "cbus", C=100e-6, at=cell(6, 2), rotation=90)
     add(sheet, "passive.resistor", "rload", R=400.0, at=cell(7, 2), rotation=90)
@@ -106,8 +106,9 @@ def build() -> Schematic:
     sheet.connect(("dboost", "k"), ("cbus", "p"), kind=EL)
     sheet.connect(("dboost", "k"), ("rload", "p"), kind=EL)
 
-    sheet.connect(("gate", "out"), ("gate_drive", "in"), kind=SIG)
-    sheet.connect(("gate_drive", "out"), ("sw", "g"), kind=EL)
+    sheet.connect(("gate", "out"), ("gate_drive", "u"), kind=SIG)
+    sheet.connect(("gate_drive", "p"), ("sw", "g"), kind=EL)
+    sheet.connect(("gate_drive", "n"), ("sw", "s"), kind=EL)
 
     sheet.connect(("cbus", "n"), ("gnd", "gnd"), kind=EL)
     sheet.connect(("rload", "n"), ("gnd", "gnd"), kind=EL)

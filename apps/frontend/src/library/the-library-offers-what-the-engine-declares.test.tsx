@@ -181,6 +181,19 @@ describe("the library offers what the engine declares", () => {
     ]);
   });
 
+  it("no longer offers converter.sig2phys, which an old sheet still opens with (#518)", () => {
+    render(<LibraryActivity />);
+
+    const offered = rows()
+      .map((row) => engineNameOf(row))
+      .filter((name): name is string => name !== null);
+    // Still declared, so a sheet that has one opens, draws and compiles (with the deprecation
+    // note); the gate is driven by a signal-controlled voltage source instead (gsim-core#244).
+    expect(declaredNames.has("converter.sig2phys")).toBe(true);
+    expect(offered).not.toContain("converter.sig2phys");
+    expect(offered).toContain("source.voltage.signal");
+  });
+
   it("offers each signal-controlled source as a row of its own (gsim-core#245)", () => {
     render(<LibraryActivity />);
 

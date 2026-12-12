@@ -81,6 +81,14 @@ export function catalog(): string;
 export function compile(model_json: string, target: string): string;
 
 /**
+ * [`compile()`], with what the host knows that the document does not, as JSON:
+ * `{"build_root": {"root": "<as shown to the user>", "sheet_dir": "<the sheet's directory
+ * relative to it>"}}`. With a build root, a build plan may reach files elsewhere under that
+ * root, and is still refused outside it (#256). Same result shape as `compile`.
+ */
+export function compileIn(model_json: string, target: string, options_json: string): string;
+
+/**
  * Connects two block ports. `from_json`/`to_json` are `{"block":"...","port":"..."}`,
  * `opts_json` matches `ConnectOptions` (all fields optional -- `"{}"` is a valid default).
  * Returns `{"model": <updated Model JSON>, "wire_id": "<assigned id>"}`.
@@ -280,6 +288,7 @@ export interface InitOutput {
     readonly capabilities: () => [number, number];
     readonly catalog: () => [number, number];
     readonly compile: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly compileIn: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly connect: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => [number, number, number, number];
     readonly declareBusType: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly evaluateComponent: (a: number, b: number, c: number, d: number) => [number, number, number, number];

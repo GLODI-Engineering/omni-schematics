@@ -8,6 +8,7 @@ export const autoArrange: (a: number, b: number, c: number, d: number, e: bigint
 export const capabilities: () => [number, number];
 export const catalog: () => [number, number];
 export const compile: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+export const compileIn: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
 export const connect: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => [number, number, number, number];
 export const declareBusType: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
 export const evaluateComponent: (a: number, b: number, c: number, d: number) => [number, number, number, number];

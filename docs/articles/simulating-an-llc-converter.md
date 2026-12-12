@@ -284,18 +284,21 @@ open it directly if you would rather read than rebuild.
 Working left to right:
 
 **Gate drive.** Two `Pulse Wave Source` blocks, complementary, each feeding a
-signal-to-physical converter (`S|E`) that drives a switch gate. This is worth
-noticing: the pulse sources live in the **signal** domain, the switches in the
-**physical** domain, and the converter block is the explicit, visible boundary
-between them. Nothing is implicit. The same shape is how you would attach a C
-or Python control block later — the controller emits a signal, a converter
-turns it into something the circuit can be driven by.
+signal-controlled voltage source whose `+` is on a switch's gate and whose `−`
+is on that switch's source. This is worth noticing: the pulse sources live in
+the **signal** domain, the switches in the **physical** domain, and the
+controlled source is the explicit, visible boundary between them. Nothing is
+implicit. The same shape is how you would attach a C or Python control block
+later: the controller emits a signal, and a controlled source turns it into a
+voltage the circuit is driven by.
 
-**Half bridge.** `S1` and `S2`, ideal switches, 50% duty with 2% dead time. The
-gate is a *block reference*, not a node voltage, so there is no bootstrap
-supply to model for the high-side device. For an ideal switch that is the right
-abstraction — the question "is it on?" has a definite answer without needing a
-floating gate supply.
+**Half bridge.** `S1` and `S2`, ideal switches, 50% duty with 2% dead time. A
+switch conducts while its gate-to-source voltage $v_{GS}$ is at or above its
+threshold, so the high-side drive is referenced to the bridge midpoint, not to
+ground: the floating gate supply a real high-side device needs is the source's
+`−` on the midpoint. Reference it to ground instead and the compiler refuses
+the sheet with `gate-drive`: the ideal switch reads $v_{GS}$ between its own `g`
+and `s`, and a drive measured from anywhere else does not say what that is.
 
 **The tank.** `L1` = $L_r$ = 60 µH and `C1` = $C_r$ = 42.2 nF in series, `L2` =
 $L_m$ = 360 µH across the primary.

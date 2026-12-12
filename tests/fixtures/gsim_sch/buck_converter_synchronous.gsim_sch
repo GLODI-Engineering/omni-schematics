@@ -122,7 +122,7 @@
       },
       {
         "id": "drv1",
-        "type": "converter.sig2phys",
+        "type": "source.voltage.signal",
         "paradigm": "converter",
         "domain": "mixed",
         "fidelity": "ideal",
@@ -132,14 +132,12 @@
         ],
         "rotation": 0,
         "mirror": "none",
-        "params": {
-          "domain": "voltage"
-        },
+        "params": {},
         "ic": {}
       },
       {
         "id": "drv2",
-        "type": "converter.sig2phys",
+        "type": "source.voltage.signal",
         "paradigm": "converter",
         "domain": "mixed",
         "fidelity": "ideal",
@@ -149,9 +147,7 @@
         ],
         "rotation": 0,
         "mirror": "none",
-        "params": {
-          "domain": "voltage"
-        },
+        "params": {},
         "ic": {}
       },
       {
@@ -263,7 +259,7 @@
         },
         "to": {
           "block": "drv1",
-          "port": "in"
+          "port": "u"
         },
         "waypoints": [],
         "pinned": false,
@@ -274,11 +270,26 @@
         "id": "w-drv1-m1g",
         "from": {
           "block": "drv1",
-          "port": "out"
+          "port": "p"
         },
         "to": {
           "block": "m1",
           "port": "g"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w-drv1-ref",
+        "from": {
+          "block": "drv1",
+          "port": "n"
+        },
+        "to": {
+          "block": "m1",
+          "port": "s"
         },
         "waypoints": [],
         "pinned": false,
@@ -293,7 +304,7 @@
         },
         "to": {
           "block": "drv2",
-          "port": "in"
+          "port": "u"
         },
         "waypoints": [],
         "pinned": false,
@@ -304,11 +315,26 @@
         "id": "w-drv2-m2g",
         "from": {
           "block": "drv2",
-          "port": "out"
+          "port": "p"
         },
         "to": {
           "block": "m2",
           "port": "g"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w-drv2-ref",
+        "from": {
+          "block": "drv2",
+          "port": "n"
+        },
+        "to": {
+          "block": "m2",
+          "port": "s"
         },
         "waypoints": [],
         "pinned": false,

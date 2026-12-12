@@ -65,7 +65,7 @@
       },
       {
         "id": "CHI",
-        "type": "converter.sig2phys",
+        "type": "source.voltage.signal",
         "paradigm": "converter",
         "domain": "mixed",
         "fidelity": "ideal",
@@ -73,11 +73,9 @@
           220,
           160
         ],
-        "rotation": 0,
-        "mirror": "none",
-        "params": {
-          "domain": "voltage"
-        },
+        "rotation": 90,
+        "mirror": "x",
+        "params": {},
         "ic": {}
       },
       {
@@ -105,7 +103,7 @@
       },
       {
         "id": "CLO",
-        "type": "converter.sig2phys",
+        "type": "source.voltage.signal",
         "paradigm": "converter",
         "domain": "mixed",
         "fidelity": "ideal",
@@ -113,11 +111,9 @@
           220,
           520
         ],
-        "rotation": 0,
-        "mirror": "none",
-        "params": {
-          "domain": "voltage"
-        },
+        "rotation": 90,
+        "mirror": "x",
+        "params": {},
         "ic": {}
       },
       {
@@ -595,18 +591,18 @@
         },
         "to": {
           "block": "CHI",
-          "port": "in"
+          "port": "u"
         },
         "waypoints": [],
         "pinned": false,
         "net": null,
-        "kind": "physical-electrical"
+        "kind": "signal"
       },
       {
         "id": "w5",
         "from": {
           "block": "CHI",
-          "port": "out"
+          "port": "p"
         },
         "to": {
           "block": "SH",
@@ -625,18 +621,18 @@
         },
         "to": {
           "block": "CLO",
-          "port": "in"
+          "port": "u"
         },
         "waypoints": [],
         "pinned": false,
         "net": null,
-        "kind": "physical-electrical"
+        "kind": "signal"
       },
       {
         "id": "w7",
         "from": {
           "block": "CLO",
-          "port": "out"
+          "port": "p"
         },
         "to": {
           "block": "SL",
@@ -956,6 +952,36 @@
         "to": {
           "block": "G_RB2",
           "port": "gnd"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w-CHI-ref",
+        "from": {
+          "block": "CHI",
+          "port": "n"
+        },
+        "to": {
+          "block": "SH",
+          "port": "s"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "w-CLO-ref",
+        "from": {
+          "block": "CLO",
+          "port": "n"
+        },
+        "to": {
+          "block": "SL",
+          "port": "s"
         },
         "waypoints": [],
         "pinned": false,

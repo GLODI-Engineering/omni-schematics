@@ -87,8 +87,8 @@ def build() -> Schematic:
         pw=HALF,
         per=PERIOD,
     )
-    add(sheet, "converter.sig2phys", "drive_hi", at=cell(1, 3))
-    add(sheet, "converter.sig2phys", "drive_lo", at=cell(1, 4))
+    add(sheet, "source.voltage.signal", "drive_hi", at=cell(1, 3))
+    add(sheet, "source.voltage.signal", "drive_lo", at=cell(1, 4))
 
     # Resonant tank and transformer.
     add(sheet, "passive.inductor", "lr", L=28e-6, at=cell(2, 1))
@@ -116,10 +116,14 @@ def build() -> Schematic:
     sheet.connect(("vbus", "n"), ("gnd", "gnd"), kind=EL)
 
     # Gate drives.
-    sheet.connect(("gate_hi", "out"), ("drive_hi", "in"), kind=SIG)
-    sheet.connect(("drive_hi", "out"), ("sw_hi", "g"), kind=EL)
-    sheet.connect(("gate_lo", "out"), ("drive_lo", "in"), kind=SIG)
-    sheet.connect(("drive_lo", "out"), ("sw_lo", "g"), kind=EL)
+    # Each drive's - sits on its own switch's s: the high side's is the bridge
+    # midpoint, not ground (gsim-core#244, problem wrong-reference).
+    sheet.connect(("gate_hi", "out"), ("drive_hi", "u"), kind=SIG)
+    sheet.connect(("drive_hi", "p"), ("sw_hi", "g"), kind=EL)
+    sheet.connect(("drive_hi", "n"), ("sw_hi", "s"), kind=EL)
+    sheet.connect(("gate_lo", "out"), ("drive_lo", "u"), kind=SIG)
+    sheet.connect(("drive_lo", "p"), ("sw_lo", "g"), kind=EL)
+    sheet.connect(("drive_lo", "n"), ("sw_lo", "s"), kind=EL)
 
     # Tank: midpoint -> lr -> cr -> primary, with lm across the primary.
     sheet.connect(("sw_hi", "s"), ("lr", "p"), kind=EL)

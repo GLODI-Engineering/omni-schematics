@@ -23,9 +23,20 @@ import type { BlockMetadata } from "../model/types";
  */
 export const LEGACY_SPELLING_TAG = "legacy-spelling";
 
+/**
+ * The display-catalogue tag that marks a component kept only until the engine refuses it.
+ *
+ * `converter.sig2phys` is the first (#518, gsim-core#244): a switch gate is now an electrical
+ * pin driven by a `source.voltage.signal`, and the raw converter compiles for one more release
+ * with a deprecation note. A sheet that has one still opens, draws and runs; nobody is offered
+ * a new one.
+ */
+export const DEPRECATED_TAG = "deprecated";
+
 /** False for an entry kept only so old sheets open; true for anything to place. */
 export function offeredInPalette(entry: Pick<BlockMetadata, "tags">): boolean {
-  return !(entry.tags ?? []).includes(LEGACY_SPELLING_TAG);
+  const tags = entry.tags ?? [];
+  return !tags.includes(LEGACY_SPELLING_TAG) && !tags.includes(DEPRECATED_TAG);
 }
 
 /**

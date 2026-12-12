@@ -75,11 +75,11 @@ def build() -> Schematic:
         pw=PERIOD * DUTY,
         per=PERIOD,
     )
-    # A signal-flow block cannot touch a physical-network one directly, however
-    # the ports are typed -- the rule is per paradigm. The gate drive therefore
-    # goes through the engine's own converter rather than being wired straight
-    # to the switch.
-    drive = add(sheet, "converter.sig2phys", "gate_drive", at=cell(1, 3))
+    # A signal enters the circuit only through a component that owns the
+    # crossing, and the switch gate is an electrical terminal referenced to its
+    # source (gsim-core#244): the PWM drives a signal-controlled voltage source
+    # whose + is on the gate and whose - is on the switch's s.
+    drive = add(sheet, "source.voltage.signal", "gate_drive", at=cell(1, 2), rotation=90, mirror="x")
     free = add(sheet, "ideal.diode", "dfw", at=cell(2, 2), rotation=270)
     choke = add(sheet, "passive.inductor", "l1", L=100e-6, at=cell(4, 1))
     out_cap = add(sheet, "passive.capacitor", "cout", C=220e-6, at=cell(5, 2), rotation=90)
@@ -90,8 +90,9 @@ def build() -> Schematic:
         assert block is not None
 
     sheet.connect(("vin", "p"), ("sw", "d"), kind=EL)
-    sheet.connect(("gate", "out"), ("gate_drive", "in"), kind=SIG)
-    sheet.connect(("gate_drive", "out"), ("sw", "g"), kind=EL)
+    sheet.connect(("gate", "out"), ("gate_drive", "u"), kind=SIG)
+    sheet.connect(("gate_drive", "p"), ("sw", "g"), kind=EL)
+    sheet.connect(("gate_drive", "n"), ("sw", "s"), kind=EL)
 
     # The switching node: switch source, diode cathode, inductor.
     sheet.connect(("sw", "s"), ("l1", "p"), kind=EL)
