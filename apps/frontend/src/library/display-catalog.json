@@ -956,6 +956,30 @@
         "shape": "rect",
         "text": "I"
       }
+    },
+    "source.pwc": {
+      "label": "Piecewise-Constant Source",
+      "category": "sources",
+      "description": "Piecewise-constant signal source: holds each breakpoint's value until the next one. Two points make a step.",
+      "tags": ["source", "signal", "piecewise", "staircase", "setpoint"],
+      "main_param": "points",
+      "symbol": {
+        "bbox": [60, 40],
+        "shape": "rect",
+        "text": "PWC"
+      }
+    },
+    "source.pwl": {
+      "label": "Piecewise-Linear Source",
+      "category": "sources",
+      "description": "Piecewise-linear signal source: interpolates linearly between breakpoints, and holds the first and last values outside them. Two points make a ramp.",
+      "tags": ["source", "signal", "piecewise", "ramp", "profile"],
+      "main_param": "points",
+      "symbol": {
+        "bbox": [60, 40],
+        "shape": "rect",
+        "text": "PWL"
+      }
     }
   }
 }

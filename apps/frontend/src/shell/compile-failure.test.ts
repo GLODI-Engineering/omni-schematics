@@ -283,7 +283,9 @@ describe("the committed engine bundle, refusing a real document", () => {
     expect(read?.stage).toBe("compile");
     // The block id, as data, from the compiler that refused -- not matched out of the English.
     expect(diagnosticBlocks(read)).toEqual(["vin"]);
-    expect(read?.fields).toEqual({ type: "source.voltage.quantum" });
+    // gsim-core#253 added the engine's nearest names as a field, for its hint template.
+    expect(read?.fields).toMatchObject({ type: "source.voltage.quantum" });
+    expect(Array.isArray((read?.fields as { closest?: unknown })?.closest)).toBe(true);
   });
 
   it("names the port too, when the refusal is about one port", () => {
@@ -388,7 +390,12 @@ describe("the committed engine bundle, refusing a grouped sheet", () => {
     expect(compileCodes).toContain(read?.code);
     expect(read?.stage).toBe("compile");
     expect(read?.severity).toBe("error");
-    expect(describeDiagnostic(read as never).split("\n")[0]).toBe((thrown as Error).message);
+    // The thrown text is the record's message followed by its hint, which every code carries
+    // since gsim-core#253; the rendering leads with the same message and shows the hint below.
+    const rendered = describeDiagnostic(read as never);
+    expect((thrown as Error).message.startsWith(rendered.split("\n")[0] as string)).toBe(true);
+    expect(read?.hint).toBeTruthy();
+    expect(rendered).toContain(read?.hint as string);
   });
 
   it("refuses a wire to a port the subsystem does not declare, with a declared code", () => {

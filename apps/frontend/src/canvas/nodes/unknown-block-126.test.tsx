@@ -75,7 +75,7 @@ describe("an unknown block type (#126)", () => {
     // when gsim-core#245 added `source.voltage.signal`, which is nearer than `.sin`.
     await waitFor(() =>
       expect(container.querySelector(".canvas-node__hint")?.textContent).toMatch(
-        /closest compilable types are: 'source\.voltage\./,
+        /closest compilable types(?: are)?: 'source\.voltage\./,
       ),
     );
   });

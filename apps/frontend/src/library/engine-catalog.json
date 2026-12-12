@@ -11134,7 +11134,7 @@
       },
       "fidelities": [
         {
-          "doc": "Exponential rise/fall signal source, using ngspice EXP() semantics.",
+          "doc": "Exponential rise/fall signal source, using SPICE EXP() semantics.",
           "params": [
             {
               "default": 0,
@@ -11303,7 +11303,7 @@
       },
       "fidelities": [
         {
-          "doc": "Trapezoidal pulse signal source, using ngspice PULSE() semantics.",
+          "doc": "Trapezoidal pulse signal source, using SPICE PULSE() semantics.",
           "params": [
             {
               "default": 0,
@@ -11466,6 +11466,255 @@
     }
   },
   {
+    "filePath": "gsim-core/crates/gsim-core/data/component-library.json#source.pwc",
+    "metadata": {
+      "name": "source.pwc",
+      "aliases": [
+        "pwc",
+        "piecewise_constant",
+        "staircase",
+        "setpoint"
+      ],
+      "paradigm": "signal-flow",
+      "domain": "signal",
+      "behavior": {
+        "causality": "source",
+        "domain": "signal",
+        "equation_template": "source.pwc",
+        "state_count": 0
+      },
+      "fidelities": [
+        {
+          "doc": "Piecewise-constant signal source: holds each breakpoint's value until the next one. Two points make a step.",
+          "params": [
+            {
+              "default": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  0.001,
+                  1
+                ]
+              ],
+              "doc": "Non-empty list of [t, value] breakpoints, t in seconds; sorted by t at load.",
+              "id": "points",
+              "type": "matrix"
+            },
+            {
+              "default": false,
+              "doc": "Repeat the breakpoints with period last t minus first t. A repeating list ends with a point back at its first value.",
+              "id": "repeat",
+              "type": "bool"
+            }
+          ],
+          "ports": [
+            {
+              "direction": "out",
+              "id": "out",
+              "kind": "signal",
+              "label": "pwc",
+              "offset": 20,
+              "side": "right"
+            }
+          ],
+          "tier": "ideal"
+        }
+      ],
+      "params": [
+        {
+          "default": [
+            [
+              0,
+              0
+            ],
+            [
+              0.001,
+              1
+            ]
+          ],
+          "description": "Non-empty list of [t, value] breakpoints, t in seconds; sorted by t at load.",
+          "label": "Breakpoints",
+          "name": "points",
+          "type": "matrix"
+        },
+        {
+          "default": false,
+          "description": "Repeat the breakpoints with period last t minus first t. A repeating list ends with a point back at its first value.",
+          "label": "Repeat",
+          "name": "repeat",
+          "type": "bool"
+        }
+      ],
+      "port_sigs": {
+        "out": "[1]"
+      },
+      "ports": {
+        "inputs": [],
+        "outputs": [
+          {
+            "id": "out",
+            "kind": {
+              "dims": "scalar",
+              "domain": "signal"
+            },
+            "label": "pwc",
+            "offset": 20,
+            "side": "right"
+          }
+        ]
+      },
+      "version": 1,
+      "label": "Piecewise-Constant Source",
+      "category": "sources",
+      "description": "Piecewise-constant signal source: holds each breakpoint's value until the next one. Two points make a step.",
+      "tags": [
+        "source",
+        "signal",
+        "piecewise",
+        "staircase",
+        "setpoint"
+      ],
+      "main_param": "points",
+      "symbol": {
+        "bbox": [
+          60,
+          40
+        ],
+        "shape": "rect",
+        "text": "PWC"
+      },
+      "engineId": "source.pwc",
+      "engineType": "source.pwc",
+      "compilable": true
+    }
+  },
+  {
+    "filePath": "gsim-core/crates/gsim-core/data/component-library.json#source.pwl",
+    "metadata": {
+      "name": "source.pwl",
+      "aliases": [
+        "pwl",
+        "piecewise_linear",
+        "profile"
+      ],
+      "paradigm": "signal-flow",
+      "domain": "signal",
+      "behavior": {
+        "causality": "source",
+        "domain": "signal",
+        "equation_template": "source.pwl",
+        "state_count": 0
+      },
+      "fidelities": [
+        {
+          "doc": "Piecewise-linear signal source: interpolates linearly between breakpoints, and holds the first and last values outside them. Two points make a ramp.",
+          "params": [
+            {
+              "default": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  0.001,
+                  1
+                ]
+              ],
+              "doc": "Non-empty list of [t, value] breakpoints, t in seconds; sorted by t at load.",
+              "id": "points",
+              "type": "matrix"
+            },
+            {
+              "default": false,
+              "doc": "Repeat the breakpoints with period last t minus first t.",
+              "id": "repeat",
+              "type": "bool"
+            }
+          ],
+          "ports": [
+            {
+              "direction": "out",
+              "id": "out",
+              "kind": "signal",
+              "label": "pwl",
+              "offset": 20,
+              "side": "right"
+            }
+          ],
+          "tier": "ideal"
+        }
+      ],
+      "params": [
+        {
+          "default": [
+            [
+              0,
+              0
+            ],
+            [
+              0.001,
+              1
+            ]
+          ],
+          "description": "Non-empty list of [t, value] breakpoints, t in seconds; sorted by t at load.",
+          "label": "Breakpoints",
+          "name": "points",
+          "type": "matrix"
+        },
+        {
+          "default": false,
+          "description": "Repeat the breakpoints with period last t minus first t.",
+          "label": "Repeat",
+          "name": "repeat",
+          "type": "bool"
+        }
+      ],
+      "port_sigs": {
+        "out": "[1]"
+      },
+      "ports": {
+        "inputs": [],
+        "outputs": [
+          {
+            "id": "out",
+            "kind": {
+              "dims": "scalar",
+              "domain": "signal"
+            },
+            "label": "pwl",
+            "offset": 20,
+            "side": "right"
+          }
+        ]
+      },
+      "version": 1,
+      "label": "Piecewise-Linear Source",
+      "category": "sources",
+      "description": "Piecewise-linear signal source: interpolates linearly between breakpoints, and holds the first and last values outside them. Two points make a ramp.",
+      "tags": [
+        "source",
+        "signal",
+        "piecewise",
+        "ramp",
+        "profile"
+      ],
+      "main_param": "points",
+      "symbol": {
+        "bbox": [
+          60,
+          40
+        ],
+        "shape": "rect",
+        "text": "PWL"
+      },
+      "engineId": "source.pwl",
+      "engineType": "source.pwl",
+      "compilable": true
+    }
+  },
+  {
     "filePath": "gsim-core/crates/gsim-core/data/component-library.json#source.sffmwave",
     "metadata": {
       "name": "source.sffmwave",
@@ -11484,7 +11733,7 @@
       },
       "fidelities": [
         {
-          "doc": "Single-frequency FM signal source, using ngspice SFFM() semantics.",
+          "doc": "Single-frequency FM signal source, using SPICE SFFM() semantics.",
           "params": [
             {
               "default": 1,
@@ -11638,7 +11887,7 @@
       },
       "fidelities": [
         {
-          "doc": "Damped sine signal source, using ngspice SIN() semantics.",
+          "doc": "Damped sine signal source, using SPICE SIN() semantics.",
           "params": [
             {
               "default": 1,

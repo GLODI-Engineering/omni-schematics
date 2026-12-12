@@ -1385,6 +1385,62 @@
       "params": []
     },
     {
+      "type": "source.pwc",
+      "emits": {
+        "card": "block",
+        "kind": "pwc"
+      },
+      "node_ports": [],
+      "unstamped_ports": [],
+      "output_ports": [
+        "out"
+      ],
+      "dynamic_outputs": false,
+      "vector_output": false,
+      "params": [
+        {
+          "param": "points",
+          "field": "points",
+          "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "repeat",
+          "field": "repeat",
+          "required": false,
+          "form": "scalar"
+        }
+      ]
+    },
+    {
+      "type": "source.pwl",
+      "emits": {
+        "card": "block",
+        "kind": "pwl"
+      },
+      "node_ports": [],
+      "unstamped_ports": [],
+      "output_ports": [
+        "out"
+      ],
+      "dynamic_outputs": false,
+      "vector_output": false,
+      "params": [
+        {
+          "param": "points",
+          "field": "points",
+          "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "repeat",
+          "field": "repeat",
+          "required": false,
+          "form": "scalar"
+        }
+      ]
+    },
+    {
       "type": "power.pwm2",
       "emits": {
         "card": "block",
