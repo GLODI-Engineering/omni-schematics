@@ -253,6 +253,91 @@ const PROBES: Record<string, Probe> = {
     };
   },
 
+  /**
+   * #530: press a fit gesture the way a person does, then count what the charts do for `ms`.
+   * `instances` is how many chart objects were live (a re-init makes a new one), `draws` how many
+   * times any of them drew, and `scales` the x range each ends on. A plot that settles draws a few
+   * times while the fit and its window read land, then not at all.
+   */
+  fitSettles: async (args: Record<string, unknown>) => {
+    const gesture = typeof args.gesture === "string" ? args.gesture : "fit-x";
+    const settleMs = typeof args.settleMs === "number" ? args.settleMs : 1500;
+    const watchMs = typeof args.watchMs === "number" ? args.watchMs : 1500;
+    type Chart = {
+      hooks: Record<string, Array<() => void>>;
+      scales: Record<string, { min?: number; max?: number }>;
+      over: HTMLElement;
+    };
+    const charts = () =>
+      (globalThis as { __gensim_charts?: Map<string, Chart> }).__gensim_charts ??
+      new Map<string, Chart>();
+    const seen = new Set<Chart>();
+    let draws = 0;
+    const hook = () => {
+      for (const chart of charts().values()) {
+        if (seen.has(chart)) continue;
+        seen.add(chart);
+        chart.hooks.draw = chart.hooks.draw ?? [];
+        chart.hooks.draw.push(() => {
+          draws += 1;
+        });
+      }
+    };
+    const watch = async (ms: number) => {
+      const end = performance.now() + ms;
+      while (performance.now() < end) {
+        hook();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    };
+    // The owner's case: these signals together on the first axes, two units on one chart.
+    if (Array.isArray(args.plot)) {
+      const store = useWaveformStore.getState();
+      const simId = store.currentSimId ?? "";
+      const first = [...store.axes.keys()][0];
+      if (first) {
+        store.resetAxesSignals(
+          first,
+          (args.plot as string[]).map((signalName) => ({ simId, signalName })),
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    hook();
+    if (gesture === "idle") {
+      // Nothing pressed: the owner saw the plot flicker like this too (#530).
+    } else if (gesture === "fit-x" || gesture === "fit-y") {
+      const label = gesture === "fit-x" ? "Fit all axes horizontally" : "Fit all axes vertically";
+      const button = document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+      if (!button) throw new Error(`no "${label}" button`);
+      button.click();
+    } else {
+      const first = [...charts().values()][0];
+      if (!first) throw new Error("no chart to gesture on");
+      const box = first.over.getBoundingClientRect();
+      const at = {
+        clientX: box.left + box.width / 2,
+        clientY: box.top + box.height / 2,
+        bubbles: true,
+      };
+      if (gesture === "dblclick") first.over.dispatchEvent(new MouseEvent("dblclick", at));
+      else
+        first.over.dispatchEvent(
+          new WheelEvent("wheel", { ...at, deltaY: -120, cancelable: true }),
+        );
+    }
+    await watch(settleMs);
+    const landed = { instances: seen.size, draws };
+    seen.clear();
+    draws = 0;
+    await watch(watchMs);
+    return {
+      landed,
+      quiet: { instances: seen.size, draws },
+      scales: [...charts().values()].map((chart) => [chart.scales.x?.min, chart.scales.x?.max]),
+    };
+  },
+
   /** The whole extent again, at the same budget, for the comparison above. */
   fullWaveform: async (args: Record<string, unknown>) => {
     const maxPoints = typeof args.maxPoints === "number" ? args.maxPoints : 3000;

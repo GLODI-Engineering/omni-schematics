@@ -517,6 +517,25 @@ export function wheelZoomFactor(deltaY: number, deltaMode = 0): number {
   return Math.min(MAX_FACTOR_PER_EVENT, Math.max(1 / MAX_FACTOR_PER_EVENT, factor));
 }
 
+/**
+ * The whole time extent of each run whose samples are read from a container by window (#530).
+ *
+ * Such a run's signal cache holds the window last read, not the run: after a zoom to 5 % of it,
+ * the cache's first and last times are that 5 %. Fitting to the cache then fitted the view to
+ * itself, which is why `↔ all` "did nothing". Kept here, beside the one function that reads it,
+ * and set by `results/container-plot.ts` when it opens a run and when it closes one.
+ */
+const runExtents = new Map<string, [number, number]>();
+
+export function setRunExtent(simId: string, extent: [number, number] | null): void {
+  if (extent) runExtents.set(simId, extent);
+  else runExtents.delete(simId);
+}
+
+export function clearRunExtents(): void {
+  runExtents.clear();
+}
+
 export function dataExtents(
   refs: SignalRef[],
   cache: Map<string, WaveformSignal>,
@@ -525,6 +544,13 @@ export function dataExtents(
   let tMax = Number.NEGATIVE_INFINITY;
 
   for (const ref of refs) {
+    // A container-backed run: its own extent, whatever window the cache holds now.
+    const whole = runExtents.get(ref.simId);
+    if (whole && cache.has(`${ref.simId}::${ref.signalName}`)) {
+      if (whole[0] < tMin) tMin = whole[0];
+      if (whole[1] > tMax) tMax = whole[1];
+      continue;
+    }
     const sig = cache.get(`${ref.simId}::${ref.signalName}`);
     if (!sig || sig.time.length === 0) continue;
     const first = sig.time[0];
