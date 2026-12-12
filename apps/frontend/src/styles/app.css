@@ -946,6 +946,42 @@ textarea:focus-visible {
   margin-top: -2px;
 }
 
+/* A row holding one of the shared per-type editors (#486): the editor's own label and
+ * control on one line, the description under the control. The editors are the Property
+ * Inspector's, so their inputs are restyled here to the dialog's density. */
+.params-modal__row--editor {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.params-modal__row--editor .inspector-field {
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.params-modal__row--editor .inspector-field > span:first-child {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.params-modal__row--editor .inspector-field input,
+.params-modal__row--editor .inspector-field select {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 13px;
+  background: #ffffff;
+}
+
+.params-modal__row--editor .params-modal__row-desc {
+  margin: 0 0 0 118px;
+}
+
 .params-modal__input {
   width: 100%;
   border: 1px solid #cbd5e1;
