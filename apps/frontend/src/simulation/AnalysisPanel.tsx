@@ -19,7 +19,6 @@ const DEFAULT_TRAN: Analysis = {
   type: "TRAN",
   t_end: 0.01,
   t_step: 1e-5,
-  uic: false,
 };
 
 interface Props {

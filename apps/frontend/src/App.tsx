@@ -1265,7 +1265,7 @@ export default function App() {
       graph.transact(`set ${analysis} analysis`, () => {
         if (analysis === "TRAN") {
           graph.setSimulation({
-            analyses: [{ id: "tran_rc", type: "TRAN", t_end: 0.005, t_step: 0.000005, uic: true }],
+            analyses: [{ id: "tran_rc", type: "TRAN", t_end: 0.005, t_step: 0.000005 }],
             default_analysis: "tran_rc",
           });
           return;

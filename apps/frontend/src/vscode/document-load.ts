@@ -11,7 +11,9 @@ import { deserialize } from "../file/deserializer";
 import { createEmptyDocument } from "../file/file-ops";
 import { serialize } from "../file/serializer";
 import { postToHost } from "../ipc/vscode-host";
+import { ignoredSettingsNotice } from "../simulation/ignored-settings";
 import { useGraphStore } from "../store";
+import { useToastStore } from "../store/toast";
 
 /** Tracks the text last synced with the host so we do not echo host writes back. */
 let lastSyncedText: string | null = null;
@@ -51,6 +53,9 @@ export function loadDocumentText(text: string): void {
   const parsed = text.trim() === "" ? createEmptyDocument() : deserialize(text);
   useGraphStore.getState().loadDocument(parsed);
   useGraphStore.getState().clearHistory();
+  // Said once, on open, for settings the editor no longer offers and no run reads (#493, #494).
+  const notice = ignoredSettingsNotice(parsed);
+  if (notice) useToastStore.getState().pushToast(notice, 12_000);
   lastSyncedText = text;
   unreadable = null;
   // The banner lives outside the React tree precisely so a render cannot remove

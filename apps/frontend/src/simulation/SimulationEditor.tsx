@@ -1,13 +1,17 @@
 /**
  * FE-61: SimulationEditor — v2 simulation editor with 3 sub-editors.
  *
- * Tabs: Analyses | Solver | Initial Conditions
+ * Tabs: Analyses | Initial Conditions
  *
- * `tabs` restricts which sub-editors are shown (and which is active
- * first) — FE-148 splits this one editor across two different entry
- * points: a "Simulation" button (Analyses + Initial Conditions) and the
- * Settings dialog (Solver only). The tab bar is hidden when there's
- * nothing to switch between.
+ * There used to be a Solver tab, offering `abstol`, `reltol`, `vntol` and an
+ * integration method. No run read any of them (#493): the run passes `--dt`
+ * from the analysis and nothing else about stepping, and general-simulator
+ * has no method choice at all. A tab whose every field changes nothing is
+ * worse than no tab, so it is gone; a sheet that still carries those values
+ * opens with a note saying they are ignored (`ignored-settings.ts`).
+ *
+ * `tabs` restricts which sub-editors are shown. The tab bar is hidden when
+ * there's nothing to switch between.
  *
  * Connected to the Zustand graph store via model.simulation (spec §13).
  */
@@ -17,14 +21,11 @@ import { useResolvedParams } from "../params/readout";
 import { useGraphStore } from "../store";
 import { AnalysisRow } from "./AnalysisRow";
 import { ICEditor } from "./ICEditor";
-import { SolverOptionsEditor } from "./SolverOptionsEditor";
-import type { SolverOptions } from "./SolverOptionsEditor";
 
-type TabId = "analyses" | "solver" | "ic";
+type TabId = "analyses" | "ic";
 
 const ALL_TABS: Array<{ id: TabId; label: string }> = [
   { id: "analyses", label: "Analyses" },
-  { id: "solver", label: "Solver" },
   { id: "ic", label: "Initial Conditions" },
 ];
 
@@ -36,11 +37,11 @@ function genId(): string {
 
 interface Props {
   onClose?: () => void;
-  /** Which sub-editors to show, in order. Defaults to all three. */
+  /** Which sub-editors to show, in order. Defaults to both. */
   tabs?: TabId[];
 }
 
-export function SimulationEditor({ onClose, tabs = ["analyses", "solver", "ic"] }: Props) {
+export function SimulationEditor({ onClose, tabs = ["analyses", "ic"] }: Props) {
   const document = useGraphStore((state) => state.document);
   const simulation: Simulation = document.model.simulation;
 
@@ -52,7 +53,6 @@ export function SimulationEditor({ onClose, tabs = ["analyses", "solver", "ic"] 
   const netNames = document.model.nets.map((n) => n.name);
   const blockIds = document.model.blocks.map((b) => b.id);
 
-  const solverOptions = (simulation.solver_options ?? {}) as SolverOptions;
   const ics = (simulation.initial_conditions ?? []) as Array<Record<string, unknown>>;
 
   /** Write a partial simulation patch to the store. */
@@ -77,7 +77,6 @@ export function SimulationEditor({ onClose, tabs = ["analyses", "solver", "ic"] 
       type: "TRAN",
       t_end: 0.01,
       t_step: 1e-5,
-      uic: false,
     };
 
     const updated = [...analyses, newAnalysis];
@@ -147,15 +146,6 @@ export function SimulationEditor({ onClose, tabs = ["analyses", "solver", "ic"] 
               Add analysis
             </button>
           </div>
-        )}
-
-        {activeTab === "solver" && (
-          <SolverOptionsEditor
-            options={solverOptions}
-            onChange={(patch) =>
-              updateSimulation({ solver_options: { ...solverOptions, ...patch } })
-            }
-          />
         )}
 
         {activeTab === "ic" && (
