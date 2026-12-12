@@ -1,7 +1,6 @@
 /**
- * FE-148: SimSettingsPanel tests — now Solver-only (Analyses and Initial
- * Conditions moved to AnalysisPanel, opened from the toolbar's "Simulation"
- * button instead of the gear-icon Settings dialog).
+ * SimSettingsPanel (Ctrl+E) opens the settings a run reads: the analyses and
+ * the initial conditions. The Solver tab it used to hold is gone (#493).
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -14,18 +13,21 @@ beforeEach(() => {
   useGraphStore.setState(useGraphStore.getInitialState());
 });
 
-describe("FE-148: SimSettingsPanel", () => {
-  it("test_solver_only: shows solver fields and nothing else (no analysis type, no tabs)", () => {
+describe("SimSettingsPanel", () => {
+  it("offers no solver tolerances or method, since no run reads them (#493)", () => {
     render(<SimSettingsPanel />);
+    expect(screen.queryByLabelText(/abstol/i)).toBeNull();
+    expect(screen.queryByLabelText(/reltol/i)).toBeNull();
+    expect(screen.queryByLabelText(/vntol/i)).toBeNull();
+    expect(screen.queryByLabelText(/method/i)).toBeNull();
+    expect(screen.queryByRole("tab", { name: /solver/i })).toBeNull();
+  });
 
-    expect(screen.getByLabelText(/abstol/i)).toBeTruthy();
-    expect(screen.getByLabelText(/reltol/i)).toBeTruthy();
-    expect(screen.getByLabelText(/method_options/i)).toBeTruthy();
-
-    // No tab bar — there's only one sub-editor to show.
-    expect(screen.queryByRole("tablist")).toBeNull();
-    expect(screen.queryByRole("radio", { name: /tran/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /add analysis/i })).toBeNull();
+  it("opens the analyses and initial conditions instead", () => {
+    render(<SimSettingsPanel />);
+    expect(screen.getByRole("tab", { name: "Analyses" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Initial Conditions" })).toBeTruthy();
+    expect(screen.getByText("t_step")).toBeTruthy();
   });
 
   it("test_apply_closes: clicking Apply calls onClose", () => {
@@ -37,9 +39,7 @@ describe("FE-148: SimSettingsPanel", () => {
         }}
       />,
     );
-
     fireEvent.click(screen.getByRole("button", { name: /apply/i }));
-
     expect(closed).toBe(true);
   });
 });

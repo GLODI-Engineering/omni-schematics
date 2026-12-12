@@ -870,14 +870,14 @@ Every analysis has at minimum:
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `id` | string | yes | Unique within the `analyses` list. Used to address the result set. |
-| `type` | enum | yes | One of `OP`, `TRAN`, `AC`, `DC`, `NOISE`, `TF`. v2 supports `OP`, `TRAN`, `AC`, `DC`. `NOISE` and `TF` are reserved. |
+| `type` | enum | yes | One of `OP`, `TRAN`, `AC`, `DC`, `NOISE`, `TF`. v2 supports `OP`, `TRAN`, `AC`, `DC`. `NOISE` and `TF` are reserved. general-simulator runs `TRAN` and `OP` only; the editor offers those two, and keeps any other analysis a file holds, with a note that it does not run (#494). |
 
 Per-type required fields:
 
 | `type` | Required fields |
 |---|---|
 | `OP`   | — |
-| `TRAN` | `t_end`, `t_step`. Optional: `t_start` (default 0), `uic` (default `false`). |
+| `TRAN` | `t_end`, `t_step`. Optional: `t_start` (default 0), `uic` (default `false`). general-simulator always starts from the deck's initial conditions and reads no `uic`, so the editor no longer offers it, and a sheet carrying `uic: true` opens with a note that it is ignored (#494). |
 | `AC`   | `sweep` (`LIN`/`DEC`/`OCT`), `n_points`, `f_start`, `f_end`. |
 | `DC`   | `source` (block id), `start`, `stop`, `step`. |
 
@@ -907,7 +907,9 @@ Multiple sweeps in one analysis produce a Cartesian product. Sweep parameters mu
 }
 ```
 
-`method` is one of `trap`, `gear`, `bdf`, `radau`, `rk45`, `rk23`. The compiler maps it to the solver backend (`ngspice`, `Xyce`, `scipy`) — backends that lack a method emit a clear error at run time.
+`method` is one of `trap`, `gear`, `bdf`, `radau`, `rk45`, `rk23`.
+
+**No run reads this block today** (#493). general-simulator has a fixed integrator and no method choice, and the editor runs it with a fixed step (`--dt`, the analysis's `t_step`), where tolerances do not apply. The format keeps the block so files round-trip, but the editor no longer offers it, and a sheet that carries values here opens with a note that they are ignored.
 
 `method_options` is a free-form bag passed verbatim to the backend; round-trip-stable.
 

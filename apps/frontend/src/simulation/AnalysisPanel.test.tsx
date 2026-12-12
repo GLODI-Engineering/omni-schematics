@@ -1,8 +1,8 @@
 /**
  * FE-148: AnalysisPanel tests — Analyses + Initial Conditions, moved out of
- * SimSettingsPanel (which is now Solver-only) into the toolbar's
- * "Simulation" button. Carries forward FE-50's original acceptance
- * criteria for the analysis type / TRAN / AC fields.
+ * SimSettingsPanel into the toolbar's "Simulation" button. Carries forward
+ * FE-50's acceptance criteria for the analysis type and TRAN fields; AC is no
+ * longer offered (#494).
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -27,24 +27,11 @@ describe("FE-148: AnalysisPanel", () => {
     expect(fStart).toBeNull();
   });
 
-  it("test_ac_shows_frequency_fields: selecting AC shows frequency range fields and hides TRAN time fields", () => {
+  it("offers no AC analysis, which the engine does not run (#494)", () => {
     render(<AnalysisPanel />);
-
-    fireEvent.click(screen.getByRole("radio", { name: /^ac$/i }));
-
-    expect(screen.getByLabelText(/f.?start/i)).toBeTruthy();
-    expect(screen.queryByLabelText(/t.?end/i)).toBeNull();
-  });
-
-  it("test_ac_sweep_is_dropdown: the AC sweep field is a select with DEC/OCT/LIN options, not free text", () => {
-    render(<AnalysisPanel />);
-
-    fireEvent.click(screen.getByRole("radio", { name: /^ac$/i }));
-
-    const sweep = screen.getByLabelText(/sweep/i);
-    expect(sweep.tagName).toBe("SELECT");
-    const optionValues = Array.from(sweep.querySelectorAll("option")).map((o) => o.textContent);
-    expect(optionValues).toEqual(["DEC", "OCT", "LIN"]);
+    expect(screen.queryByRole("radio", { name: "AC" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "DC" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "TRAN" })).toBeTruthy();
   });
 
   it("test_no_default_analysis_dropdown: there is no separate 'Default analysis' selector", () => {

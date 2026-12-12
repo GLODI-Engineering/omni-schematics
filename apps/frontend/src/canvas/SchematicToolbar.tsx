@@ -324,7 +324,7 @@ export function SchematicToolbar({ onAction }: SchematicToolbarProps) {
         <button
           type="button"
           aria-label="Add text annotation"
-          title="Add text annotation / SPICE directive"
+          title="Add a text note to the sheet. A note is never compiled: it does not reach the netlist."
           aria-pressed={annotationTool === "text"}
           className={annotationTool === "text" ? "is-active" : undefined}
           onClick={() => {
