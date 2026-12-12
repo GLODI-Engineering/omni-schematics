@@ -608,6 +608,12 @@ export type RunResult =
       ok: true;
       /** Absolute path of the `.gsim_sim_result` document the host wrote. */
       resultPath: string;
+      /**
+       * The same result beside the sheet, `<sheet>.gsim_sim_result` (#534), when it could be
+       * written there. Absent when the setting is off, the run has no sheet, or the folder
+       * refused the write.
+       */
+      besideResultPath?: string;
       /** Absolute path of the `.gsim_samples` container it points at. */
       samplesPath: string;
       /** Bytes that container occupies, so a reply can be reported without a second read. */

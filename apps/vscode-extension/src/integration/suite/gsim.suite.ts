@@ -575,7 +575,7 @@ suite("Omni Schematics — VS Code integration", () => {
       const compile = stage(/^compile: done, /);
       const progress = stage(/^progress: \d+ %, /);
       const finish = stage(
-        /^finish: .* samples of \d+ signals, result in .*result\.gsim_sim_result/,
+        /^finish: .* samples of \d+ signals, result in .*buck_converter\.gsim_sim_result$/,
       );
       assert.ok(
         start >= 0 && compile > start && progress > compile && finish > progress,
@@ -668,6 +668,60 @@ suite("Omni Schematics — VS Code integration", () => {
       }
       return report;
     }
+
+    /**
+     * #534: the last run's result also sits beside the sheet, as `<sheet>.gsim_sim_result` with
+     * its samples, and the next run replaces it; the history under `.gsim/runs/` keeps both.
+     */
+    test("the result is left beside the sheet, and the next run replaces it (#534)", async () => {
+      const resultPath = path.join(workspaceDir(), "buck_converter.gsim_sim_result");
+      const samplesPath = path.join(workspaceDir(), "buck_converter.gsim_samples");
+      const read = () => JSON.parse(fs.readFileSync(resultPath, "utf8"));
+      assert.ok(fs.existsSync(resultPath), "the result document is beside the sheet");
+      const first = read();
+      assert.equal(first.data.path, "buck_converter.gsim_samples", "it points at its own samples");
+      assert.ok(fs.statSync(samplesPath).size > 10_000, "and the samples are there");
+      assert.ok(first.signals.length > 0);
+
+      const runsDir = path.join(workspaceDir(), ".gsim", "runs");
+      const runsBefore = fs.readdirSync(runsDir).length;
+      const rerun = await api.probe<{ toasts: string[] }>(
+        "schematic",
+        "run",
+        { tEnd: 1e-4, tStep: 1e-7 },
+        120_000,
+      );
+      assert.ok(
+        rerun.toasts.some((toast) => toast.startsWith("Simulation finished")),
+        `the second run finished, got ${JSON.stringify(rerun.toasts)}`,
+      );
+      const second = read();
+      assert.notEqual(second.run.id, first.run.id, "the second run replaced the first");
+      assert.equal(fs.readdirSync(runsDir).length, runsBefore + 1, "the history keeps both runs");
+      const leftovers = fs
+        .readdirSync(workspaceDir())
+        .filter((name) => name.startsWith("buck_converter.") && /\.tmp|~$/.test(name));
+      assert.deepEqual(leftovers, [], "no temporary file is left behind");
+
+      // The file opens in the result viewer and lists its signals.
+      await vscode.commands.executeCommand(
+        "vscode.openWith",
+        vscode.Uri.file(resultPath),
+        "omniSchematics.simResult",
+      );
+      const deadline = Date.now() + 30_000;
+      let simId: string | null = null;
+      while (Date.now() < deadline) {
+        simId = await api
+          .probe<{ simId: string | null }>("results", "waveform", {}, 5_000)
+          .then((report) => report.simId)
+          .catch(() => null);
+        if (simId) break;
+        await sleep(250);
+      }
+      assert.ok(simId, "the result viewer opened the beside-the-sheet result");
+      await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    });
 
     test("the container is plotted, from a fraction of its bytes", async () => {
       // The viewer, where the schematic asked for it to be.

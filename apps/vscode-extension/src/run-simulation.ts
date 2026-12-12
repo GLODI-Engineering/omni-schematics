@@ -48,6 +48,7 @@ import { type StaleAction, checkCodeBlockFreshness } from "./code-block-stalenes
 import { type BuildIo, runCodeBuild } from "./code-build";
 import { type Diagnostic, describeDiagnostic } from "./diagnostic";
 import { type EventLog, emptyEventLog, parseEventLogText, worstSeverity } from "./event-log";
+import { type BesideIo, writeBesideSheet } from "./result-beside-sheet";
 import { buildManifest, serializeManifest } from "./result-manifest";
 import { readMeasurements } from "./run-measurements";
 import { type ProgressPoint, tailProgress } from "./run-progress";
@@ -108,6 +109,13 @@ export interface RunDependencies {
    * saved; see `run-working-directory.ts` for what then happens.
    */
   schematicFolder?: string;
+  /**
+   * The sheet's own file, when its result is also to be left beside it as
+   * `<sheet>.gsim_sim_result` (#534). Absent: only the run's directory is written.
+   */
+  besideSheet?: string;
+  /** The file system calls of the beside-the-sheet write, for a test to refuse. */
+  besideIo?: BesideIo;
   /**
    * What to do about a `cscript` block whose library is older than its source (#235).
    *
@@ -807,9 +815,34 @@ export async function runSimulation(
     ),
   ]);
 
+  // #534: and beside the sheet, where a user looks for it. A folder that refuses the write (read
+  // only, or a sheet opened from somewhere else) costs a warning, not the run: the result above
+  // is complete.
+  let besideResultPath: string | undefined;
+  if (deps.besideSheet !== undefined) {
+    const beside = writeBesideSheet(
+      { sheetPath: deps.besideSheet, runSamplesPath: samplesPath, manifest },
+      deps.besideIo,
+    );
+    if (beside.ok) {
+      besideResultPath = beside.resultPath;
+      onOutput([line("info", `wrote ${beside.resultPath} beside the sheet`, "editor")]);
+    } else {
+      onOutput([
+        line(
+          "warning",
+          `could not write the result beside the sheet in ${path.dirname(deps.besideSheet)}: ` +
+            `${beside.detail}; this run's result is in ${manifestPath}`,
+          "editor",
+        ),
+      ]);
+    }
+  }
+
   return {
     ok: true,
     resultPath: manifestPath,
+    ...(besideResultPath === undefined ? {} : { besideResultPath }),
     samplesPath,
     samplesBytes,
     rows: index.rows,

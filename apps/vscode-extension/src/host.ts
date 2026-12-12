@@ -879,6 +879,13 @@ export class GsimHost implements vscode.Disposable {
           // for, so a sheet saved beside its own `ctrl.py` ran in a directory where `ctrl.py`
           // does not exist.
           schematicFolder: folderOf(request.source)?.fsPath,
+          // #534: the result beside the sheet too, like a SPICE `.raw` beside its deck. Only for a
+          // sheet that is a file on disk; an untitled or virtual one has no folder to write in.
+          ...(settings.get<boolean>("run.resultBesideSheet", true) &&
+          request.source !== undefined &&
+          vscode.Uri.parse(request.source).scheme === "file"
+            ? { besideSheet: vscode.Uri.parse(request.source).fsPath }
+            : {}),
           // What to do about a `cscript` block whose library is older than its `.c` (#235).
           // The default is to refuse, which is why the fallback is spelled here rather than
           // left to `undefined`: a missing setting must not mean "run it anyway".
@@ -985,7 +992,7 @@ export class GsimHost implements vscode.Disposable {
           wallMs,
           rows: result.rows,
           signals: result.signals.length,
-          resultPath: result.resultPath,
+          resultPath: result.besideResultPath ?? result.resultPath,
         }),
       );
       for (const measurement of result.measurements ?? []) {

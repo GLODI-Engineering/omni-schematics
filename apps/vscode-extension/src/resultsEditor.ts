@@ -63,6 +63,9 @@ export class ResultsEditorProvider implements vscode.CustomReadonlyEditorProvide
     this.disposables.push(
       watcher,
       watcher.onDidChange((uri) => void this.reload(uri)),
+      // A run's result beside its sheet is renamed into place (#534), which a file system may
+      // report as a new file rather than a changed one.
+      watcher.onDidCreate((uri) => void this.reload(uri)),
     );
   }
 
