@@ -957,6 +957,28 @@
         "text": "I"
       }
     },
+    "sensor.current": {
+      "label": "Current sensor",
+      "category": "sensor",
+      "description": "A current sensor wired in series: the current flowing from p (+) through the sensor to n (−) leaves as the signal i, in amperes. This is how a branch current leaves a circuit as a signal. Like every circuit read, the signal is one time step old.",
+      "tags": ["sensor", "electrical", "current", "signal", "ammeter", "measure"],
+      "symbol": {
+        "bbox": [40, 40],
+        "shape": "circle",
+        "text": "A"
+      }
+    },
+    "sensor.voltage": {
+      "label": "Voltage sensor",
+      "category": "sensor",
+      "description": "A differential voltage sensor: V(p) − V(n) leaves as the signal v, in volts. It draws no current. Wire n to ground to read a node against ground. Like every circuit read, the signal is one time step old.",
+      "tags": ["sensor", "electrical", "voltage", "signal", "voltmeter", "measure"],
+      "symbol": {
+        "bbox": [40, 40],
+        "shape": "circle",
+        "text": "V"
+      }
+    },
     "source.pwc": {
       "label": "Piecewise-Constant Source",
       "category": "sources",

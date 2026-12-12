@@ -131,6 +131,10 @@ export const DOCUMENT_SITES: Record<string, SiteDeclaration> = {
     form: "undeclared",
     why: "a constant the author writes out for a -D, and §20 lets it be anything: a count of steps and a gain are both legal and only the author knows which was meant",
   },
+  Measurement: {
+    form: "undeclared",
+    why: "a measurement's fields are the engine's, and their forms are published by gsim-core's capabilities().measurements, not by the format: `harmonics` is a whole number, `from` and `to` are real, and the compiler checks each one",
+  },
   StructuredValue: {
     form: "undeclared",
     why: "a table, vector or matrix -- the same reason a catalogue `matrix` says nothing: the shape is declared and the element kind is not",

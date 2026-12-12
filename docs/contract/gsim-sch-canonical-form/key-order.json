@@ -215,6 +215,13 @@
       ],
       "children": {}
     },
+    "Measurement": {
+      "keys": [
+        "name",
+        "type"
+      ],
+      "children": {}
+    },
     "Model": {
       "keys": [
         "id",
@@ -292,13 +299,15 @@
         "analyses",
         "solver",
         "initial_conditions",
-        "output"
+        "output",
+        "measurements"
       ],
       "children": {
         "analyses": "Analysis",
         "solver": "SolverOptions",
         "initial_conditions": "ICEntry",
-        "output": "OutputOptions"
+        "output": "OutputOptions",
+        "measurements": "Measurement"
       }
     },
     "SolverOptions": {

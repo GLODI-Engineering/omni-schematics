@@ -159,7 +159,36 @@ export interface Simulation {
   solver_options?: Record<string, ParamValue>;
   initial_conditions?: Array<Record<string, ParamValue>>;
   output?: Record<string, ParamValue>;
+  measurements?: Measurement[];
 }
+
+/** One simulation.measurements entry: a name, a type, and the engine's own fields for it. */
+export interface Measurement {
+  name: string;
+  type: MeasurementType;
+  [field: string]: number | string;
+}
+
+export type MeasurementType =
+  | "max"
+  | "min"
+  | "max_at"
+  | "min_at"
+  | "pp"
+  | "avg"
+  | "rms"
+  | "integ"
+  | "deriv"
+  | "find"
+  | "when"
+  | "trig_targ"
+  | "freq"
+  | "on_time"
+  | "off_time"
+  | "four"
+  | "err1"
+  | "err2"
+  | "error";
 
 export interface SubsystemPort {
   id: string;

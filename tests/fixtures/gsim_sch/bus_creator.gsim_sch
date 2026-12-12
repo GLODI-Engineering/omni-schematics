@@ -63,7 +63,7 @@
       {
         "id": "bundle",
         "type": "routing.bus_creator",
-        "paradigm": "signal-flow",
+        "paradigm": "routing",
         "domain": "signal",
         "fidelity": "ideal",
         "position": [
@@ -81,7 +81,7 @@
       {
         "id": "taps",
         "type": "routing.bus_selector",
-        "paradigm": "signal-flow",
+        "paradigm": "routing",
         "domain": "signal",
         "fidelity": "ideal",
         "position": [
@@ -146,6 +146,7 @@
         },
         "waypoints": [],
         "pinned": false,
+        "net": null,
         "kind": "signal",
         "label": null
       },
@@ -161,6 +162,7 @@
         },
         "waypoints": [],
         "pinned": false,
+        "net": null,
         "kind": "signal",
         "label": null
       },
@@ -176,6 +178,7 @@
         },
         "waypoints": [],
         "pinned": false,
+        "net": null,
         "kind": "signal",
         "label": null
       },
@@ -191,6 +194,7 @@
         },
         "waypoints": [],
         "pinned": false,
+        "net": null,
         "kind": "signal",
         "label": null
       },
@@ -206,6 +210,7 @@
         },
         "waypoints": [],
         "pinned": false,
+        "net": null,
         "kind": "signal",
         "label": null
       },
@@ -221,6 +226,7 @@
         },
         "waypoints": [],
         "pinned": false,
+        "net": null,
         "kind": "signal",
         "label": null
       }
@@ -260,8 +266,5 @@
         ]
       }
     ]
-  },
-  "metadata": {
-    "description": "bus creator on meas{v,i,p}"
   }
 }

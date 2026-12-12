@@ -541,6 +541,77 @@ export function loadDocument(json) {
 }
 
 /**
+ * A measurement line read back into its entry, as JSON (#265). `producedJson`, when given, is
+ * the list `producedSignals` returned, and every signal the line reads must be in it. Throws
+ * with the `bad-measurement` or `unknown-measured-signal` record compile would give, plus
+ * `fields.column` (1-based, in characters) and `fields.field`.
+ *
+ * **Shared JSON contract** (identical to `gsim-py`'s `measurement_from_text`).
+ * @param {string} line
+ * @param {string | null} [produced_json]
+ * @returns {string}
+ */
+export function measurementFromText(line, produced_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(line, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(produced_json) ? 0 : passStringToWasm0(produced_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.measurementFromText(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * One `simulation.measurements` entry as its line in the engine's syntax (#265):
+ * `Vout_rms type=rms out=V(vout) from=20m to=40m`. Throws with the `bad-measurement` record
+ * compile would give the same entry.
+ *
+ * **Shared JSON contract** (identical to `gsim-py`'s `measurement_to_text`).
+ * @param {string} entry_json
+ * @returns {string}
+ */
+export function measurementToText(entry_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(entry_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.measurementToText(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * Returns a fresh, empty `Model` as JSON. Cannot fail.
  * @param {string} id
  * @param {string} name
@@ -693,6 +764,47 @@ export function portSigs(type_name, params_json) {
             throw e;
         }
         const ret = wasm.portSigs(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * The names a measurement on `modelJson` may read, as a sorted JSON list: the engine's output
+ * columns for the deck it compiles to (#265). The editor's signal picker reads this before any
+ * run. The sheet's own measurements are left out of the compile; any other refusal throws as
+ * `compile` does.
+ *
+ * **Shared JSON contract** (identical to `gsim-py`'s `produced_signals`).
+ * @param {string} model_json
+ * @param {string} target
+ * @returns {string}
+ */
+export function producedSignals(model_json, target) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(model_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(target, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.producedSignals(ptr0, len0, ptr1, len1);
         var ptr3 = ret[0];
         var len3 = ret[1];
         if (ret[3]) {

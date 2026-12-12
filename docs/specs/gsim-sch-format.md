@@ -934,6 +934,34 @@ When a state has both a block-level `ic` entry and a model-level `initial_condit
 
 A model with `simulation = {}` is **not directly runnable** — it is a library model or a subsystem definition. The IR-1 build still succeeds; only the analysis launcher rejects it.
 
+### 13.7 Measurements
+
+`measurements[]` lists the measurements a run makes, in order. Each entry has a `name` and a `type`; its other fields are general-simulator's own, under the engine's names, so an entry is its card written out (gsim-core#264):
+
+```json
+"measurements": [
+  { "name": "Vout_rms", "type": "rms",  "out": "V(n_c1_p)", "from": 0.02, "to": 0.04 },
+  { "name": "Iin",      "type": "four", "out": "I(vac)",    "fundamental": 50, "harmonics": 9 }
+]
+```
+
+compiles to
+
+```
+Vout_rms kind=measure type=rms out=V(n_c1_p) from=0.02 to=0.04
+Iin kind=measure type=four out=I(vac) fundamental=50 harmonics=9
+```
+
+after the circuit, and the run writes each result to its `.log` under the entry's name.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `name` | string | yes | One token: a letter, then letters, digits or `_`. Unique within the list. It is the card's name and the result's key in the `.log`. |
+| `type` | enum | yes | One of `max`, `min`, `max_at`, `min_at`, `pp`, `avg`, `rms`, `integ`, `deriv`, `find`, `when`, `trig_targ`, `freq`, `on_time`, `off_time`, `four`, `err1`, `err2`, `error`. THD is `four`'s `NAME_thd_percent` result. |
+| any other | number or string | per type | A field of the type: a number, a whole number, a signal (`V(<net>)`, `I(<device>)`, or a signal block's output), an occurrence (a positive whole number or `"last"`), or one of a choice. |
+
+The schema checks only this shape. Which fields each type takes, their forms, which are required and which exclude each other are published by gsim-core's `capabilities().measurements`, and the compiler refuses a bad entry as `bad-measurement`, or a signal the deck does not produce as `unknown-measured-signal`, before the engine runs. Values are plain numbers: a measurement does not read sheet parameters or expressions.
+
 ---
 
 ## 14. Fidelity tiers

@@ -916,6 +916,43 @@
       ]
     },
     {
+      "type": "sensor.current",
+      "emits": {
+        "card": "element_and_block",
+        "letter": "V",
+        "kind": "phys2sig"
+      },
+      "node_ports": [
+        "p",
+        "n"
+      ],
+      "unstamped_ports": [],
+      "output_ports": [
+        "i"
+      ],
+      "dynamic_outputs": false,
+      "vector_output": false,
+      "params": []
+    },
+    {
+      "type": "sensor.voltage",
+      "emits": {
+        "card": "block",
+        "kind": "sum"
+      },
+      "node_ports": [],
+      "unstamped_ports": [
+        "p",
+        "n"
+      ],
+      "output_ports": [
+        "v"
+      ],
+      "dynamic_outputs": false,
+      "vector_output": false,
+      "params": []
+    },
+    {
       "type": "passive.transformer",
       "emits": {
         "card": "composite",
@@ -1998,18 +2035,6 @@
           "field": "offset",
           "required": false,
           "form": "scalar"
-        },
-        {
-          "param": "skip",
-          "field": "skip",
-          "required": false,
-          "form": "scalar"
-        },
-        {
-          "param": "delim",
-          "field": "delim",
-          "required": false,
-          "form": "scalar"
         }
       ]
     },
@@ -2906,5 +2931,1038 @@
     "routing.bus_creator",
     "routing.bus_selector",
     "routing.bus_assignment"
+  ],
+  "measurements": [
+    {
+      "at_most_one_of": [],
+      "doc": "The largest value in the window.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [],
+      "results": "NAME = the value",
+      "type": "max"
+    },
+    {
+      "at_most_one_of": [],
+      "doc": "The smallest value in the window.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [],
+      "results": "NAME = the value",
+      "type": "min"
+    },
+    {
+      "at_most_one_of": [],
+      "doc": "The time of the largest value in the window.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [],
+      "results": "NAME = the value",
+      "type": "max_at"
+    },
+    {
+      "at_most_one_of": [],
+      "doc": "The time of the smallest value in the window.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [],
+      "results": "NAME = the value",
+      "type": "min_at"
+    },
+    {
+      "at_most_one_of": [],
+      "doc": "Peak to peak: largest minus smallest value in the window.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [],
+      "results": "NAME = the value",
+      "type": "pp"
+    },
+    {
+      "at_most_one_of": [],
+      "doc": "The time-weighted average over the window.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [],
+      "results": "NAME = the value",
+      "type": "avg"
+    },
+    {
+      "at_most_one_of": [],
+      "doc": "The time-weighted RMS over the window.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [],
+      "results": "NAME = the value",
+      "type": "rms"
+    },
+    {
+      "at_most_one_of": [],
+      "doc": "The integral over the window.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [],
+      "results": "NAME = the value",
+      "type": "integ"
+    },
+    {
+      "at_most_one_of": [
+        [
+          "when_val",
+          "when_ref"
+        ],
+        [
+          "rise",
+          "fall",
+          "cross"
+        ]
+      ],
+      "doc": "The time derivative, at a time or when a signal crosses a threshold.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "The time to read at, in seconds.",
+          "form": "number",
+          "name": "at",
+          "required": false
+        },
+        {
+          "doc": "The signal whose crossing sets the time.",
+          "form": "signal",
+          "name": "when",
+          "required": false
+        },
+        {
+          "doc": "The level `when` crosses.",
+          "form": "number",
+          "name": "when_val",
+          "required": false
+        },
+        {
+          "doc": "A signal `when` crosses.",
+          "form": "signal",
+          "name": "when_ref",
+          "required": false
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
+        },
+        {
+          "doc": "Which rising crossing counts.",
+          "form": "occurrence",
+          "name": "rise",
+          "required": false
+        },
+        {
+          "doc": "Which falling crossing counts.",
+          "form": "occurrence",
+          "name": "fall",
+          "required": false
+        },
+        {
+          "doc": "Which crossing, either way, counts.",
+          "form": "occurrence",
+          "name": "cross",
+          "required": false
+        }
+      ],
+      "needs": [
+        [
+          "when",
+          [
+            "when_val",
+            "when_ref"
+          ]
+        ]
+      ],
+      "one_of": [
+        [
+          "at",
+          "when"
+        ]
+      ],
+      "results": "NAME = the value",
+      "type": "deriv"
+    },
+    {
+      "at_most_one_of": [
+        [
+          "when_val",
+          "when_ref"
+        ],
+        [
+          "rise",
+          "fall",
+          "cross"
+        ]
+      ],
+      "doc": "The value, at a time or when a signal crosses a threshold.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "The time to read at, in seconds.",
+          "form": "number",
+          "name": "at",
+          "required": false
+        },
+        {
+          "doc": "The signal whose crossing sets the time.",
+          "form": "signal",
+          "name": "when",
+          "required": false
+        },
+        {
+          "doc": "The level `when` crosses.",
+          "form": "number",
+          "name": "when_val",
+          "required": false
+        },
+        {
+          "doc": "A signal `when` crosses.",
+          "form": "signal",
+          "name": "when_ref",
+          "required": false
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
+        },
+        {
+          "doc": "Which rising crossing counts.",
+          "form": "occurrence",
+          "name": "rise",
+          "required": false
+        },
+        {
+          "doc": "Which falling crossing counts.",
+          "form": "occurrence",
+          "name": "fall",
+          "required": false
+        },
+        {
+          "doc": "Which crossing, either way, counts.",
+          "form": "occurrence",
+          "name": "cross",
+          "required": false
+        }
+      ],
+      "needs": [
+        [
+          "when",
+          [
+            "when_val",
+            "when_ref"
+          ]
+        ]
+      ],
+      "one_of": [
+        [
+          "at",
+          "when"
+        ]
+      ],
+      "results": "NAME = the value",
+      "type": "find"
+    },
+    {
+      "at_most_one_of": [
+        [
+          "rise",
+          "fall",
+          "cross"
+        ]
+      ],
+      "doc": "The time at which the signal crosses a level or another signal.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "The level crossed.",
+          "form": "number",
+          "name": "when_val",
+          "required": false
+        },
+        {
+          "doc": "A signal crossed.",
+          "form": "signal",
+          "name": "when_ref",
+          "required": false
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
+        },
+        {
+          "doc": "Which rising crossing counts.",
+          "form": "occurrence",
+          "name": "rise",
+          "required": false
+        },
+        {
+          "doc": "Which falling crossing counts.",
+          "form": "occurrence",
+          "name": "fall",
+          "required": false
+        },
+        {
+          "doc": "Which crossing, either way, counts.",
+          "form": "occurrence",
+          "name": "cross",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [
+        [
+          "when_val",
+          "when_ref"
+        ]
+      ],
+      "results": "NAME = the time, in seconds",
+      "type": "when"
+    },
+    {
+      "at_most_one_of": [
+        [
+          "trig_val",
+          "trig_ref",
+          "trig_frac_max"
+        ],
+        [
+          "trig_rise",
+          "trig_fall",
+          "trig_cross"
+        ],
+        [
+          "targ_val",
+          "targ_ref",
+          "targ_frac_max"
+        ],
+        [
+          "targ_rise",
+          "targ_fall",
+          "targ_cross"
+        ]
+      ],
+      "doc": "The time from a trigger event to a target event: a rise time, a delay.",
+      "fields": [
+        {
+          "doc": "The trigger as a fixed time, in seconds.",
+          "form": "number",
+          "name": "trig_at",
+          "required": false
+        },
+        {
+          "doc": "The signal whose crossing is the trigger.",
+          "form": "signal",
+          "name": "trig_var",
+          "required": false
+        },
+        {
+          "doc": "The level `trig_var` crosses.",
+          "form": "number",
+          "name": "trig_val",
+          "required": false
+        },
+        {
+          "doc": "A signal `trig_var` crosses.",
+          "form": "signal",
+          "name": "trig_ref",
+          "required": false
+        },
+        {
+          "doc": "The level as a fraction of `trig_var`'s maximum, 0.1 for 10 %.",
+          "form": "number",
+          "name": "trig_frac_max",
+          "required": false
+        },
+        {
+          "doc": "Start of the trigger window, in seconds.",
+          "form": "number",
+          "name": "trig_from",
+          "required": false
+        },
+        {
+          "doc": "End of the trigger window, in seconds.",
+          "form": "number",
+          "name": "trig_to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the trigger window, in seconds.",
+          "form": "number",
+          "name": "trig_td",
+          "required": false
+        },
+        {
+          "doc": "Which rising crossing triggers.",
+          "form": "occurrence",
+          "name": "trig_rise",
+          "required": false
+        },
+        {
+          "doc": "Which falling crossing triggers.",
+          "form": "occurrence",
+          "name": "trig_fall",
+          "required": false
+        },
+        {
+          "doc": "Which crossing, either way, triggers.",
+          "form": "occurrence",
+          "name": "trig_cross",
+          "required": false
+        },
+        {
+          "doc": "The target as a fixed time, in seconds.",
+          "form": "number",
+          "name": "targ_at",
+          "required": false
+        },
+        {
+          "doc": "The signal whose crossing is the target.",
+          "form": "signal",
+          "name": "targ_var",
+          "required": false
+        },
+        {
+          "doc": "The level `targ_var` crosses.",
+          "form": "number",
+          "name": "targ_val",
+          "required": false
+        },
+        {
+          "doc": "A signal `targ_var` crosses.",
+          "form": "signal",
+          "name": "targ_ref",
+          "required": false
+        },
+        {
+          "doc": "The level as a fraction of `targ_var`'s maximum, 0.9 for 90 %.",
+          "form": "number",
+          "name": "targ_frac_max",
+          "required": false
+        },
+        {
+          "doc": "Start of the target window, in seconds.",
+          "form": "number",
+          "name": "targ_from",
+          "required": false
+        },
+        {
+          "doc": "End of the target window, in seconds.",
+          "form": "number",
+          "name": "targ_to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the target window, in seconds.",
+          "form": "number",
+          "name": "targ_td",
+          "required": false
+        },
+        {
+          "doc": "Which rising crossing is the target.",
+          "form": "occurrence",
+          "name": "targ_rise",
+          "required": false
+        },
+        {
+          "doc": "Which falling crossing is the target.",
+          "form": "occurrence",
+          "name": "targ_fall",
+          "required": false
+        },
+        {
+          "doc": "Which crossing, either way, is the target.",
+          "form": "occurrence",
+          "name": "targ_cross",
+          "required": false
+        }
+      ],
+      "needs": [
+        [
+          "trig_var",
+          [
+            "trig_val",
+            "trig_ref",
+            "trig_frac_max"
+          ]
+        ],
+        [
+          "targ_var",
+          [
+            "targ_val",
+            "targ_ref",
+            "targ_frac_max"
+          ]
+        ]
+      ],
+      "one_of": [
+        [
+          "trig_at",
+          "trig_var"
+        ],
+        [
+          "targ_at",
+          "targ_var"
+        ]
+      ],
+      "results": "NAME = target time minus trigger time, in seconds",
+      "type": "trig_targ"
+    },
+    {
+      "at_most_one_of": [],
+      "doc": "The switching frequency, in hertz.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "The level above which the signal is on.",
+          "form": "number",
+          "name": "on",
+          "required": true
+        },
+        {
+          "doc": "The level below which the signal is off.",
+          "form": "number",
+          "name": "off",
+          "required": true
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [],
+      "results": "NAME = the value",
+      "type": "freq"
+    },
+    {
+      "at_most_one_of": [],
+      "doc": "The average time on per cycle, in seconds.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "The level above which the signal is on.",
+          "form": "number",
+          "name": "on",
+          "required": true
+        },
+        {
+          "doc": "The level below which the signal is off.",
+          "form": "number",
+          "name": "off",
+          "required": true
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [],
+      "results": "NAME = the value",
+      "type": "on_time"
+    },
+    {
+      "at_most_one_of": [],
+      "doc": "The average time off per cycle, in seconds.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "The level above which the signal is on.",
+          "form": "number",
+          "name": "on",
+          "required": true
+        },
+        {
+          "doc": "The level below which the signal is off.",
+          "form": "number",
+          "name": "off",
+          "required": true
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [],
+      "results": "NAME = the value",
+      "type": "off_time"
+    },
+    {
+      "at_most_one_of": [],
+      "doc": "Fourier analysis at a fundamental frequency: each harmonic's magnitude and phase, and the THD.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "The fundamental frequency, in hertz.",
+          "form": "number",
+          "name": "fundamental",
+          "required": true
+        },
+        {
+          "doc": "How many terms, the DC term included: 5 gives DC and harmonics 1 to 4.",
+          "form": "integer",
+          "name": "harmonics",
+          "required": true
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [],
+      "results": "NAME_dc; NAME_h<k>_mag and NAME_h<k>_phase_deg for k = 1 to harmonics - 1; NAME_thd_percent when harmonics is 3 or more",
+      "type": "four"
+    },
+    {
+      "at_most_one_of": [],
+      "doc": "The mean relative error of the signal against a reference.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "The reference signal.",
+          "form": "signal",
+          "name": "ref",
+          "required": true
+        },
+        {
+          "doc": "Floor of the denominator, so a reference near 0 does not divide by 0.",
+          "form": "number",
+          "name": "minval",
+          "required": false
+        },
+        {
+          "doc": "Ignore samples whose |reference| is below this.",
+          "form": "number",
+          "name": "ymin",
+          "required": false
+        },
+        {
+          "doc": "Ignore samples whose |reference| is above this.",
+          "form": "number",
+          "name": "ymax",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [],
+      "results": "NAME = the value",
+      "type": "err1"
+    },
+    {
+      "at_most_one_of": [],
+      "doc": "The RMS relative error of the signal against a reference.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "The reference signal.",
+          "form": "signal",
+          "name": "ref",
+          "required": true
+        },
+        {
+          "doc": "Floor of the denominator, so a reference near 0 does not divide by 0.",
+          "form": "number",
+          "name": "minval",
+          "required": false
+        },
+        {
+          "doc": "Ignore samples whose |reference| is below this.",
+          "form": "number",
+          "name": "ymin",
+          "required": false
+        },
+        {
+          "doc": "Ignore samples whose |reference| is above this.",
+          "form": "number",
+          "name": "ymax",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [],
+      "results": "NAME = the value",
+      "type": "err2"
+    },
+    {
+      "at_most_one_of": [],
+      "doc": "A norm of the difference between the signal and a reference.",
+      "fields": [
+        {
+          "doc": "The signal measured.",
+          "form": "signal",
+          "name": "out",
+          "required": true
+        },
+        {
+          "doc": "The reference signal.",
+          "form": "signal",
+          "name": "ref",
+          "required": true
+        },
+        {
+          "choices": [
+            "l1",
+            "l2",
+            "infnorm"
+          ],
+          "doc": "Which norm; l2 when left out.",
+          "form": "choice",
+          "name": "norm",
+          "required": false
+        }
+      ],
+      "needs": [],
+      "one_of": [],
+      "results": "NAME = the value",
+      "type": "error"
+    }
   ]
 }

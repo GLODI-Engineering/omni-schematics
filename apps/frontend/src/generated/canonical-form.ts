@@ -219,6 +219,13 @@ export const CANONICAL_OBJECTS: Readonly<Record<string, CanonicalObject>> = {
     ],
     "children": {}
   },
+  "Measurement": {
+    "keys": [
+      "name",
+      "type"
+    ],
+    "children": {}
+  },
   "Model": {
     "keys": [
       "id",
@@ -296,13 +303,15 @@ export const CANONICAL_OBJECTS: Readonly<Record<string, CanonicalObject>> = {
       "analyses",
       "solver",
       "initial_conditions",
-      "output"
+      "output",
+      "measurements"
     ],
     "children": {
       "analyses": "Analysis",
       "solver": "SolverOptions",
       "initial_conditions": "ICEntry",
-      "output": "OutputOptions"
+      "output": "OutputOptions",
+      "measurements": "Measurement"
     }
   },
   "SolverOptions": {
