@@ -62,7 +62,14 @@ function namedByItsDocument(block: Found): boolean {
     Block,
     "type" | "paradigm"
   >;
-  return isSubcktInstance(asBlock) || block.type === SUBCKT_BOUNDARY_TYPE;
+  // A junction dot is the editor's own block: its wire tap inserts one where a wire is tapped
+  // (`canvas/wire-tap.ts`), the engine compiles it, and it has no catalogue entry to draw from.
+  // The textbook gallery (#536) is drawn with them.
+  return (
+    isSubcktInstance(asBlock) ||
+    block.type === SUBCKT_BOUNDARY_TYPE ||
+    block.type === "routing.junction"
+  );
 }
 
 describe("#477: every fixture names block types the catalogue has", () => {

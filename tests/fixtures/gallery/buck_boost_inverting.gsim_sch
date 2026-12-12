@@ -1,0 +1,841 @@
+{
+  "schema_version": 2,
+  "model": {
+    "id": "buck_boost_converter",
+    "name": "Buck-boost converter (inverting)",
+    "grid": 20,
+    "params": [],
+    "blocks": [
+      {
+        "id": "vin",
+        "type": "source.voltage.dc",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          60,
+          280
+        ],
+        "rotation": 90,
+        "mirror": "none",
+        "params": {
+          "V": 12.0
+        },
+        "ic": {}
+      },
+      {
+        "id": "sw",
+        "type": "ideal.switch",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          460,
+          40
+        ],
+        "rotation": 270,
+        "mirror": "none",
+        "params": {
+          "body_g_breakdown": 0.0,
+          "body_g_off": 1e-9,
+          "body_g_on": 5.0,
+          "body_v_breakdown": -100.0,
+          "body_v_f": 0.6,
+          "r_on": 0.01,
+          "v_gs_th": 0.5
+        },
+        "ic": {}
+      },
+      {
+        "id": "gate_drive",
+        "type": "source.voltage.signal",
+        "paradigm": "converter",
+        "domain": "mixed",
+        "fidelity": "ideal",
+        "position": [
+          480,
+          240
+        ],
+        "rotation": 90,
+        "mirror": "x",
+        "params": {},
+        "ic": {}
+      },
+      {
+        "id": "gate",
+        "type": "source.pulsewave",
+        "paradigm": "signal-flow",
+        "domain": "signal",
+        "fidelity": "ideal",
+        "position": [
+          280,
+          240
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "per": 0.00001,
+          "pw": 0.000005,
+          "td": 0.0,
+          "tf": 1.0000000000000001e-7,
+          "tr": 1.0000000000000001e-7,
+          "v1": 0.0,
+          "v2": 5.0
+        },
+        "ic": {},
+        "label": "PWM"
+      },
+      {
+        "id": "l1",
+        "type": "passive.inductor",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          600,
+          420
+        ],
+        "rotation": 90,
+        "mirror": "none",
+        "params": {
+          "IC": 0.0,
+          "L": 0.0001
+        },
+        "ic": {}
+      },
+      {
+        "id": "dout",
+        "type": "ideal.diode",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          760,
+          60
+        ],
+        "rotation": 180,
+        "mirror": "none",
+        "params": {
+          "g_breakdown": 0.0,
+          "g_off": 1e-9,
+          "g_on": 5.0,
+          "v_breakdown": -100.0,
+          "v_f": 0.6
+        },
+        "ic": {}
+      },
+      {
+        "id": "cout",
+        "type": "passive.capacitor",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          880,
+          280
+        ],
+        "rotation": 270,
+        "mirror": "none",
+        "params": {
+          "C": 0.00022,
+          "IC": 0.0
+        },
+        "ic": {}
+      },
+      {
+        "id": "rload",
+        "type": "passive.resistor",
+        "paradigm": "physical-network",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          1020,
+          280
+        ],
+        "rotation": 270,
+        "mirror": "none",
+        "params": {
+          "R": 10.0
+        },
+        "ic": {}
+      },
+      {
+        "id": "gnd",
+        "type": "routing.ground",
+        "paradigm": "routing",
+        "domain": "physical-electrical",
+        "fidelity": "ideal",
+        "position": [
+          60,
+          660
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {}
+      },
+      {
+        "id": "j1",
+        "type": "routing.junction",
+        "paradigm": "routing",
+        "domain": "physical-electrical",
+        "fidelity": "n_a",
+        "position": [
+          640,
+          100
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {}
+      },
+      {
+        "id": "j2",
+        "type": "routing.junction",
+        "paradigm": "routing",
+        "domain": "physical-electrical",
+        "fidelity": "n_a",
+        "position": [
+          640,
+          360
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {}
+      },
+      {
+        "id": "j3",
+        "type": "routing.junction",
+        "paradigm": "routing",
+        "domain": "physical-electrical",
+        "fidelity": "n_a",
+        "position": [
+          520,
+          360
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {}
+      },
+      {
+        "id": "j4",
+        "type": "routing.junction",
+        "paradigm": "routing",
+        "domain": "physical-electrical",
+        "fidelity": "n_a",
+        "position": [
+          920,
+          100
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {}
+      },
+      {
+        "id": "j5",
+        "type": "routing.junction",
+        "paradigm": "routing",
+        "domain": "physical-electrical",
+        "fidelity": "n_a",
+        "position": [
+          1060,
+          100
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {}
+      },
+      {
+        "id": "j6",
+        "type": "routing.junction",
+        "paradigm": "routing",
+        "domain": "physical-electrical",
+        "fidelity": "n_a",
+        "position": [
+          100,
+          600
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {}
+      },
+      {
+        "id": "j7",
+        "type": "routing.junction",
+        "paradigm": "routing",
+        "domain": "physical-electrical",
+        "fidelity": "n_a",
+        "position": [
+          640,
+          600
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {}
+      },
+      {
+        "id": "j8",
+        "type": "routing.junction",
+        "paradigm": "routing",
+        "domain": "physical-electrical",
+        "fidelity": "n_a",
+        "position": [
+          920,
+          600
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {}
+      },
+      {
+        "id": "j9",
+        "type": "routing.junction",
+        "paradigm": "routing",
+        "domain": "physical-electrical",
+        "fidelity": "n_a",
+        "position": [
+          1060,
+          600
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {},
+        "ic": {}
+      }
+    ],
+    "wires": [
+      {
+        "id": "wire1",
+        "from": {
+          "block": "vin",
+          "port": "p"
+        },
+        "to": {
+          "block": "sw",
+          "port": "d"
+        },
+        "waypoints": [
+          [
+            100,
+            100
+          ]
+        ],
+        "pinned": false,
+        "net": "vin",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire2",
+        "from": {
+          "block": "sw",
+          "port": "s"
+        },
+        "to": {
+          "block": "j1",
+          "port": "node"
+        },
+        "waypoints": [
+          [
+            640,
+            100
+          ],
+          [
+            640,
+            100
+          ]
+        ],
+        "pinned": true,
+        "net": "sw",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire3",
+        "from": {
+          "block": "j1",
+          "port": "node"
+        },
+        "to": {
+          "block": "dout",
+          "port": "k"
+        },
+        "waypoints": [
+          [
+            640,
+            100
+          ],
+          [
+            640,
+            100
+          ]
+        ],
+        "pinned": true,
+        "net": "sw",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire4",
+        "from": {
+          "block": "j1",
+          "port": "node"
+        },
+        "to": {
+          "block": "j2",
+          "port": "node"
+        },
+        "waypoints": [
+          [
+            640,
+            100
+          ],
+          [
+            640,
+            100
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ]
+        ],
+        "pinned": true,
+        "net": "sw",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire5",
+        "from": {
+          "block": "j2",
+          "port": "node"
+        },
+        "to": {
+          "block": "l1",
+          "port": "p"
+        },
+        "waypoints": [
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ]
+        ],
+        "pinned": true,
+        "net": "sw",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire6",
+        "from": {
+          "block": "gate",
+          "port": "out"
+        },
+        "to": {
+          "block": "gate_drive",
+          "port": "u"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": null,
+        "kind": "signal"
+      },
+      {
+        "id": "wire7",
+        "from": {
+          "block": "gate_drive",
+          "port": "p"
+        },
+        "to": {
+          "block": "sw",
+          "port": "g"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": "g_sw",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire8",
+        "from": {
+          "block": "gate_drive",
+          "port": "n"
+        },
+        "to": {
+          "block": "j3",
+          "port": "node"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": "sw",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire9",
+        "from": {
+          "block": "j3",
+          "port": "node"
+        },
+        "to": {
+          "block": "j2",
+          "port": "node"
+        },
+        "waypoints": [
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ]
+        ],
+        "pinned": true,
+        "net": "sw",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire10",
+        "from": {
+          "block": "dout",
+          "port": "a"
+        },
+        "to": {
+          "block": "j4",
+          "port": "node"
+        },
+        "waypoints": [
+          [
+            920,
+            100
+          ],
+          [
+            920,
+            100
+          ]
+        ],
+        "pinned": true,
+        "net": "vout",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire11",
+        "from": {
+          "block": "j4",
+          "port": "node"
+        },
+        "to": {
+          "block": "cout",
+          "port": "n"
+        },
+        "waypoints": [
+          [
+            920,
+            100
+          ],
+          [
+            920,
+            100
+          ]
+        ],
+        "pinned": true,
+        "net": "vout",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire12",
+        "from": {
+          "block": "j4",
+          "port": "node"
+        },
+        "to": {
+          "block": "j5",
+          "port": "node"
+        },
+        "waypoints": [
+          [
+            920,
+            100
+          ],
+          [
+            920,
+            100
+          ]
+        ],
+        "pinned": true,
+        "net": "vout",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire13",
+        "from": {
+          "block": "j5",
+          "port": "node"
+        },
+        "to": {
+          "block": "rload",
+          "port": "n"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": "vout",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire14",
+        "from": {
+          "block": "vin",
+          "port": "n"
+        },
+        "to": {
+          "block": "j6",
+          "port": "node"
+        },
+        "waypoints": [
+          [
+            100,
+            600
+          ],
+          [
+            100,
+            600
+          ]
+        ],
+        "pinned": true,
+        "net": "gnd",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire15",
+        "from": {
+          "block": "j6",
+          "port": "node"
+        },
+        "to": {
+          "block": "gnd",
+          "port": "gnd"
+        },
+        "waypoints": [
+          [
+            100,
+            600
+          ],
+          [
+            100,
+            600
+          ]
+        ],
+        "pinned": true,
+        "net": "gnd",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire16",
+        "from": {
+          "block": "j6",
+          "port": "node"
+        },
+        "to": {
+          "block": "j7",
+          "port": "node"
+        },
+        "waypoints": [
+          [
+            100,
+            600
+          ],
+          [
+            100,
+            600
+          ],
+          [
+            640,
+            600
+          ],
+          [
+            640,
+            600
+          ]
+        ],
+        "pinned": true,
+        "net": "gnd",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire17",
+        "from": {
+          "block": "l1",
+          "port": "n"
+        },
+        "to": {
+          "block": "j7",
+          "port": "node"
+        },
+        "waypoints": [
+          [
+            640,
+            600
+          ],
+          [
+            640,
+            600
+          ]
+        ],
+        "pinned": true,
+        "net": "gnd",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire18",
+        "from": {
+          "block": "j7",
+          "port": "node"
+        },
+        "to": {
+          "block": "j8",
+          "port": "node"
+        },
+        "waypoints": [
+          [
+            640,
+            600
+          ],
+          [
+            640,
+            600
+          ],
+          [
+            920,
+            600
+          ],
+          [
+            920,
+            600
+          ]
+        ],
+        "pinned": true,
+        "net": "gnd",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire19",
+        "from": {
+          "block": "cout",
+          "port": "p"
+        },
+        "to": {
+          "block": "j8",
+          "port": "node"
+        },
+        "waypoints": [
+          [
+            920,
+            600
+          ],
+          [
+            920,
+            600
+          ]
+        ],
+        "pinned": true,
+        "net": "gnd",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire20",
+        "from": {
+          "block": "j8",
+          "port": "node"
+        },
+        "to": {
+          "block": "j9",
+          "port": "node"
+        },
+        "waypoints": [
+          [
+            920,
+            600
+          ],
+          [
+            920,
+            600
+          ]
+        ],
+        "pinned": true,
+        "net": "gnd",
+        "kind": "physical-electrical"
+      },
+      {
+        "id": "wire21",
+        "from": {
+          "block": "j9",
+          "port": "node"
+        },
+        "to": {
+          "block": "rload",
+          "port": "p"
+        },
+        "waypoints": [],
+        "pinned": false,
+        "net": "gnd",
+        "kind": "physical-electrical"
+      }
+    ],
+    "lines": [],
+    "nets": [],
+    "simulation": {
+      "default_analysis": "tran",
+      "analyses": [
+        {
+          "id": "tran",
+          "type": "TRAN",
+          "t_start": 0.0,
+          "t_end": 0.02,
+          "t_step": 1e-7
+        }
+      ],
+      "measurements": [
+        {
+          "name": "vout_avg",
+          "type": "avg",
+          "from": 0.018,
+          "out": "V(vout)",
+          "to": 0.02
+        },
+        {
+          "name": "vout_pp",
+          "type": "pp",
+          "from": 0.018,
+          "out": "V(vout)",
+          "to": 0.02
+        },
+        {
+          "name": "iin_avg",
+          "type": "avg",
+          "from": 0.018,
+          "out": "I(vin)",
+          "to": 0.02
+        },
+        {
+          "name": "il_rms",
+          "type": "rms",
+          "from": 0.018,
+          "out": "I(l1)",
+          "to": 0.02
+        }
+      ]
+    },
+    "metadata": {},
+    "subckt_defs": []
+  }
+}
