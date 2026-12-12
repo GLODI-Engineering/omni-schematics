@@ -100,6 +100,8 @@ export interface UiStoreState {
   setPan: (pan: { x: number; y: number }) => void;
   togglePrimarySideBar: () => void;
   toggleSecondarySideBar: () => void;
+  /** Show the Inspector rail, leaving it open if it already is (#496). */
+  showSecondarySideBar: () => void;
   toggleBottomPanel: () => void;
   focusActivity: (id: ActivityId) => void;
   focusBottomTab: (id: BottomTabId) => void;
@@ -294,6 +296,9 @@ export const useUiStore = create<UiStoreState>((set) => ({
   },
   toggleSecondarySideBar: () => {
     set((state) => ({ secondarySideBarVisible: !state.secondarySideBarVisible }));
+  },
+  showSecondarySideBar: () => {
+    set({ secondarySideBarVisible: true });
   },
   toggleBottomPanel: () => {
     set((state) => ({ bottomPanelVisible: !state.bottomPanelVisible }));

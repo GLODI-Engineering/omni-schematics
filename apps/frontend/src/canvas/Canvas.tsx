@@ -24,7 +24,7 @@ import { ProbeAssignModal, isProbeBlockType } from "../waveform/ProbeAssignModal
 import { AnnotationLayer } from "./AnnotationLayer";
 import { Breadcrumb } from "./Breadcrumb";
 import { CanvasOverlay, ProbeOverlay } from "./CanvasOverlay";
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 import { type FlowBlockData, deriveFlowEdges, deriveFlowNodes } from "./derive-flow-state";
 import { resolveDroppedBlock, screenToModelCoords, setActiveDragBlock } from "./dnd";
 import WireEdge from "./edges/WireEdge";
@@ -1081,6 +1081,35 @@ function CanvasSurface() {
     ? (blocks.find((block) => block.id === contextMenu.blockId) ?? null)
     : null;
   const contextTiers = contextBlock ? listTiers(contextBlock.type) : [];
+  // #496: every block gets "Parameters…", because a code block's double-click opens its source
+  // file and so never reached the dialog. A code block also gets its source and its build step,
+  // which otherwise lived only behind F8 in the Inspector.
+  const contextItems: ContextMenuItem[] = contextBlock
+    ? [
+        {
+          label: "Parameters…",
+          onSelect: () => useUiStore.getState().openParamPanel(contextBlock.id),
+        },
+        ...(isScriptedBlockType(contextBlock.type)
+          ? [
+              { label: "Open source", onSelect: () => void openBlockSource(contextBlock) },
+              {
+                label: "Build settings…",
+                onSelect: () => {
+                  setSelection([contextBlock.id]);
+                  useUiStore.getState().showSecondarySideBar();
+                  // The Inspector mounts on the next frame; bring its Source section into view.
+                  requestAnimationFrame(() => {
+                    globalThis.document
+                      .querySelector('[data-testid="code-block-source"]')
+                      ?.scrollIntoView({ block: "nearest" });
+                  });
+                },
+              },
+            ]
+          : []),
+      ]
+    : [];
 
   // catalog is still subscribed for the resolvePort used in onContextMenu path
   void catalog;
@@ -1301,6 +1330,7 @@ function CanvasSurface() {
       </ReactFlow>
       <ContextMenu
         open={Boolean(contextMenu && contextBlock)}
+        items={contextItems}
         x={contextMenu?.x ?? 0}
         y={contextMenu?.y ?? 0}
         tiers={contextTiers}

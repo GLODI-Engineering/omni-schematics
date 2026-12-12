@@ -133,7 +133,15 @@ export function CodeBlockSource({
       {isCscript && steps.length === 0 && (
         <p className="inspector-note" data-testid="no-build-plan">
           This sheet has no build steps, so nothing here compiles this block's library. Its{" "}
-          <code>lib</code> has to name one that already exists.
+          <code>lib</code> has to name one that already exists.{" "}
+          {/* #496: the way to change that, one click away instead of behind Ctrl+B. */}
+          <button
+            type="button"
+            className="inspector-link"
+            onClick={() => globalThis.dispatchEvent(new CustomEvent("gensim:open-build-plan"))}
+          >
+            Open the Build Plan
+          </button>
         </p>
       )}
 

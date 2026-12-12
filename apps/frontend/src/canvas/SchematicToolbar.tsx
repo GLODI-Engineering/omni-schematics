@@ -85,6 +85,30 @@ const FlipHIcon = () => (
   </Icon>
 );
 
+const WrenchIcon = () => (
+  <Icon>
+    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+  </Icon>
+);
+
+const SlidersIcon = () => (
+  <Icon>
+    <line x1="4" x2="20" y1="6" y2="6" />
+    <line x1="4" x2="20" y1="12" y2="12" />
+    <line x1="4" x2="20" y1="18" y2="18" />
+    <circle cx="9" cy="6" r="2" />
+    <circle cx="15" cy="12" r="2" />
+    <circle cx="7" cy="18" r="2" />
+  </Icon>
+);
+
+const PanelRightIcon = () => (
+  <Icon>
+    <rect width="18" height="18" x="3" y="3" rx="2" />
+    <line x1="15" x2="15" y1="3" y2="21" />
+  </Icon>
+);
+
 const PaletteIcon = () => (
   <Icon>
     <path d="M12 22a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h2a2 2 0 0 0 2-2 2 2 0 0 0-2-2h-6a4 4 0 0 1-4-4 8 8 0 0 1 8-8 9 9 0 0 1 9 9c0 4.5-3.5 8-8 8Z" />
@@ -235,10 +259,49 @@ export interface SchematicToolbarProps {
 export function SchematicToolbar({ onAction }: SchematicToolbarProps) {
   const canvasTool = useUiStore((state) => state.canvasTool);
   const annotationTool = useUiStore((state) => state.annotationTool);
+  const inspectorVisible = useUiStore((state) => state.secondarySideBarVisible);
   const [wireColorsOpen, setWireColorsOpen] = useState(false);
 
   return (
     <>
+      {/* ── Sheet settings (#496) ── These three were reachable only by Ctrl+B (which VS Code
+          also binds to its sidebar), the command palette and F8, with nothing on screen to say
+          they exist. First in the row, so a narrow window moves the zoom and
+          clipboard buttons behind the overflow menu before these. */}
+      <Btn
+        title={tip(
+          "Open the Build Plan: the steps that compile the sheet's C Script blocks",
+          "simulate.build",
+        )}
+        label="Build Plan"
+        showLabel
+        onClick={() => onAction("simulate.build")}
+      >
+        <WrenchIcon />
+      </Btn>
+      <Btn
+        title="Open the Model Parameters (.PARAM): the names every {expression} on the sheet refers to"
+        label="Parameters"
+        showLabel
+        onClick={() => onAction("simulate.params")}
+      >
+        <SlidersIcon />
+      </Btn>
+      <Btn
+        title={tip(
+          "Show or hide the Inspector: the selected block's fields, source and build step",
+          "shell.toggle-secondary",
+        )}
+        label="Inspector"
+        showLabel
+        active={inspectorVisible}
+        onClick={() => onAction("inspector.toggle")}
+      >
+        <PanelRightIcon />
+      </Btn>
+
+      <Sep />
+
       {/* ── Zoom ── */}
       <Btn title="Zoom In  +" label="Zoom In" onClick={() => onAction("view.zoom-in")}>
         <ZoomInIcon />
