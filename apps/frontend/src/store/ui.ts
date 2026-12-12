@@ -9,6 +9,11 @@ export type ActivityId = "core.explorer" | "core.search" | "core.library" | "cor
 // registered for it" is something a test can actually ask. As a bare type union it was not.
 export const BOTTOM_TAB_IDS = ["core.output", "core.problems"] as const;
 export type BottomTabId = (typeof BOTTOM_TAB_IDS)[number];
+export interface SimulationDialogState {
+  tab: "analyses" | "ic" | "measurements";
+  /** A measurement and field to draw flagged, from a refused run (#539). */
+  flag: { measurement: string; field?: string } | null;
+}
 export type AnnotationTool = "text" | "polyline" | "rectangle" | "ellipse";
 export type CanvasTool = "select" | "wire" | "annotate" | "pan" | "label";
 
@@ -65,6 +70,12 @@ export interface UiStoreState {
   secondarySideBarVisible: boolean;
   bottomPanelVisible: boolean;
   /**
+   * The Simulation dialog, when open (#539): which tab, and the measurement a refused run named,
+   * drawn flagged. In the store rather than the toolbar's state so a refusal's "Open
+   * Measurements" button can open it.
+   */
+  simulationDialog: SimulationDialogState | null;
+  /**
    * Whether the bottom panel offers its own Problems tab (#409). Inside VS Code the
    * `omniSchematics.problems.showEditorTab` setting decides; the browser harness always shows
    * it, as it is the only Problems view there. Hidden, the tab is gone rather than empty, so
@@ -103,6 +114,8 @@ export interface UiStoreState {
   /** Show the Inspector rail, leaving it open if it already is (#496). */
   showSecondarySideBar: () => void;
   toggleBottomPanel: () => void;
+  openSimulationDialog: (state?: Partial<SimulationDialogState>) => void;
+  closeSimulationDialog: () => void;
   focusActivity: (id: ActivityId) => void;
   focusBottomTab: (id: BottomTabId) => void;
   setPrimarySideBarWidth: (width: number) => void;
@@ -150,6 +163,7 @@ export const useUiStore = create<UiStoreState>((set) => ({
   primarySideBarVisible: true,
   secondarySideBarVisible: false,
   bottomPanelVisible: false,
+  simulationDialog: null,
   problemsTabShown: true,
   setProblemsTabShown: (shown) => {
     set((state) => ({
@@ -300,6 +314,9 @@ export const useUiStore = create<UiStoreState>((set) => ({
   showSecondarySideBar: () => {
     set({ secondarySideBarVisible: true });
   },
+  openSimulationDialog: (state = {}) =>
+    set({ simulationDialog: { tab: state.tab ?? "analyses", flag: state.flag ?? null } }),
+  closeSimulationDialog: () => set({ simulationDialog: null }),
   toggleBottomPanel: () => {
     set((state) => ({ bottomPanelVisible: !state.bottomPanelVisible }));
   },

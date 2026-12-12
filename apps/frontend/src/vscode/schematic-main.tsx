@@ -1,3 +1,5 @@
+import React from "react";
+import ReactDOM from "react-dom/client";
 /**
  * Entry point for the schematic webview hosted by the VS Code Custom Editor
  * Provider (`omniSchematics.schematic`, registered for `*.gsim_sch`).
@@ -7,8 +9,7 @@
  * - own the `.gsim_sch` document lifecycle handshake (load / dirty / save /
  *   revert) against the Custom Editor API on the host side.
  */
-import React from "react";
-import ReactDOM from "react-dom/client";
+import { applyRefusalAction } from "../shell/refusal-action";
 import { replayForwardedChord } from "./forwarded-chord";
 
 import App from "../App";
@@ -119,6 +120,10 @@ function boot(): void {
     // run clears the previous run's marks.
     if (message.type === "gsim/codeBlockFaults") {
       useFaultStore.getState().setFaults(message.blocks);
+    }
+    // A refused run's notification button (#539): the fix, or the place to look.
+    if (message.type === "gsim/refusalAction") {
+      applyRefusalAction(message.action);
     }
     // A setting changed while the editor is open (#409): applied now, not at the next reopen.
     if (message.type === "gsim/settings") {

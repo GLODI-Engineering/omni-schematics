@@ -14,6 +14,8 @@
  * extension spawns the solver itself when Run is pressed (#159) — so nothing
  * here runs before the user asks for something.
  */
+import * as fs from "node:fs";
+
 import * as vscode from "vscode";
 
 import { CodeProblems } from "./code-problems";
@@ -56,6 +58,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<GsimTe
     problems,
   );
   context.subscriptions.push(host);
+  // #539: refused and failed runs, one JSON line each, on this machine only.
+  host.errorLog = vscode.Uri.joinPath(context.globalStorageUri, "error-log.jsonl");
 
   const waveforms = new WaveformPanel(context.extensionUri, host);
   context.subscriptions.push(waveforms);
@@ -113,6 +117,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<GsimTe
     vscode.commands.registerCommand("omniSchematics.showRunOutput", () =>
       host.runOutput.show?.(true),
     ),
+    vscode.commands.registerCommand("omniSchematics.openErrorLog", async () => {
+      const file = host.errorLog;
+      if (!file || !fs.existsSync(file.fsPath)) {
+        void vscode.window.showInformationMessage(
+          "No refused or failed run has been logged on this machine yet.",
+        );
+        return;
+      }
+      await vscode.window.showTextDocument(file);
+    }),
     /**
      * Open one of the bundled examples (#131).
      *

@@ -18,7 +18,7 @@
 import { useCallback, useState } from "react";
 import type { Analysis, Simulation } from "../model/types";
 import { useResolvedParams } from "../params/readout";
-import { useGraphStore } from "../store";
+import { useGraphStore, useUiStore } from "../store";
 import { AnalysisRow } from "./AnalysisRow";
 import { ICEditor } from "./ICEditor";
 import { MeasurementsEditor } from "./MeasurementsEditor";
@@ -49,7 +49,11 @@ export function SimulationEditor({ onClose, tabs = ["analyses", "ic", "measureme
 
   const analyses: Analysis[] = simulation.analyses ?? [];
 
-  const [activeTab, setActiveTab] = useState<TabId>(tabs[0] ?? "analyses");
+  // The tab the dialog was opened on (#539: a refused run opens Measurements), else the first.
+  const requested = useUiStore.getState().simulationDialog?.tab;
+  const [activeTab, setActiveTab] = useState<TabId>(
+    requested && tabs.includes(requested) ? requested : (tabs[0] ?? "analyses"),
+  );
 
   const resolvedParams = useResolvedParams(document.model.params);
   const netNames = document.model.nets.map((n) => n.name);

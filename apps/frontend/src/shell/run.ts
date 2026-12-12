@@ -27,7 +27,12 @@
  * toast, and the host answers every request it is sent, including with "I
  * cannot find the solver, and here is everywhere I looked".
  */
-import { diagnosticDetail, readDiagnostic } from "@gensim/webview-protocol";
+import {
+  describeRefusal,
+  diagnosticDetail,
+  readDiagnostic,
+  refusalText,
+} from "@gensim/webview-protocol";
 
 import { compileSchematic, initEngine } from "../engine/engine";
 import { getWebviewInit, postToHost } from "../ipc/vscode-host";
@@ -42,6 +47,7 @@ import { useFaultStore } from "../store/faults";
 import { useSimSettingsStore } from "../store/sim-settings";
 import { useToastStore } from "../store/toast";
 import { type AnalysisTiming, stepForDocument, timingForAnalysis } from "./analysis-defaults";
+import { preferExactFix } from "./refusal-fix";
 import type { CodeBuildPlan, RunProvenance, RunRequest, RunResult } from "./run-host";
 import { cancelRun, requestRun } from "./run-host";
 import { type RunOutputSource, reportCompileFailure, reportRunLine } from "./run-output";
@@ -141,15 +147,25 @@ async function netlistForRun(): Promise<{
     // docstring admitted to, because the wasm boundary flattened a typed `CompileError` into a
     // sentence. The record is read instead; `null` when the refusal carries none, and then the
     // message is all there is, exactly as before.
-    const diagnostic = readDiagnostic(error);
+    // #539: the exact answer first, when the record is about a node renamed from its generated
+    // name; see `preferExactFix`.
+    const diagnostic = preferExactFix(readDiagnostic(error), engine, model);
     // The toast gets the hint and the fields too, when there are any: the panel is two panes
     // away and `hint` is the actionable half of a refusal ("give the block a parameter named
     // 'L_f'"), so withholding it until the user finds the Problems panel is withholding the
     // answer.
     const detail = diagnostic === null ? [] : diagnosticDetail(diagnostic);
+    // #539: a code the refusal table knows is said as its one-line summary, the answer in it,
+    // rather than as the engine's paragraph with its fields as raw `key: value` lines.
+    const refusal = describeRefusal(diagnostic, said);
+    const known = refusal.fix !== undefined || refusal.open !== undefined;
     reportRunFailure(
       "The schematic did not compile",
-      detail.length === 0 ? said : `${said}\n\n${detail.join("\n")}`,
+      known
+        ? refusalText(refusal.summary)
+        : detail.length === 0
+          ? said
+          : `${said}\n\n${detail.join("\n")}`,
       "compile",
     );
     // And into VS Code's own Problems panel, where every other code-block failure already

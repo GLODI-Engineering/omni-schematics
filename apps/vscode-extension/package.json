@@ -71,6 +71,11 @@
         "category": "Omni Schematics"
       },
       {
+        "command": "omniSchematics.openErrorLog",
+        "title": "Open Error Log",
+        "category": "Omni Schematics"
+      },
+      {
         "command": "omniSchematics.newSchematic",
         "title": "New Schematic",
         "shortTitle": "Schematic",
@@ -135,6 +140,9 @@
         },
         {
           "command": "omniSchematics.showRunOutput"
+        },
+        {
+          "command": "omniSchematics.openErrorLog"
         },
         {
           "command": "omniSchematics.newSchematic"

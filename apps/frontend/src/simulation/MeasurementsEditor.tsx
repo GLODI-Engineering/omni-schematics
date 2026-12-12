@@ -17,7 +17,7 @@ import { compileSchematic } from "../engine/engine";
 import type { Measurement, MeasurementType, Simulation } from "../model/types";
 import { parseSpiceNumber } from "../netlist/spice-number";
 import { useParamEngine } from "../params/readout";
-import { useGraphStore, useIpcStore } from "../store";
+import { useGraphStore, useIpcStore, useUiStore } from "../store";
 import {
   MEASUREMENT_TYPES,
   type MeasurementField,
@@ -328,6 +328,8 @@ function MeasurementRow({ entry, signals, nets, result, onChange, onDelete }: Ro
     signals !== null &&
     entry.out !== "" &&
     !signals.includes(entry.out);
+  // #539: the measurement a refused run named, drawn flagged until the dialog closes.
+  const flagged = useUiStore((state) => state.simulationDialog?.flag?.measurement === entry.name);
   // #538: the one-click repair of a reference the sheet no longer produces.
   const fix =
     signalMissing && signals !== null
@@ -335,7 +337,13 @@ function MeasurementRow({ entry, signals, nets, result, onChange, onDelete }: Ro
       : null;
 
   return (
-    <tr className="measurements-row" data-measurement={entry.name}>
+    <tr
+      className={`measurements-row${flagged ? " measurements-row--flagged" : ""}`}
+      data-measurement={entry.name}
+      ref={(row) => {
+        if (flagged && row) row.scrollIntoView?.({ block: "nearest" });
+      }}
+    >
       <td>
         <input
           aria-label="Measurement name"

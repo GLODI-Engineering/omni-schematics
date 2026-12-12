@@ -976,6 +976,62 @@ suite("Omni Schematics — VS Code integration", () => {
       );
     });
 
+    /**
+     * #539: a refused run says so in a VS Code notification with the fix and the place, and is
+     * logged on this machine. The node is named `vout` by the test above; a measurement written
+     * outside the editor still reads the generated `V(n_cout_p)`, the owner's #538 scenario.
+     */
+    test("a refused run offers its fix in a notification, and the fix makes the next run work", async () => {
+      const refused = await api.probe<{ toasts: string[] }>(
+        "schematic",
+        "run",
+        {
+          tEnd: 1e-4,
+          tStep: 1e-7,
+          measurements: [{ name: "vout_avg", type: "avg", out: "V(n_cout_p)" }],
+        },
+        120_000,
+      );
+      assert.ok(
+        refused.toasts.some((toast) => toast.includes("'V(vout)'")),
+        `the editor's message names the answer, got ${JSON.stringify(refused.toasts)}`,
+      );
+      const notice = api.refusalNotice();
+      assert.ok(notice, "a notification was shown");
+      assert.equal(
+        notice.text,
+        "Measurement 'vout_avg' reads 'V(n_cout_p)' in its 'out', which this sheet does not produce. Did you mean 'V(vout)'?",
+      );
+      assert.deepEqual(notice.buttons, ["Use V(vout)", "Open Measurements", "Show details"]);
+
+      const log = api.errorLogPath();
+      assert.ok(log && fs.existsSync(log), "the error log exists");
+      const last = JSON.parse(fs.readFileSync(log, "utf8").trim().split("\n").pop() as string);
+      assert.equal(last.code, "unknown-measured-signal");
+      assert.equal(last.fields.measurement, "vout_avg");
+      assert.match(last.sheet, /buck_converter\.gsim_sch$/);
+
+      await api.pressRefusalButton("Use V(vout)");
+      const deadline = Date.now() + 5000;
+      let text = "";
+      while (Date.now() < deadline) {
+        text = await api.probe<string>("schematic", "documentText");
+        if (/"out":\s*"V\(vout\)"/.test(text)) break;
+        await sleep(100);
+      }
+      assert.match(text, /"out":\s*"V\(vout\)"/, "the fix rewrote the measurement");
+      const rerun = await api.probe<{ toasts: string[] }>(
+        "schematic",
+        "run",
+        { tEnd: 1e-4, tStep: 1e-7 },
+        120_000,
+      );
+      assert.ok(
+        rerun.toasts.some((toast) => toast.startsWith("Simulation finished")),
+        `the next run works, got ${JSON.stringify(rerun.toasts)}`,
+      );
+    });
+
     test("a failing run still reveals the channel, with its reason (#159, #525)", async () => {
       // A solver that exits 1 at once. The setting is the first rung `resolveSolver` tries, so
       // this binary is the one that runs.

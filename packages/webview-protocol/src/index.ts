@@ -14,6 +14,7 @@
  */
 
 import type { Diagnostic } from "./diagnostic";
+import type { RefusalAction } from "./refusal";
 
 export type {
   Diagnostic,
@@ -30,6 +31,8 @@ export {
   readDiagnostic,
 } from "./diagnostic";
 
+export type { Refusal, RefusalAction, RefusalPart } from "./refusal";
+export { describeRefusal, errorLogLine, refusalText } from "./refusal";
 export type { SignalOrigin, SignalOriginFields, SignalOriginIndex } from "./signal-origins";
 export {
   blocksOfTarget,
@@ -759,6 +762,11 @@ export type WebviewBoundMessage =
    * An empty list is meaningful and is sent: it is how the marks from the previous run are
    * cleared when this one succeeds.
    */
+  /**
+   * A button of a refused run's notification (#539), for the webview that owns the document:
+   * apply the fix, or open the place the refusal is about.
+   */
+  | { type: "gsim/refusalAction"; action: RefusalAction }
   | {
       type: "gsim/codeBlockFaults";
       /**

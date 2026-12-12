@@ -44,6 +44,7 @@ import {
   type WebviewRole,
   isHostBoundMessage,
 } from "./protocol";
+import { type Refusal, describeRefusal, errorLogLine, refusalText } from "./refusal";
 import {
   compileLines,
   failLine,
@@ -657,6 +658,77 @@ export class GsimHost implements vscode.Disposable {
     return version;
   }
 
+  /** Where refused and failed runs are logged on this machine (#539); set by `activate`. */
+  errorLog: vscode.Uri | undefined;
+
+  /** The last refusal's notification, for the integration suite to read and press (#539). */
+  private lastRefusalNotice:
+    | { text: string; buttons: string[]; press: (label: string) => Promise<void> }
+    | undefined;
+
+  refusalNotice(): { text: string; buttons: string[] } | undefined {
+    const notice = this.lastRefusalNotice;
+    return notice ? { text: notice.text, buttons: notice.buttons } : undefined;
+  }
+
+  async pressRefusalButton(label: string): Promise<void> {
+    await this.lastRefusalNotice?.press(label);
+  }
+
+  /**
+   * A refused or failed run (#539): a VS Code notification naming it in one line, with the fix
+   * when there is one, the place to open, and the full message; and a line in the local error
+   * log, which stays on this machine.
+   */
+  private reportRefusal(
+    refusal: Refusal,
+    context: {
+      webview?: vscode.Webview;
+      message: string;
+      sheet?: string;
+      fields?: Record<string, unknown>;
+      code?: string;
+    },
+  ): void {
+    this.appendErrorLog({
+      at: new Date(),
+      code: context.code ?? refusal.code,
+      message: context.message,
+      ...(context.sheet === undefined ? {} : { sheet: context.sheet }),
+      ...(context.fields === undefined ? {} : { fields: context.fields }),
+    });
+    const details = "Show details";
+    const buttons = [refusal.fix?.label, refusal.open?.label, details].filter(
+      (label): label is string => label !== undefined,
+    );
+    const text = refusalText(refusal.summary);
+    const press = async (label: string | undefined) => {
+      if (label === undefined) return;
+      if (label === details) {
+        this.runOutput.show?.(true);
+        return;
+      }
+      const action = label === refusal.fix?.label ? refusal.fix.action : refusal.open?.action;
+      if (action && context.webview) {
+        await context.webview.postMessage({ type: "gsim/refusalAction", action });
+      }
+    };
+    this.lastRefusalNotice = { text, buttons, press };
+    void vscode.window.showErrorMessage(text, ...buttons).then(press);
+  }
+
+  private appendErrorLog(entry: Parameters<typeof errorLogLine>[0]): void {
+    if (!this.errorLog) return;
+    try {
+      fs.mkdirSync(path.dirname(this.errorLog.fsPath), { recursive: true });
+      fs.appendFileSync(this.errorLog.fsPath, errorLogLine(entry));
+    } catch (error) {
+      this.log.appendLine(
+        `could not append to the error log: ${error instanceof Error ? error.message : error}`,
+      );
+    }
+  }
+
   /**
    * Whether `binary` takes `--progress` (#525), read from its own `--help`. An engine older than
    * the flag (v0.7.0 has none) refuses it and exits 1; such a run simply reports no progress.
@@ -921,6 +993,12 @@ export class GsimHost implements vscode.Disposable {
       }
     } else {
       this.runOutput.error(failLine(result.summary, wallMs));
+      // #539: said where it is seen, and logged. A run that failed has no document fix to offer.
+      this.reportRefusal(describeRefusal(null, result.summary), {
+        message: [result.summary, result.detail].filter(Boolean).join("\n"),
+        code: result.kind,
+        ...(request.source === undefined ? {} : { sheet: vscode.Uri.parse(request.source).fsPath }),
+      });
       // The panel, revealed. A `solver-not-found` is five lines naming where
       // it looked and the command that builds a binary; written to a channel
       // that is closed by default it would be invisible, which is the shape of
@@ -1135,6 +1213,13 @@ export class GsimHost implements vscode.Disposable {
         // says the refusal is about -- and not a list the webview recovered from the English
         // message. When the record names none, none is marked: contract rule 3, and the
         // reason the deleted regex was conservative in the first place.
+        // #539: a notification with the fix and the place, and a line in the local log.
+        this.reportRefusal(describeRefusal(diagnostic, message.message), {
+          webview: source,
+          message: [message.message, diagnostic?.hint].filter(Boolean).join("\n"),
+          ...(schematic === undefined ? {} : { sheet: schematic.fsPath }),
+          ...(diagnostic?.fields === undefined ? {} : { fields: diagnostic.fields }),
+        });
         this.broadcast({
           type: "gsim/codeBlockFaults",
           blocks: diagnosticBlocks(diagnostic).map((id) => ({
