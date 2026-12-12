@@ -12,6 +12,24 @@ const vscode = require("vscode");
 const EXTENSION_ID = "GLODI-Engineering.omni-schematics";
 const log = (message) => console.log(`[packaged] ${message}`);
 
+/**
+ * Each stage gets its own deadline (#547). Without one a stage that never settles -- an
+ * activation that never resolves, a webview that never reports ready -- held the job until
+ * GitHub's six-hour limit, and the log said only what had already happened. Rejecting names
+ * the stage, and run.mjs then saves the logs and a screenshot.
+ */
+function within(ms, stage, promise) {
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`stage "${stage}" did not finish in ${ms / 1000} s`)),
+      ms,
+    );
+  });
+  log(`stage: ${stage}`);
+  return Promise.race([Promise.resolve(promise), deadline]).finally(() => clearTimeout(timer));
+}
+
 exports.run = async function run() {
   const extensionsDir = fs.realpathSync(process.env.GSIM_PACKAGED_EXTENSIONS_DIR);
   const workspace = process.env.GSIM_TEST_WORKSPACE;
@@ -30,24 +48,28 @@ exports.run = async function run() {
   log(`installed at ${where}, version ${extension.packageJSON.version}`);
 
   // Rejects with the activation error itself -- "Cannot find module ..." in 0.18.0.
-  const api = await extension.activate();
+  const api = await within(60_000, "activate", extension.activate());
   assert.equal(extension.isActive, true, "the extension did not activate");
   assert.ok(api && typeof api.waitForWebview === "function", "the test API was not exported");
   log("activated");
 
-  await vscode.commands.executeCommand(
-    "vscode.openWith",
-    vscode.Uri.file(example),
-    "omniSchematics.schematic",
+  await within(
+    60_000,
+    "open the example",
+    vscode.commands.executeCommand(
+      "vscode.openWith",
+      vscode.Uri.file(example),
+      "omniSchematics.schematic",
+    ),
   );
-  await api.waitForWebview("schematic");
+  await within(90_000, "schematic webview ready", api.waitForWebview("schematic"));
   log(`opened ${path.basename(example)} in the schematic editor`);
 
   if (!solver) {
     log("no GSIM_GENERAL_SIMULATOR_PATH: not running a simulation");
     return;
   }
-  const report = await api.probe("schematic", "run", {}, 120_000);
+  const report = await within(150_000, "Run", api.probe("schematic", "run", {}, 120_000));
   assert.ok(report.netlist, "the webview compiled no netlist");
   assert.ok(
     report.toasts.some((message) => /Simulation finished/.test(message)),
