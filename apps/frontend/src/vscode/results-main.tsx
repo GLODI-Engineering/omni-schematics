@@ -18,6 +18,7 @@ import { GsimSimResultError, readGsimSimResult } from "../results/document";
 import { applyResult } from "../results/load";
 import { ErrorBoundary } from "../shell/ErrorBoundary";
 import { WaveformTab } from "../waveform/WaveformTab";
+import { installTestHooks } from "./test-hooks";
 
 import "../styles/app.css";
 
@@ -112,6 +113,9 @@ function boot(): void {
       load(message.text, root, render);
     }
   });
+
+  // The integration suite's probes, as in the other three webviews; a no-op outside its runs.
+  installTestHooks();
 
   const initial = getWebviewInit()?.documentText ?? "";
   load(initial, root, render);

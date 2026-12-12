@@ -1730,3 +1730,55 @@ describe("a run's progress (#525)", () => {
     expect(texts(out.lines).some((text) => text.includes("--progress"))).toBe(false);
   });
 });
+
+describe("the result beside the sheet (#534)", () => {
+  it("is written beside the sheet and named in the result", async () => {
+    const sheetDir = fs.mkdtempSync(path.join(os.tmpdir(), "gsim-sheet-"));
+    scratch.push(sheetDir);
+    const sheet = path.join(sheetDir, "rc-divider.gsim_sch");
+    fs.writeFileSync(sheet, "{}");
+    const out = collect();
+    const result = await runSimulation(request, {
+      runDirectory: runDirectory(),
+      resolve: () => found,
+      spawn: fakeSolver(),
+      onOutput: out.onOutput,
+      besideSheet: sheet,
+    });
+    if (!result.ok) throw new Error(result.summary);
+    expect(result.besideResultPath).toBe(path.join(sheetDir, "rc-divider.gsim_sim_result"));
+    expect(fs.existsSync(path.join(sheetDir, "rc-divider.gsim_samples"))).toBe(true);
+    expect(texts(out.lines)).toContain(`wrote ${result.besideResultPath} beside the sheet`);
+  });
+
+  it("warns, and still succeeds, when the sheet's folder refuses it", async () => {
+    const sheetDir = fs.mkdtempSync(path.join(os.tmpdir(), "gsim-sheet-"));
+    scratch.push(sheetDir);
+    const out = collect();
+    const result = await runSimulation(request, {
+      runDirectory: runDirectory(),
+      resolve: () => found,
+      spawn: fakeSolver(),
+      onOutput: out.onOutput,
+      besideSheet: path.join(sheetDir, "rc-divider.gsim_sch"),
+      besideIo: {
+        link: () => {
+          throw new Error("EROFS: read-only file system");
+        },
+        copy: () => {
+          throw new Error("EROFS: read-only file system");
+        },
+        write: () => {},
+        rename: () => {},
+        remove: () => {},
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.besideResultPath).toBeUndefined();
+    const warning = out.lines.find((entry) =>
+      entry.text.startsWith("could not write the result beside"),
+    );
+    expect(warning?.severity).toBe("warning");
+    expect(warning?.text).toContain("EROFS");
+  });
+});

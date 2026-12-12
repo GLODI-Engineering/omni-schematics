@@ -170,6 +170,12 @@
           "markdownDescription": "When the **Omni Schematics** output channel, where every run writes its start, compile, progress, finish and measurements, opens by itself. It opens without taking the cursor from the schematic.",
           "scope": "window"
         },
+        "omniSchematics.run.resultBesideSheet": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Leave each run's result beside the sheet as `<sheet>.gsim_sim_result` (with its `<sheet>.gsim_samples`), replaced by the sheet's next run, like a SPICE `.raw` beside its deck. Double-click it in the Explorer to plot that run. Every run is kept in the workspace's `.gsim/runs/` either way.",
+          "scope": "resource"
+        },
         "omniSchematics.solverTimeoutSeconds": {
           "type": "number",
           "default": 600,
