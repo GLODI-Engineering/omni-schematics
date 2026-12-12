@@ -6,10 +6,9 @@ tsconfig.json
 vitest.config.ts
 **/*.map
 **/*.ts
-!out/**/*.js
 
-# Note: an exclude here cannot override the `!out/**/*.js` above -- a `!` pattern
-# force-includes, and later excludes lose to it. Test-only sources are therefore
-# kept out of the package by not compiling them at all (see tsconfig.json's
-# `exclude`). The integration harness is still packaged for that reason and is
-# tracked separately.
+# The host ships as one bundled file (scripts/bundle-extension-host.mjs, #491). Everything else
+# `tsc` writes into out/ is the unbundled tree the integration tests run from: it requires
+# packages that are not in the .vsix, so it is left out rather than shipped broken.
+out/**
+!out/extension.js

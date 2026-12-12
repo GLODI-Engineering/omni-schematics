@@ -1,0 +1,10 @@
+{
+  "name": "omni-packaged-probe",
+  "displayName": "Packaged .vsix probe (test only)",
+  "version": "0.0.0",
+  "private": true,
+  "publisher": "omni-tests",
+  "engines": { "vscode": "^1.90.0" },
+  "main": "./extension.js",
+  "activationEvents": []
+}
