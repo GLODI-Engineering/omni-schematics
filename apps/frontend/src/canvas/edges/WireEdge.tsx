@@ -10,7 +10,9 @@ import { type Junction, computeJunctions } from "./junctions";
 import { REJECT_COLOR, isCausalDomain, wireColorForDomain } from "./wire-color";
 import {
   type WireEnds,
+  type WireTips,
   buildWirePoints,
+  edgeEnd,
   isOrthogonalPolyline,
   snapNearOrthogonal,
   wireRenderPoints,
@@ -47,7 +49,10 @@ export function WireEdge({
   };
 
   const waypoints = wire?.waypoints ?? [];
-  const points = buildWirePoints({ x: sourceX, y: sourceY }, waypoints, { x: targetX, y: targetY });
+  const tips = (data as { tips?: WireTips } | undefined)?.tips;
+  const [startX, startY] = edgeEnd([sourceX, sourceY], tips?.from);
+  const [endX, endY] = edgeEnd([targetX, targetY], tips?.to);
+  const points = buildWirePoints({ x: startX, y: startY }, waypoints, { x: endX, y: endY });
   const orthogonal = isOrthogonalPolyline(points);
   const hasWaypoints = waypoints.length > 0;
   const domainColor = wire
@@ -269,7 +274,7 @@ export function WireEdge({
           }}
         />
       ))}
-      {pinned
+      {pinned && selected
         ? waypoints.map(([x, y], index) => (
             <rect
               key={`${wire?.id ?? "wire"}-pin-${index}`}

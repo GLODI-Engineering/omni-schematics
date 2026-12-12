@@ -30,6 +30,7 @@ import { netOf } from "../edges/junctions";
 import { type PinSide, type WireEnds, type WirePoint, wireRenderPoints } from "../edges/wire-path";
 import { getBlockBoundingBox } from "../geometry";
 import { getMetadataPortCenters } from "../nodes/port-hit-test";
+import { crossesInterior, leadsBackward } from "../router/drawing-faults";
 
 export type MetadataFor = (block: Block) => BlockMetadata | null;
 
@@ -82,13 +83,6 @@ export interface MetricsOptions {
   parallelGap?: number;
 }
 
-const OUTWARD: Record<PinSide, WirePoint> = {
-  left: [-1, 0],
-  right: [1, 0],
-  top: [0, -1],
-  bottom: [0, 1],
-};
-
 interface Drawn {
   wire: Wire;
   net: number;
@@ -124,29 +118,6 @@ export function countBends(points: WirePoint[]): number {
     if (before[0] !== after[0] || before[1] !== after[1]) bends += 1;
   }
   return bends;
-}
-
-/** Does the axis-aligned segment pass through the open interior of the box? */
-function crossesInterior(
-  a: WirePoint,
-  b: WirePoint,
-  box: { x: number; y: number; width: number; height: number },
-): boolean {
-  const x0 = box.x;
-  const x1 = box.x + box.width;
-  const y0 = box.y;
-  const y1 = box.y + box.height;
-  const sx0 = Math.min(a[0], b[0]);
-  const sx1 = Math.max(a[0], b[0]);
-  const sy0 = Math.min(a[1], b[1]);
-  const sy1 = Math.max(a[1], b[1]);
-  if (a[1] === b[1]) {
-    return a[1] > y0 && a[1] < y1 && sx1 > x0 && sx0 < x1;
-  }
-  if (a[0] === b[0]) {
-    return a[0] > x0 && a[0] < x1 && sy1 > y0 && sy0 < y1;
-  }
-  return false;
 }
 
 /** The drawn polyline of every wire whose ends can be placed. */
@@ -262,9 +233,7 @@ export function sheetMetrics(
       if (!side || d.points.length < 2) return;
       const tip = (end === "from" ? d.points[0] : d.points[d.points.length - 1]) as WirePoint;
       const next = (end === "from" ? d.points[1] : d.points[d.points.length - 2]) as WirePoint;
-      const away = direction(tip, next);
-      const out = OUTWARD[side];
-      if (away[0] === -out[0] && away[1] === -out[1]) {
+      if (leadsBackward(tip, next, side)) {
         wrongWayLeads.push({ wire: d.wire.id, end, block: at.block, port: at.port });
       }
     };

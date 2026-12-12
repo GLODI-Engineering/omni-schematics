@@ -14,7 +14,7 @@ These are the drawings the router and the shipped examples are measured against.
 
 The test also compiles each sheet with the engine, so every drawing here is a working circuit.
 
-`metrics-baseline.json` also records the shipped examples' numbers today. Those are ceilings: a change may only lower them, and lowers the recorded number in the same commit.
+`metrics-baseline.json` also records the shipped examples' numbers today. Those are ceilings: a change lowers the recorded number in the same commit. A change that raises one must buy a larger drop in a worse fault on the same sheet, and its journal entry says which. A run through a body is the worst fault, then an overlap with another net, then a lead drawn back, then a crossing.
 
 ## The goals, per topology
 

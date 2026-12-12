@@ -9,7 +9,8 @@
  *   gallery sheet is a circuit and not only a picture.
  * - **The shipped examples** are not there yet. Their numbers today are recorded as ceilings,
  *   so a router change can only make them better. A change that improves one lowers its
- *   ceiling in `metrics-baseline.json` in the same commit.
+ *   ceiling in `metrics-baseline.json` in the same commit; one that raises a ceiling must buy a
+ *   larger drop in a worse fault on the same sheet, and says so (gallery README).
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

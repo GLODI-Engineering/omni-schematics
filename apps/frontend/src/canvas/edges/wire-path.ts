@@ -125,6 +125,30 @@ export interface WireEnds {
   to?: PinSide;
 }
 
+/** Where a wire's two ends are in the model, when the canvas knows (#536). */
+export interface WireTips {
+  from?: WirePoint;
+  to?: WirePoint;
+}
+
+/** How far React Flow's handle may sit from the model's point and still be the same point. */
+const HANDLE_DRIFT = 3;
+
+/**
+ * The point an edge is drawn from: the model's, when React Flow's handle is within a few pixels
+ * of it, else React Flow's. A handle box can sit a pixel off its port (a junction's most of all),
+ * and drawing from it leaned the wire and moved its neighbouring waypoint to straighten it (#536).
+ * While a block is being dragged its handles are far from the model's point, which has not moved
+ * yet, so the wire follows the handle.
+ */
+export function edgeEnd(handle: WirePoint, model: WirePoint | undefined): WirePoint {
+  if (!model) return handle;
+  const near =
+    Math.abs(handle[0] - model[0]) <= HANDLE_DRIFT &&
+    Math.abs(handle[1] - model[1]) <= HANDLE_DRIFT;
+  return near ? [model[0], model[1]] : handle;
+}
+
 /** How far an auto-routed wire runs straight out of a pin before it may turn: two grid steps. */
 const PIN_LEAD = 20;
 
