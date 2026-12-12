@@ -419,6 +419,75 @@ function signalSourceRender(ctx: SymbolContext, kind: "voltage" | "current"): Re
   );
 }
 
+// ── Sensors (gsim-core#266, #271) ────────────────────────────────────────────
+/**
+ * A meter **circle** on a 40 x 40 body, the mirror of the signal-controlled
+ * source: the electrical terminals `p` (left) and `n` (right) at the sides,
+ * and the signal it produces leaving at the top.
+ *
+ * A circle with a letter is the meter of IEC 60617 / IEEE 315 (`A` for an
+ * ammeter, `V` for a voltmeter), so the part reads as a measurement and not as
+ * a source. The stub on top ends in an arrow pointing out of the body, because
+ * the signal leaves here, where the signal-controlled source's enters.
+ *
+ * The current sensor sits in series and carries the branch, so its wire runs
+ * straight through the circle, with an arrow from `p` to `n`: `i` is positive
+ * for current flowing that way. The voltage sensor draws no current, so its
+ * leads stop at the circle, and `+` and `−` mark `p` and `n`: `v` is
+ * V(p) − V(n).
+ */
+function sensorRender(ctx: SymbolContext, kind: "current" | "voltage"): ReactNode {
+  const cx = ctx.width / 2;
+  const y = ctx.height / 2;
+  const r = 11;
+  const text = (x: number, yy: number, glyph: string, size: number) => (
+    <UprightText
+      ctx={ctx}
+      x={x}
+      y={yy}
+      fontSize={size}
+      fill={STROKE}
+      textAnchor="middle"
+      dominantBaseline="central"
+    >
+      {glyph}
+    </UprightText>
+  );
+  return (
+    <g data-sensor={kind} data-shape="circle">
+      <line x1={0} y1={y} x2={cx - r} y2={y} stroke={STROKE} strokeWidth={SW} />
+      <line x1={cx + r} y1={y} x2={ctx.width} y2={y} stroke={STROKE} strokeWidth={SW} />
+      <line x1={cx} y1={y - r} x2={cx} y2={2} stroke={STROKE} strokeWidth={SW} />
+      <path
+        d={`M ${cx} 0 L ${cx - 3} 5 L ${cx + 3} 5 Z`}
+        fill={STROKE}
+        stroke={STROKE}
+        strokeWidth={SW * 0.5}
+        data-signal="out"
+      />
+      <circle cx={cx} cy={y} r={r} fill={FILL} stroke={STROKE} strokeWidth={SW} />
+      {kind === "current" ? (
+        <g data-direction="p-to-n">
+          {text(cx, y - 3, "A", 9)}
+          <line x1={cx - 6} y1={y + 5} x2={cx + 3} y2={y + 5} stroke={STROKE} strokeWidth={SW} />
+          <path
+            d={`M ${cx + 6} ${y + 5} L ${cx + 2} ${y + 2.5} L ${cx + 2} ${y + 7.5} Z`}
+            fill={STROKE}
+            stroke={STROKE}
+            strokeWidth={SW * 0.5}
+          />
+        </g>
+      ) : (
+        <g data-polarity="p-minus-n">
+          {text(cx, y, "V", 10)}
+          {text(cx - r - 4, y - 6, "+", 8)}
+          {text(cx + r + 4, y - 6, "−", 10)}
+        </g>
+      )}
+    </g>
+  );
+}
+
 // ── Diode ────────────────────────────────────────────────────────────────────
 function diodeRender(ctx: SymbolContext, kind: "standard" | "zener" = "standard"): ReactNode {
   const y = ctx.height / 2;
@@ -1343,6 +1412,8 @@ export const SCHEMATIC_SYMBOLS: Record<string, SchematicSymbol> = {
   // parameter to show under the symbol.
   "source.voltage.signal": { render: (ctx) => signalSourceRender(ctx, "voltage") },
   "source.current.signal": { render: (ctx) => signalSourceRender(ctx, "current") },
+  "sensor.current": { render: (ctx) => sensorRender(ctx, "current") },
+  "sensor.voltage": { render: (ctx) => sensorRender(ctx, "voltage") },
 
   // Current sources
   "source.current.dc": currentSource(currentArrowGlyph),

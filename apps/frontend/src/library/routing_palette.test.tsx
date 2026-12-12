@@ -38,6 +38,10 @@ describe("FE-64: routing_palette", () => {
     // What is left under this paradigm is the universal pair, which every target must support
     // by construction (gsim-core#54), and the bus trio of gsim-core decision 0011 (#166): all
     // three are structural and resolve away before the netlist, so they are connectivity too.
+    //
+    // Since gsim-core#268 `routing.ground` carries the routing paradigm too, as the format
+    // requires of every `routing.*` type. It is the circuit's reference node, physical-electrical,
+    // and the only physical one under this paradigm.
     const routing = manifest
       .filter((e) => e.metadata?.paradigm === "routing")
       .map((e) => e.metadata?.name);
@@ -47,6 +51,7 @@ describe("FE-64: routing_palette", () => {
       "routing.bus_selector",
       "routing.from",
       "routing.goto",
+      "routing.ground",
     ]);
   });
 });

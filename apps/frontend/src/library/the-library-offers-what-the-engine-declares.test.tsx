@@ -62,6 +62,7 @@ interface CatalogueEntry {
     type?: string;
     label: string;
     paradigm?: string;
+    domain?: string;
     compilable?: boolean;
     tags?: string[];
   };
@@ -198,14 +199,19 @@ describe("the library offers what the engine declares", () => {
 
     const routing = group("Routing");
     const expected = declared
-      .filter((entry) => entry.paradigm === "routing" && entry.compilable !== false)
+      .filter(
+        (entry) =>
+          entry.paradigm === "routing" &&
+          !entry.domain?.startsWith("physical-") &&
+          entry.compilable !== false,
+      )
       .map((entry) => entry.name)
       .sort();
 
     // Five today: goto/from and the bus trio of gsim-core decision 0011 (#166).
-    // `routing.ground` is deliberately not among them: it carries the physical-network
-    // paradigm and the `reference` category, so it belongs in that section and not under
-    // signal routing.
+    // `routing.ground` is deliberately not among them. Since gsim-core#268 it carries the
+    // routing paradigm, but its domain is physical-electrical and its category `reference`,
+    // so it belongs in that section and not under signal routing.
     expect(expected).toEqual([
       "routing.bus_assignment",
       "routing.bus_creator",

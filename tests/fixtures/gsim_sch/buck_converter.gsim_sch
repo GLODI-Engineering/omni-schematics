@@ -370,7 +370,7 @@
           "id": "buck_tran",
           "type": "TRAN",
           "t_end": 0.002,
-          "n_samples": 10000,
+          "t_step": 2e-7,
           "uic": true
         }
       ],

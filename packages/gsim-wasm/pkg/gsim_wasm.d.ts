@@ -153,6 +153,25 @@ export function layeredLayout(blocks_json: string, edges_json: string, column_ga
 export function loadDocument(json: string): string;
 
 /**
+ * A measurement line read back into its entry, as JSON (#265). `producedJson`, when given, is
+ * the list `producedSignals` returned, and every signal the line reads must be in it. Throws
+ * with the `bad-measurement` or `unknown-measured-signal` record compile would give, plus
+ * `fields.column` (1-based, in characters) and `fields.field`.
+ *
+ * **Shared JSON contract** (identical to `gsim-py`'s `measurement_from_text`).
+ */
+export function measurementFromText(line: string, produced_json?: string | null): string;
+
+/**
+ * One `simulation.measurements` entry as its line in the engine's syntax (#265):
+ * `Vout_rms type=rms out=V(vout) from=20m to=40m`. Throws with the `bad-measurement` record
+ * compile would give the same entry.
+ *
+ * **Shared JSON contract** (identical to `gsim-py`'s `measurement_to_text`).
+ */
+export function measurementToText(entry_json: string): string;
+
+/**
  * Returns a fresh, empty `Model` as JSON. Cannot fail.
  */
 export function newModel(id: string, name: string, grid: bigint): string;
@@ -186,6 +205,16 @@ export function portSig(sig: string, params_json: string): string;
  * [`gsim_core::compile::port_sig::block_port_sigs`]. Throws only for malformed `params_json`.
  */
 export function portSigs(type_name: string, params_json: string): string;
+
+/**
+ * The names a measurement on `modelJson` may read, as a sorted JSON list: the engine's output
+ * columns for the deck it compiles to (#265). The editor's signal picker reads this before any
+ * run. The sheet's own measurements are left out of the compile; any other refusal throws as
+ * `compile` does.
+ *
+ * **Shared JSON contract** (identical to `gsim-py`'s `produced_signals`).
+ */
+export function producedSignals(model_json: string, target: string): string;
 
 /**
  * Removes a block (and cascades wire deletion) from `model_json`. Returns updated `Model` JSON.
@@ -257,10 +286,13 @@ export interface InitOutput {
     readonly instantiateSubckt: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly layeredLayout: (a: number, b: number, c: number, d: number, e: bigint, f: bigint, g: bigint) => [number, number, number, number];
     readonly loadDocument: (a: number, b: number) => [number, number, number, number];
+    readonly measurementFromText: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly measurementToText: (a: number, b: number) => [number, number, number, number];
     readonly newModel: (a: number, b: number, c: number, d: number, e: bigint) => [number, number];
     readonly placeWithoutOverlap: (a: number, b: number, c: bigint, d: bigint, e: bigint, f: bigint, g: number, h: number, i: bigint, j: bigint) => [number, number, number, number];
     readonly portSig: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly portSigs: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly producedSignals: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly removeBlock: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly resolveParams: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly saveDocument: (a: number, b: number) => [number, number, number, number];

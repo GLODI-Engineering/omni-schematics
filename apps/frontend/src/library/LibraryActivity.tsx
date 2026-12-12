@@ -20,6 +20,7 @@ export const CATEGORY_ORDER = [
   "passive",
   "sources",
   "dependent",
+  "sensor",
   "semiconductor",
   // general-simulator's piecewise-linear ideal devices: a group rather than a leaf, so an
   // ideal diode can never read as a parameter variant of a SPICE `semi.diode`
@@ -39,6 +40,7 @@ const CATEGORY_LABELS: Record<(typeof CATEGORY_ORDER)[number], string> = {
   passive: "Passive",
   sources: "Sources",
   dependent: "Dependent Sources",
+  sensor: "Sensors",
   semiconductor: "Semiconductor",
   ideal: "Ideal Devices",
   reference: "Reference",
@@ -438,8 +440,11 @@ interface SignalFlowSectionProps {
 function SignalFlowSection({ catalog, qualifiers, expanded, setExpanded }: SignalFlowSectionProps) {
   const routingEntries = catalog
     .filter((item) => {
-      const meta = item.entry as BlockMetadata & { paradigm?: string };
-      return meta.paradigm === "routing";
+      const meta = item.entry as BlockMetadata & { paradigm?: string; domain?: string };
+      // Signal routing only. Since gsim-core#268 `routing.ground` carries the routing paradigm
+      // too, as the format requires of every `routing.*` type, but it is a circuit's reference
+      // node: it stays in the Reference section, where its `reference` category puts it.
+      return meta.paradigm === "routing" && !meta.domain?.startsWith("physical-");
     })
     .sort((left, right) => left.entry.label.localeCompare(right.entry.label));
 

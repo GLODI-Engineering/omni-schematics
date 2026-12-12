@@ -28,7 +28,7 @@
       {
         "id": "G1",
         "type": "routing.ground",
-        "paradigm": "physical-network",
+        "paradigm": "routing",
         "domain": "physical-electrical",
         "fidelity": "ideal",
         "position": [
@@ -44,7 +44,7 @@
       {
         "id": "G2",
         "type": "routing.ground",
-        "paradigm": "physical-network",
+        "paradigm": "routing",
         "domain": "physical-electrical",
         "fidelity": "ideal",
         "position": [
@@ -120,7 +120,7 @@
             {
               "id": "rc_in1",
               "type": "hierarchy.inport",
-              "paradigm": "signal-flow",
+              "paradigm": "hierarchy",
               "domain": "signal",
               "fidelity": "ideal",
               "position": [
@@ -140,7 +140,7 @@
             {
               "id": "rc_out1",
               "type": "hierarchy.outport",
-              "paradigm": "signal-flow",
+              "paradigm": "hierarchy",
               "domain": "signal",
               "fidelity": "ideal",
               "position": [
@@ -311,7 +311,7 @@
             {
               "id": "pi_in1",
               "type": "hierarchy.inport",
-              "paradigm": "signal-flow",
+              "paradigm": "hierarchy",
               "domain": "signal",
               "fidelity": "ideal",
               "position": [
@@ -331,7 +331,7 @@
             {
               "id": "pi_out1",
               "type": "hierarchy.outport",
-              "paradigm": "signal-flow",
+              "paradigm": "hierarchy",
               "domain": "signal",
               "fidelity": "ideal",
               "position": [

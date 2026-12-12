@@ -38,6 +38,8 @@ does not redden this repository.
 ## What each one pins
 
 - `build-port-kind-mismatch.json` — rule 2's document half, `where.blocks` + `where.port`.
+- `compile-measurement-line-unknown-signal.json` — the same refusal read back from a measurement's text line (gsim-core#269), with `fields.column` and `fields.field`.
+- `compile-unknown-measured-signal.json` — a measurement reading a signal the deck does not produce (gsim-core#264), with the nearest produced names in `fields.closest`.
 - `compile-pid-integral-time-zero.json` — a compile refusal naming one block and one parameter.
 - `compile-retired-param.json` — a refusal with structured `fields` and a `hint`.
 - `compile-underivable-define.json` — the refusal the deleted regex existed for (#356).
