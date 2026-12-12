@@ -1,5 +1,59 @@
 # Changelog
 
+## 2026-12-12 — Omni Schematics (0.19.0)
+
+**A switch gate is a real pin, a run tells you what it is doing, and a refused run tells you how to fix it.**
+
+### The engine and the solver
+
+The engine in this package is
+[gsim-core 0.20.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.20.0).
+The solver it was tested with is
+[general-simulator 0.19.0](https://github.com/GLODI-Engineering/general-simulator/releases/tag/v0.19.0).
+
+- Every element's current is a signal the sheet produces: `I(R1)`, `I(C1)` and so on. You can measure it and plot it (gsim-core#291).
+- Elements whose current the engine reports take current ratings, `i_max` and `i_sat` (gsim-core#294).
+
+### Drawing
+
+- A switch's gate is an electrical pin. It is driven by a signal-controlled voltage source whose `-` sits on the switch's source, the way a real gate driver is referenced (#519).
+  - Signal-controlled voltage and current sources are in the palette (#490).
+  - "Signal to Physical" is no longer offered. An old sheet that uses it still opens and runs, with a warning saying what to draw instead.
+- The Label tool names the node, so a run's column is `V(<name>)` (#517).
+  - Naming or renaming a node rewrites every measurement and rule that reads it, in one undo step (#540).
+  - A measurement that still reads a name the sheet no longer produces offers the right one.
+- A wire starts at its pin (#476).
+- A code block's parameters, source and build step are on its right-click menu. Build Plan, Parameters and Inspector are labelled toolbar buttons (#515).
+- List, choice, matrix and bool parameters get real editors (#507). A parameter can be hidden by another's value (#468). Values are read as arithmetic, the way the engine reads them (#472). The inspector follows the VS Code theme (#474).
+
+### Measurements
+
+- The Simulation dialog has a Measurements panel with a text view, kept in step both ways (#521).
+  - The signal picker lists every signal the sheet produces.
+  - A line the engine refuses is underlined with the engine's reason.
+- A run's measurement results are shown in the waveform viewer and in the panel's Result column, and recorded in the result file (#520).
+- The signal list is no longer clipped by the dialog, and stays light in a dark theme (#524).
+
+### Running
+
+- A run tells its start, compile, progress and finish in the "Omni Schematics" Output panel. The panel opens by itself; turn that off with `omniSchematics.run.revealOutput`. The status bar follows the run (#527).
+- A refused compile or a failed run is a VS Code notification in one line, with the key names quoted. Its buttons are the fix when there is an obvious one (for example **Use V(vout)**), the place to fix it (**Open Measurements**) and **Show details** (#539).
+  - Every refusal is appended to a local error log, opened with **Omni Schematics: Open Error Log**. Nothing is sent anywhere.
+- The last run's result is left beside the sheet as `<sheet>.gsim_sim_result`, with its samples, and the sheet's next run replaces it. Double-click it to plot that run. Every run is still kept under `.gsim/runs/`. Setting: `omniSchematics.run.resultBesideSheet` (#534).
+- The editor compiles with the workspace root, so C sources shared between sheets resolve (#523).
+- Settings that reach no run are removed or marked as ignored (#513).
+
+### Waveforms
+
+- **↔ all**, the vertical **all** and a double-click fit the whole run and then stay still. An idle plot draws nothing; before, it could redraw in an endless loop (#537).
+- The measurements bar opens folded, so plots fill their cells (#509). A capture is drawn only where it has data (#465).
+
+### Packaging
+
+- The packaged `.vsix` activates (#505) and ships its licence (#484).
+
+Distributed as a `.vsix` on the GitHub release; not published to the VS Code Marketplace.
+
 ## 2026-12-11 — Omni Schematics (0.18.0)
 
 **Every finding reaches VS Code's Problems panel, and the drawing tells the truth about wires.**
