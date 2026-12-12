@@ -297,6 +297,13 @@ export const CANONICAL_OBJECTS: Readonly<Record<string, CanonicalObject>> = {
     ],
     "children": {}
   },
+  "Rule": {
+    "keys": [
+      "name",
+      "type"
+    ],
+    "children": {}
+  },
   "SimulationDirective": {
     "keys": [
       "default_analysis",
@@ -304,14 +311,16 @@ export const CANONICAL_OBJECTS: Readonly<Record<string, CanonicalObject>> = {
       "solver",
       "initial_conditions",
       "output",
-      "measurements"
+      "measurements",
+      "rules"
     ],
     "children": {
       "analyses": "Analysis",
       "solver": "SolverOptions",
       "initial_conditions": "ICEntry",
       "output": "OutputOptions",
-      "measurements": "Measurement"
+      "measurements": "Measurement",
+      "rules": "Rule"
     }
   },
   "SolverOptions": {

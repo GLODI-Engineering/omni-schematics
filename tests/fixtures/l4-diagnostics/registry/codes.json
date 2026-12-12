@@ -111,6 +111,8 @@
         "bad-params",
         "bad-promotion",
         "bad-rating",
+        "bad-rule",
+        "bad-sample-offset",
         "bus-type-mismatch",
         "conflicting-measurement-point",
         "cyclic-bus",
@@ -190,6 +192,15 @@
         ],
         "bad-rating": [
           "Give rating '{field}' a value it accepts, or remove it."
+        ],
+        "bad-rule": [
+          "Correct rule '{name}' in simulation.rules, or remove it.",
+          "Correct the entry at index {index} of simulation.rules, or remove it."
+        ],
+        "bad-sample-offset": [
+          "Set 'to' to 0, or give 'ts' a fixed period instead of 'variable'.",
+          "Give 'ts' a sample period for the offset to shift, or set 'to' to 0.",
+          "Set 'to' to at least 0 and less than the sample period {period}."
         ],
         "bus-type-mismatch": [
           "Give both blocks the same bus_type, or build a second bundle."

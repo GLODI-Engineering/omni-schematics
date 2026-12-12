@@ -95,6 +95,18 @@
         "text": "PID"
       }
     },
+    "control.discrete_pid": {
+      "label": "Discrete PID Controller",
+      "category": "control",
+      "description": "Discrete-time PID controller sampled at a fixed period Ts, with a choice of integration method and an output clamp that stops the integrator winding up.",
+      "tags": ["pid", "controller", "feedback", "control", "discrete", "digital", "sampled"],
+      "main_param": "kp",
+      "symbol": {
+        "bbox": [60, 40],
+        "shape": "rect",
+        "text": "PID(z)"
+      }
+    },
     "control.product": {
       "label": "Product",
       "category": "control",
@@ -532,6 +544,25 @@
         "bbox": [60, 60],
         "shape": "rect",
         "text": "M"
+      }
+    },
+    "passive.three_winding_inductor": {
+      "label": "Three-winding inductor",
+      "category": "passive",
+      "description": "Three magnetically coupled windings: a self-inductance per winding and a coupling coefficient per pair. Each winding's + terminal is its dot. A centre-tapped secondary is windings 2 and 3 with n2 joined to p3.",
+      "tags": [
+        "physical",
+        "electrical",
+        "passive",
+        "transformer",
+        "coupled",
+        "centre-tap",
+        "center-tap"
+      ],
+      "symbol": {
+        "bbox": [60, 100],
+        "shape": "rect",
+        "text": "M3"
       }
     },
     "passive.transformer": {

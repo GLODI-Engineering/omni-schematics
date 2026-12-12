@@ -962,6 +962,32 @@ after the circuit, and the run writes each result to its `.log` under the entry'
 
 The schema checks only this shape. Which fields each type takes, their forms, which are required and which exclude each other are published by gsim-core's `capabilities().measurements`, and the compiler refuses a bad entry as `bad-measurement`, or a signal the deck does not produce as `unknown-measured-signal`, before the engine runs. Values are plain numbers: a measurement does not read sheet parameters or expressions.
 
+### 13.8 Rules
+
+`rules[]` lists run-time rules, in order. Each entry has a `name` and a `type`, and its other fields are general-simulator's own, under the engine's names. An entry is its card written out (gsim-core#280):
+
+```json
+"rules": [
+  { "name": "vout_high", "type": "above", "target": "V(n_c1_p)", "max": 52, "severity": "error", "action": "stop" }
+]
+```
+
+compiles to
+
+```
+vout_high kind=rule type=above action=stop max=52 severity=error target=V(n_c1_p)
+```
+
+after the circuit and the measurements: the name, `kind=rule`, `type`, then the other fields in key order. The run writes what fires to its event stream (`<deck>.events.jsonl` and `.txt`).
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `name` | string | yes | One token: a letter, then letters, digits or `_`. Unique within the list, compared without case. |
+| `type` | enum | yes | One of `above`, `below`, `outside`, `inside`, `forbidden_state`, `required_path`, `switch_timing`, `rate_of_change`, `body_diode`, `commutation_order`, `per_period`, `efficiency`, `zvs`, `loss_closure`. |
+| any other | token or list | per type | The key is a field name: lower case letters, digits and `_`, and never `kind`. The value is one card token: a number, a string with no spaces or `=`, `true` or `false`, or a non-empty list of numbers and strings, written comma-joined (`switches=S1,S2`). |
+
+The schema checks only this shape. gsim-core refuses a bad entry as `bad-rule`, including a bound rule (`above`, `below`, `outside`, `inside`) whose `target` the deck does not produce. general-simulator checks the rest of each type's grammar and names the rule and the field when it refuses one. The capabilities manifest lists the types as `rule_types`.
+
 ---
 
 ## 14. Fidelity tiers

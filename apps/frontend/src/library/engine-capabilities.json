@@ -1035,6 +1035,80 @@
       ]
     },
     {
+      "type": "passive.three_winding_inductor",
+      "emits": {
+        "card": "composite",
+        "letters": [
+          "L",
+          "L",
+          "L",
+          "K",
+          "K",
+          "K"
+        ],
+        "cards": [
+          [
+            "p1",
+            "n1"
+          ],
+          [
+            "p2",
+            "n2"
+          ],
+          [
+            "p3",
+            "n3"
+          ],
+          [],
+          [],
+          []
+        ]
+      },
+      "node_ports": [],
+      "unstamped_ports": [],
+      "output_ports": [],
+      "dynamic_outputs": false,
+      "vector_output": false,
+      "params": [
+        {
+          "param": "L1",
+          "field": "value",
+          "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "L2",
+          "field": "value",
+          "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "L3",
+          "field": "value",
+          "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "k12",
+          "field": "value",
+          "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "k13",
+          "field": "value",
+          "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "k23",
+          "field": "value",
+          "required": true,
+          "form": "scalar"
+        }
+      ]
+    },
+    {
       "type": "passive.inductor.coupled",
       "emits": {
         "card": "composite",
@@ -1748,6 +1822,12 @@
           "field": "ts",
           "required": true,
           "form": "scalar"
+        },
+        {
+          "param": "to",
+          "field": "to",
+          "required": false,
+          "form": "scalar"
         }
       ]
     },
@@ -1809,6 +1889,12 @@
           "param": "ts",
           "field": "ts",
           "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "to",
+          "field": "to",
+          "required": false,
           "form": "scalar"
         }
       ]
@@ -2063,6 +2149,12 @@
           "form": "scalar"
         },
         {
+          "param": "to",
+          "field": "to",
+          "required": false,
+          "form": "scalar"
+        },
+        {
           "param": "xc_count",
           "field": "xc_count",
           "required": false,
@@ -2091,6 +2183,12 @@
         {
           "param": "ts",
           "field": "ts",
+          "required": false,
+          "form": "scalar"
+        },
+        {
+          "param": "to",
+          "field": "to",
           "required": false,
           "form": "scalar"
         },
@@ -2131,6 +2229,12 @@
           "field": "ts",
           "required": false,
           "form": "scalar"
+        },
+        {
+          "param": "to",
+          "field": "to",
+          "required": false,
+          "form": "scalar"
         }
       ]
     },
@@ -2163,6 +2267,12 @@
           "field": "ts",
           "required": false,
           "form": "scalar"
+        },
+        {
+          "param": "to",
+          "field": "to",
+          "required": false,
+          "form": "scalar"
         }
       ]
     },
@@ -2193,6 +2303,12 @@
         {
           "param": "ts",
           "field": "ts",
+          "required": false,
+          "form": "scalar"
+        },
+        {
+          "param": "to",
+          "field": "to",
           "required": false,
           "form": "scalar"
         },
@@ -2300,6 +2416,88 @@
         {
           "param": "n",
           "field": "n",
+          "required": false,
+          "form": "scalar"
+        },
+        {
+          "param": "clamp",
+          "field": "clamp_lo",
+          "required": false,
+          "form": "scalar"
+        },
+        {
+          "param": "clamp_lo",
+          "field": "clamp_lo",
+          "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "clamp_hi",
+          "field": "clamp_hi",
+          "required": true,
+          "form": "scalar"
+        }
+      ]
+    },
+    {
+      "type": "control.discrete_pid",
+      "emits": {
+        "card": "block",
+        "kind": "discretepid"
+      },
+      "node_ports": [],
+      "unstamped_ports": [],
+      "output_ports": [
+        "out"
+      ],
+      "dynamic_outputs": false,
+      "vector_output": false,
+      "params": [
+        {
+          "param": "kp",
+          "field": "kp",
+          "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "ki",
+          "field": "ki",
+          "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "kd",
+          "field": "kd",
+          "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "n",
+          "field": "n",
+          "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "ts",
+          "field": "ts",
+          "required": true,
+          "form": "scalar"
+        },
+        {
+          "param": "to",
+          "field": "to",
+          "required": false,
+          "form": "scalar"
+        },
+        {
+          "param": "integration_method",
+          "field": "integration_method",
+          "required": false,
+          "form": "scalar"
+        },
+        {
+          "param": "clamp",
+          "field": "clamp_lo",
           "required": false,
           "form": "scalar"
         },
@@ -2530,6 +2728,12 @@
           "field": "kind",
           "required": true,
           "form": "choice"
+        },
+        {
+          "param": "op",
+          "field": "in",
+          "required": false,
+          "form": "scalar"
         }
       ],
       "choices": [
@@ -2583,6 +2787,12 @@
           "field": "kind",
           "required": true,
           "form": "choice"
+        },
+        {
+          "param": "kind",
+          "field": "d",
+          "required": false,
+          "form": "scalar"
         }
       ],
       "choices": [
@@ -2605,6 +2815,12 @@
       "dynamic_outputs": false,
       "vector_output": false,
       "params": [
+        {
+          "param": "modulus",
+          "field": "modulus",
+          "required": false,
+          "form": "scalar"
+        },
         {
           "param": "modulus",
           "field": "modulus",
@@ -3964,5 +4180,21 @@
       "results": "NAME = the value",
       "type": "error"
     }
+  ],
+  "rule_types": [
+    "above",
+    "below",
+    "outside",
+    "inside",
+    "forbidden_state",
+    "required_path",
+    "switch_timing",
+    "rate_of_change",
+    "body_diode",
+    "commutation_order",
+    "per_period",
+    "efficiency",
+    "zvs",
+    "loss_closure"
   ]
 }

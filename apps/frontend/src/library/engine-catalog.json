@@ -24,7 +24,8 @@
               "doc": "Wrap-around modulus. 0 means an unbounded counter.",
               "id": "modulus",
               "min": 0,
-              "type": "integer"
+              "type": "integer",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -379,7 +380,8 @@
               ],
               "doc": "State matrix A.",
               "id": "a",
-              "type": "matrix"
+              "type": "matrix",
+              "unit": "1"
             },
             {
               "default": [
@@ -389,7 +391,8 @@
               ],
               "doc": "Input matrix B; its column count sets the input-port count.",
               "id": "b",
-              "type": "matrix"
+              "type": "matrix",
+              "unit": "1"
             },
             {
               "default": [
@@ -399,7 +402,8 @@
               ],
               "doc": "Output matrix C; its row count is the width of the one vector output y.",
               "id": "c",
-              "type": "matrix"
+              "type": "matrix",
+              "unit": "1"
             },
             {
               "default": [
@@ -409,14 +413,24 @@
               ],
               "doc": "Feedthrough matrix D.",
               "id": "d",
-              "type": "matrix"
+              "type": "matrix",
+              "unit": "1"
             },
             {
               "default": 0.1,
               "doc": "Fixed sample period in seconds.",
               "id": "ts",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
+            },
+            {
+              "default": 0,
+              "doc": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+              "id": "to",
+              "min": 0,
+              "type": "number",
+              "unit": "s"
             }
           ],
           "ports": [
@@ -491,6 +505,14 @@
           "label": "Sample time",
           "min": 0,
           "name": "ts",
+          "type": "number"
+        },
+        {
+          "default": 0,
+          "description": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+          "label": "Sample offset",
+          "min": 0,
+          "name": "to",
           "type": "number"
         }
       ],
@@ -591,7 +613,8 @@
               ],
               "doc": "Numerator coefficients in descending powers of z.",
               "id": "num",
-              "type": "vector"
+              "type": "vector",
+              "unit": "1"
             },
             {
               "default": [
@@ -600,14 +623,24 @@
               ],
               "doc": "Denominator coefficients; den[0] must be nonzero.",
               "id": "den",
-              "type": "vector"
+              "type": "vector",
+              "unit": "1"
             },
             {
               "default": 0.1,
               "doc": "Fixed sample period in seconds.",
               "id": "ts",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
+            },
+            {
+              "default": 0,
+              "doc": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+              "id": "to",
+              "min": 0,
+              "type": "number",
+              "unit": "s"
             }
           ],
           "ports": [
@@ -657,6 +690,14 @@
           "label": "Sample time",
           "min": 0,
           "name": "ts",
+          "type": "number"
+        },
+        {
+          "default": 0,
+          "description": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+          "label": "Sample offset",
+          "min": 0,
+          "name": "to",
           "type": "number"
         }
       ],
@@ -744,7 +785,8 @@
               "default": 1,
               "doc": "Scalar multiplier applied to the input.",
               "id": "k",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -860,19 +902,22 @@
               "default": 0,
               "doc": "Integrator state at t = 0.",
               "id": "x0",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": -1e+30,
               "doc": "Output clamp lower bound. Set to a very negative number to disable.",
               "id": "lo",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 1e+30,
               "doc": "Output clamp upper bound. Set to a very large number to disable.",
               "id": "hi",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -1023,7 +1068,8 @@
               "default": 1,
               "doc": "Proportional gain.",
               "id": "kp",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 0,
@@ -1031,6 +1077,7 @@
               "id": "ki",
               "min": 0,
               "type": "number",
+              "unit": "1/s",
               "visible_when": {
                 "form": [
                   "parallel"
@@ -1063,6 +1110,7 @@
               "id": "kd",
               "min": 0,
               "type": "number",
+              "unit": "s",
               "visible_when": {
                 "form": [
                   "parallel"
@@ -1095,6 +1143,7 @@
               "doc": "Derivative filter coefficient N: the derivative term is filtered as N·s/(s + N), N in rad/s, in both forms.",
               "id": "n",
               "type": "number",
+              "unit": "rad/s",
               "visible_when": {
                 "structure": [
                   "pd",
@@ -1103,16 +1152,38 @@
               }
             },
             {
+              "choices": [
+                "fixed",
+                "signal"
+              ],
+              "default": "fixed",
+              "doc": "Where the output clamp comes from. fixed: the clamp_lo and clamp_hi parameters. signal: the clamp_lo and clamp_hi pins, both wired, so the limit can follow a signal such as the DC bus. Either way the integrator stops winding up at the clamp.",
+              "id": "clamp",
+              "type": "enum"
+            },
+            {
               "default": -1e+30,
               "doc": "Output clamp, low. The integrator stops winding up here.",
               "id": "clamp_lo",
-              "type": "number"
+              "type": "number",
+              "unit": "1",
+              "visible_when": {
+                "clamp": [
+                  "fixed"
+                ]
+              }
             },
             {
               "default": 1e+30,
               "doc": "Output clamp, high. The integrator stops winding up here.",
               "id": "clamp_hi",
-              "type": "number"
+              "type": "number",
+              "unit": "1",
+              "visible_when": {
+                "clamp": [
+                  "fixed"
+                ]
+              }
             }
           ],
           "ports": [
@@ -1131,6 +1202,22 @@
               "label": "u",
               "offset": 20,
               "side": "right"
+            },
+            {
+              "direction": "in",
+              "id": "clamp_hi",
+              "kind": "signal",
+              "label": "hi",
+              "offset": 30,
+              "side": "top"
+            },
+            {
+              "direction": "in",
+              "id": "clamp_lo",
+              "kind": "signal",
+              "label": "lo",
+              "offset": 30,
+              "side": "bottom"
             }
           ],
           "tier": "ideal"
@@ -1244,19 +1331,42 @@
           }
         },
         {
+          "choices": [
+            "fixed",
+            "signal"
+          ],
+          "default": "fixed",
+          "description": "Where the output clamp comes from. fixed: the clamp_lo and clamp_hi parameters. signal: the clamp_lo and clamp_hi pins, both wired, so the limit can follow a signal such as the DC bus. Either way the integrator stops winding up at the clamp.",
+          "label": "Clamp",
+          "name": "clamp",
+          "type": "enum"
+        },
+        {
           "default": -1e+30,
           "label": "Output clamp low",
           "name": "clamp_lo",
-          "type": "number"
+          "type": "number",
+          "visible_when": {
+            "clamp": [
+              "fixed"
+            ]
+          }
         },
         {
           "default": 1e+30,
           "label": "Output clamp high",
           "name": "clamp_hi",
-          "type": "number"
+          "type": "number",
+          "visible_when": {
+            "clamp": [
+              "fixed"
+            ]
+          }
         }
       ],
       "port_sigs": {
+        "clamp_hi": "inherit",
+        "clamp_lo": "inherit",
         "in": "inherit",
         "out": "from(in)"
       },
@@ -1271,6 +1381,26 @@
             "label": "",
             "offset": 20,
             "side": "left"
+          },
+          {
+            "id": "clamp_hi",
+            "kind": {
+              "dims": "scalar",
+              "domain": "signal"
+            },
+            "label": "hi",
+            "offset": 30,
+            "side": "top"
+          },
+          {
+            "id": "clamp_lo",
+            "kind": {
+              "dims": "scalar",
+              "domain": "signal"
+            },
+            "label": "lo",
+            "offset": 30,
+            "side": "bottom"
           }
         ],
         "outputs": [
@@ -1311,6 +1441,330 @@
     }
   },
   {
+    "filePath": "gsim-core/crates/gsim-core/data/component-library.json#control.discrete_pid",
+    "metadata": {
+      "name": "control.discrete_pid",
+      "aliases": [
+        "discrete pid",
+        "digital pid",
+        "discretepid",
+        "digital pi",
+        "z-domain pid"
+      ],
+      "paradigm": "signal-flow",
+      "domain": "signal",
+      "behavior": {
+        "causality": "causal",
+        "domain": "signal",
+        "equation_template": "control.discrete_pid",
+        "state_count": "dynamic"
+      },
+      "fidelities": [
+        {
+          "doc": "Discrete-time PID controller sampled at a fixed period: u[k] = Kp·e[k] + Ki·(discrete integral of e) + Kd·(filtered discrete derivative of e), with a fixed anti-windup clamp.",
+          "params": [
+            {
+              "default": 1,
+              "doc": "Proportional gain.",
+              "id": "kp",
+              "type": "number",
+              "unit": "1"
+            },
+            {
+              "default": 0,
+              "doc": "Integral gain: the integral term is Ki times the discrete integral of the error.",
+              "id": "ki",
+              "type": "number",
+              "unit": "1/s"
+            },
+            {
+              "default": 0,
+              "doc": "Derivative gain.",
+              "id": "kd",
+              "type": "number",
+              "unit": "s"
+            },
+            {
+              "default": 100,
+              "doc": "Derivative filter pole in rad/s. The filter is always forward Euler, whatever the integration method.",
+              "id": "n",
+              "min": 0,
+              "type": "number",
+              "unit": "rad/s"
+            },
+            {
+              "default": 0.0001,
+              "doc": "Fixed sample period in seconds. The controller runs once per period.",
+              "id": "ts",
+              "min": 0,
+              "type": "number",
+              "unit": "s"
+            },
+            {
+              "default": 0,
+              "doc": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+              "id": "to",
+              "min": 0,
+              "type": "number",
+              "unit": "s"
+            },
+            {
+              "choices": [
+                "forward",
+                "backward",
+                "trapezoidal"
+              ],
+              "default": "forward",
+              "doc": "How the integral term advances each sample. forward: y[k] = y[k-1] + T·e[k-1], no feedthrough. backward: y[k] = y[k-1] + T·e[k]. trapezoidal: y[k] = y[k-1] + (T/2)·(e[k-1] + e[k]).",
+              "id": "integration_method",
+              "type": "enum"
+            },
+            {
+              "choices": [
+                "fixed",
+                "signal"
+              ],
+              "default": "fixed",
+              "doc": "Where the output clamp comes from. fixed: the clamp_lo and clamp_hi parameters. signal: the clamp_lo and clamp_hi pins, both wired, so the limit can follow a signal such as the DC bus. Either way the integrator stops winding up at the clamp.",
+              "id": "clamp",
+              "type": "enum"
+            },
+            {
+              "default": -1e+30,
+              "doc": "Output clamp, low. The integrator stops winding up here.",
+              "id": "clamp_lo",
+              "type": "number",
+              "unit": "1",
+              "visible_when": {
+                "clamp": [
+                  "fixed"
+                ]
+              }
+            },
+            {
+              "default": 1e+30,
+              "doc": "Output clamp, high. The integrator stops winding up here.",
+              "id": "clamp_hi",
+              "type": "number",
+              "unit": "1",
+              "visible_when": {
+                "clamp": [
+                  "fixed"
+                ]
+              }
+            }
+          ],
+          "ports": [
+            {
+              "direction": "in",
+              "id": "in",
+              "kind": "signal",
+              "label": "",
+              "offset": 20,
+              "side": "left"
+            },
+            {
+              "direction": "out",
+              "id": "out",
+              "kind": "signal",
+              "label": "",
+              "offset": 20,
+              "side": "right"
+            },
+            {
+              "direction": "in",
+              "id": "clamp_hi",
+              "kind": "signal",
+              "label": "hi",
+              "offset": 30,
+              "side": "top"
+            },
+            {
+              "direction": "in",
+              "id": "clamp_lo",
+              "kind": "signal",
+              "label": "lo",
+              "offset": 30,
+              "side": "bottom"
+            }
+          ],
+          "tier": "ideal"
+        }
+      ],
+      "params": [
+        {
+          "default": 1,
+          "description": "Proportional gain.",
+          "label": "Kp",
+          "name": "kp",
+          "type": "number"
+        },
+        {
+          "default": 0,
+          "description": "Integral gain: the integral term is Ki times the discrete integral of the error.",
+          "label": "Ki",
+          "name": "ki",
+          "type": "number"
+        },
+        {
+          "default": 0,
+          "description": "Derivative gain.",
+          "label": "Kd",
+          "name": "kd",
+          "type": "number"
+        },
+        {
+          "default": 100,
+          "description": "Derivative filter pole in rad/s. The filter is always forward Euler, whatever the integration method.",
+          "label": "Filter N",
+          "min": 0,
+          "name": "n",
+          "type": "number"
+        },
+        {
+          "default": 0.0001,
+          "description": "Fixed sample period in seconds. The controller runs once per period.",
+          "label": "Sample time",
+          "min": 0,
+          "name": "ts",
+          "type": "number"
+        },
+        {
+          "default": 0,
+          "description": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+          "label": "Sample offset",
+          "min": 0,
+          "name": "to",
+          "type": "number"
+        },
+        {
+          "choices": [
+            "forward",
+            "backward",
+            "trapezoidal"
+          ],
+          "default": "forward",
+          "description": "How the integral term advances each sample. forward: y[k] = y[k-1] + T·e[k-1], no feedthrough. backward: y[k] = y[k-1] + T·e[k]. trapezoidal: y[k] = y[k-1] + (T/2)·(e[k-1] + e[k]).",
+          "label": "Integration",
+          "name": "integration_method",
+          "type": "enum"
+        },
+        {
+          "choices": [
+            "fixed",
+            "signal"
+          ],
+          "default": "fixed",
+          "description": "Where the output clamp comes from. fixed: the clamp_lo and clamp_hi parameters. signal: the clamp_lo and clamp_hi pins, both wired, so the limit can follow a signal such as the DC bus. Either way the integrator stops winding up at the clamp.",
+          "label": "Clamp",
+          "name": "clamp",
+          "type": "enum"
+        },
+        {
+          "default": -1e+30,
+          "description": "Output clamp, low. The integrator stops winding up here.",
+          "label": "Output clamp low",
+          "name": "clamp_lo",
+          "type": "number",
+          "visible_when": {
+            "clamp": [
+              "fixed"
+            ]
+          }
+        },
+        {
+          "default": 1e+30,
+          "description": "Output clamp, high. The integrator stops winding up here.",
+          "label": "Output clamp high",
+          "name": "clamp_hi",
+          "type": "number",
+          "visible_when": {
+            "clamp": [
+              "fixed"
+            ]
+          }
+        }
+      ],
+      "port_sigs": {
+        "clamp_hi": "inherit",
+        "clamp_lo": "inherit",
+        "in": "inherit",
+        "out": "from(in)"
+      },
+      "ports": {
+        "inputs": [
+          {
+            "id": "in",
+            "kind": {
+              "dims": "scalar",
+              "domain": "signal"
+            },
+            "label": "",
+            "offset": 20,
+            "side": "left"
+          },
+          {
+            "id": "clamp_hi",
+            "kind": {
+              "dims": "scalar",
+              "domain": "signal"
+            },
+            "label": "hi",
+            "offset": 30,
+            "side": "top"
+          },
+          {
+            "id": "clamp_lo",
+            "kind": {
+              "dims": "scalar",
+              "domain": "signal"
+            },
+            "label": "lo",
+            "offset": 30,
+            "side": "bottom"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "out",
+            "kind": {
+              "dims": "scalar",
+              "domain": "signal"
+            },
+            "label": "",
+            "offset": 20,
+            "side": "right"
+          }
+        ]
+      },
+      "version": 1,
+      "label": "Discrete PID Controller",
+      "category": "control",
+      "description": "Discrete-time PID controller sampled at a fixed period Ts, with a choice of integration method and an output clamp that stops the integrator winding up.",
+      "tags": [
+        "pid",
+        "controller",
+        "feedback",
+        "control",
+        "discrete",
+        "digital",
+        "sampled"
+      ],
+      "main_param": "kp",
+      "symbol": {
+        "bbox": [
+          60,
+          40
+        ],
+        "shape": "rect",
+        "text": "PID(z)"
+      },
+      "engineId": "control.discrete_pid",
+      "engineType": "control.discrete_pid",
+      "compilable": true
+    }
+  },
+  {
     "filePath": "gsim-core/crates/gsim-core/data/component-library.json#control.product",
     "metadata": {
       "name": "control.product",
@@ -1339,7 +1793,8 @@
               "doc": "Number of input signals (2-8).",
               "id": "n_inputs",
               "min": 2,
-              "type": "integer"
+              "type": "integer",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -1451,13 +1906,15 @@
               "default": -1,
               "doc": "Inclusive lower bound on the output.",
               "id": "lo",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 1,
               "doc": "Inclusive upper bound on the output.",
               "id": "hi",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -1586,7 +2043,8 @@
               ],
               "doc": "State matrix A.",
               "id": "a",
-              "type": "matrix"
+              "type": "matrix",
+              "unit": "1"
             },
             {
               "default": [
@@ -1596,7 +2054,8 @@
               ],
               "doc": "Input matrix B; its column count sets the input-port count.",
               "id": "b",
-              "type": "matrix"
+              "type": "matrix",
+              "unit": "1"
             },
             {
               "default": [
@@ -1606,7 +2065,8 @@
               ],
               "doc": "Output matrix C; its row count is the width of the one vector output y.",
               "id": "c",
-              "type": "matrix"
+              "type": "matrix",
+              "unit": "1"
             },
             {
               "default": [
@@ -1616,7 +2076,8 @@
               ],
               "doc": "Feedthrough matrix D.",
               "id": "d",
-              "type": "matrix"
+              "type": "matrix",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -1896,7 +2357,8 @@
               ],
               "doc": "Numerator polynomial coefficients, highest power first.",
               "id": "num",
-              "type": "vector"
+              "type": "vector",
+              "unit": "1"
             },
             {
               "default": [
@@ -1905,7 +2367,8 @@
               ],
               "doc": "Denominator polynomial coefficients, highest power first.",
               "id": "den",
-              "type": "vector"
+              "type": "vector",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -3145,14 +3608,16 @@
               "doc": "Frequency at the lowest input, in Hz.",
               "id": "f_min",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "Hz"
             },
             {
               "default": 1000,
               "doc": "Frequency at the highest input, in Hz.",
               "id": "f_max",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "Hz"
             }
           ],
           "ports": [
@@ -3763,14 +4228,24 @@
               "default": "",
               "doc": "Sample period in seconds, or \"variable\". Empty means continuous.",
               "id": "ts",
-              "type": "string"
+              "type": "string",
+              "unit": "s"
+            },
+            {
+              "default": 0,
+              "doc": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+              "id": "to",
+              "min": 0,
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 0,
               "doc": "Number of continuous states the script owns.",
               "id": "xc_count",
               "min": 0,
-              "type": "integer"
+              "type": "integer",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -3826,6 +4301,14 @@
           "label": "Sample time",
           "name": "ts",
           "type": "string"
+        },
+        {
+          "default": 0,
+          "description": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+          "label": "Sample offset",
+          "min": 0,
+          "name": "to",
+          "type": "number"
         },
         {
           "default": 0,
@@ -3969,14 +4452,24 @@
               "default": "",
               "doc": "Sample period in seconds, or \"variable\". Empty means continuous.",
               "id": "ts",
-              "type": "string"
+              "type": "string",
+              "unit": "s"
+            },
+            {
+              "default": 0,
+              "doc": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+              "id": "to",
+              "min": 0,
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 0,
               "doc": "Number of continuous states the script owns.",
               "id": "xc_count",
               "min": 0,
-              "type": "integer"
+              "type": "integer",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -4039,6 +4532,14 @@
           "label": "Sample time",
           "name": "ts",
           "type": "string"
+        },
+        {
+          "default": 0,
+          "description": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+          "label": "Sample offset",
+          "min": 0,
+          "name": "to",
+          "type": "number"
         },
         {
           "default": 0,
@@ -4182,7 +4683,16 @@
               "default": "",
               "doc": "Sample period in seconds, or \"variable\". Empty means continuous.",
               "id": "ts",
-              "type": "string"
+              "type": "string",
+              "unit": "s"
+            },
+            {
+              "default": 0,
+              "doc": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+              "id": "to",
+              "min": 0,
+              "type": "number",
+              "unit": "s"
             }
           ],
           "ports": [
@@ -4245,6 +4755,14 @@
           "label": "Sample time",
           "name": "ts",
           "type": "string"
+        },
+        {
+          "default": 0,
+          "description": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+          "label": "Sample offset",
+          "min": 0,
+          "name": "to",
+          "type": "number"
         }
       ],
       "port_sigs": {
@@ -4374,14 +4892,24 @@
               "default": "",
               "doc": "Sample period in seconds, or \"variable\". Empty means continuous.",
               "id": "ts",
-              "type": "string"
+              "type": "string",
+              "unit": "s"
+            },
+            {
+              "default": 0,
+              "doc": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+              "id": "to",
+              "min": 0,
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 0,
               "doc": "Number of continuous states the script owns.",
               "id": "xc_count",
               "min": 0,
-              "type": "integer"
+              "type": "integer",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -4437,6 +4965,14 @@
           "label": "Sample time",
           "name": "ts",
           "type": "string"
+        },
+        {
+          "default": 0,
+          "description": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+          "label": "Sample offset",
+          "min": 0,
+          "name": "to",
+          "type": "number"
         },
         {
           "default": 0,
@@ -4580,7 +5116,16 @@
               "default": "",
               "doc": "Sample period in seconds, or \"variable\". Empty means continuous.",
               "id": "ts",
-              "type": "string"
+              "type": "string",
+              "unit": "s"
+            },
+            {
+              "default": 0,
+              "doc": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+              "id": "to",
+              "min": 0,
+              "type": "number",
+              "unit": "s"
             }
           ],
           "ports": [
@@ -4643,6 +5188,14 @@
           "label": "Sample time",
           "name": "ts",
           "type": "string"
+        },
+        {
+          "default": 0,
+          "description": "Sample offset in seconds: the block runs at k·ts + to instead of k·ts, which puts two blocks sharing a period out of phase, or an interrupt inside a switching period. 0 means none. Needs a fixed period, and must be less than it.",
+          "label": "Sample offset",
+          "min": 0,
+          "name": "to",
+          "type": "number"
         }
       ],
       "port_sigs": {
@@ -5038,33 +5591,38 @@
               "doc": "Forward conductance in siemens.",
               "id": "g_on",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             },
             {
               "default": 1e-9,
               "doc": "Reverse leakage conductance in siemens.",
               "id": "g_off",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             },
             {
               "default": 0.6,
               "doc": "Forward threshold voltage V_F in volts.",
               "id": "v_f",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": -100,
               "doc": "Reverse breakdown voltage in volts.",
               "id": "v_breakdown",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": 0,
               "doc": "Conductance past reverse breakdown, in siemens.",
               "id": "g_breakdown",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             }
           ],
           "ports": [
@@ -5095,33 +5653,38 @@
               "doc": "Forward conductance in siemens.",
               "id": "g_on",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             },
             {
               "default": 1e-9,
               "doc": "Reverse leakage conductance in siemens.",
               "id": "g_off",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             },
             {
               "default": 0.6,
               "doc": "Forward threshold voltage V_F in volts.",
               "id": "v_f",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": -100,
               "doc": "Reverse breakdown voltage in volts.",
               "id": "v_breakdown",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": 0,
               "doc": "Conductance past reverse breakdown, in siemens.",
               "id": "g_breakdown",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             }
           ],
           "ports": [
@@ -5152,33 +5715,38 @@
               "doc": "Forward conductance in siemens.",
               "id": "g_on",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             },
             {
               "default": 1e-9,
               "doc": "Reverse leakage conductance in siemens.",
               "id": "g_off",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             },
             {
               "default": 0.6,
               "doc": "Forward threshold voltage V_F in volts.",
               "id": "v_f",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": -100,
               "doc": "Reverse breakdown voltage in volts.",
               "id": "v_breakdown",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": 0,
               "doc": "Conductance past reverse breakdown, in siemens.",
               "id": "g_breakdown",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             }
           ],
           "ports": [
@@ -5323,47 +5891,54 @@
               "doc": "Channel (drain-source) on-state resistance in ohms.",
               "id": "r_on",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "Ω"
             },
             {
               "default": 5,
               "doc": "Body diode forward conductance in siemens. Not the channel -- that is r_on.",
               "id": "body_g_on",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             },
             {
               "default": 1e-9,
               "doc": "Body diode reverse leakage conductance in siemens.",
               "id": "body_g_off",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             },
             {
               "default": 0.6,
               "doc": "Body diode forward threshold V_F in volts. NOT the gate threshold -- that is v_gs_th.",
               "id": "body_v_f",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": -100,
               "doc": "Body diode reverse breakdown voltage in volts.",
               "id": "body_v_breakdown",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": 0,
               "doc": "Body diode conductance past reverse breakdown, in siemens.",
               "id": "body_g_breakdown",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             },
             {
               "default": 0.5,
               "doc": "Gate threshold V_GS(th) in volts: the switch conducts while its gate signal is at or above this.",
               "id": "v_gs_th",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             }
           ],
           "ports": [
@@ -5402,47 +5977,54 @@
               "doc": "Channel (drain-source) on-state resistance in ohms.",
               "id": "r_on",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "Ω"
             },
             {
               "default": 5,
               "doc": "Body diode forward conductance in siemens. Not the channel -- that is r_on.",
               "id": "body_g_on",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             },
             {
               "default": 1e-9,
               "doc": "Body diode reverse leakage conductance in siemens.",
               "id": "body_g_off",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             },
             {
               "default": 0.6,
               "doc": "Body diode forward threshold V_F in volts. NOT the gate threshold -- that is v_gs_th.",
               "id": "body_v_f",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": -100,
               "doc": "Body diode reverse breakdown voltage in volts.",
               "id": "body_v_breakdown",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": 0,
               "doc": "Body diode conductance past reverse breakdown, in siemens.",
               "id": "body_g_breakdown",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             },
             {
               "default": 0.5,
               "doc": "Gate threshold V_GS(th) in volts: the switch conducts while its gate signal is at or above this.",
               "id": "v_gs_th",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             }
           ],
           "ports": [
@@ -5854,7 +6436,8 @@
               "doc": "Number of inputs. Ignored when op is `not`.",
               "id": "n_operands",
               "min": 2,
-              "type": "integer"
+              "type": "integer",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -6014,13 +6597,15 @@
               "default": -1,
               "doc": "Falling-edge threshold.",
               "id": "low",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 1,
               "doc": "Rising-edge threshold.",
               "id": "high",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -6280,49 +6865,56 @@
               "doc": "Stator phase resistance in ohms.",
               "id": "r_s",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "Ω"
             },
             {
               "default": 0.001,
               "doc": "d-axis inductance in henries.",
               "id": "l_d",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "H"
             },
             {
               "default": 0.001,
               "doc": "q-axis inductance in henries.",
               "id": "l_q",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "H"
             },
             {
               "default": 0.05,
               "doc": "Permanent-magnet flux linkage in Wb.",
               "id": "lambda_pm",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "Wb"
             },
             {
               "default": 4,
               "doc": "Number of pole pairs.",
               "id": "pole_pairs",
               "min": 1,
-              "type": "integer"
+              "type": "integer",
+              "unit": "1"
             },
             {
               "default": 0.001,
               "doc": "Rotor inertia in kg·m².",
               "id": "inertia",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "kg·m²"
             },
             {
               "default": 0.0001,
               "doc": "Viscous friction coefficient in N·m·s.",
               "id": "friction",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "N·m·s"
             }
           ],
           "ports": [
@@ -7066,7 +7658,8 @@
               ],
               "doc": "Non-empty list of [x, y] breakpoints; sorted by x at load.",
               "id": "points",
-              "type": "matrix"
+              "type": "matrix",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -7227,7 +7820,8 @@
             {
               "default": 0.000001,
               "id": "C",
-              "type": "number"
+              "type": "number",
+              "unit": "F"
             }
           ],
           "ports": [
@@ -7250,7 +7844,8 @@
             {
               "default": 0.000001,
               "id": "C",
-              "type": "number"
+              "type": "number",
+              "unit": "F"
             }
           ],
           "ports": [
@@ -7396,7 +7991,8 @@
             {
               "default": 0.000001,
               "id": "L",
-              "type": "number"
+              "type": "number",
+              "unit": "H"
             }
           ],
           "ports": [
@@ -7419,7 +8015,8 @@
             {
               "default": 0.000001,
               "id": "L",
-              "type": "number"
+              "type": "number",
+              "unit": "H"
             }
           ],
           "ports": [
@@ -7525,7 +8122,8 @@
               "default": 0.99,
               "doc": "Magnetic coupling factor (0 < K <= 1).",
               "id": "K",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": "",
@@ -7724,7 +8322,8 @@
             {
               "default": 1000,
               "id": "R",
-              "type": "number"
+              "type": "number",
+              "unit": "Ω"
             }
           ],
           "ports": [
@@ -7747,7 +8346,8 @@
             {
               "default": 1000,
               "id": "R",
-              "type": "number"
+              "type": "number",
+              "unit": "Ω"
             }
           ],
           "ports": [
@@ -7847,17 +8447,20 @@
             {
               "default": 0.000001,
               "id": "L1",
-              "type": "number"
+              "type": "number",
+              "unit": "H"
             },
             {
               "default": 0.000001,
               "id": "L2",
-              "type": "number"
+              "type": "number",
+              "unit": "H"
             },
             {
               "default": 0.99,
               "id": "k",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -7902,17 +8505,20 @@
             {
               "default": 0.000001,
               "id": "L1",
-              "type": "number"
+              "type": "number",
+              "unit": "H"
             },
             {
               "default": 0.000001,
               "id": "L2",
-              "type": "number"
+              "type": "number",
+              "unit": "H"
             },
             {
               "default": 0.99,
               "id": "k",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -7957,17 +8563,20 @@
             {
               "default": 0.000001,
               "id": "L1",
-              "type": "number"
+              "type": "number",
+              "unit": "H"
             },
             {
               "default": 0.000001,
               "id": "L2",
-              "type": "number"
+              "type": "number",
+              "unit": "H"
             },
             {
               "default": 0.99,
               "id": "k",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -8092,6 +8701,255 @@
     }
   },
   {
+    "filePath": "gsim-core/crates/gsim-core/data/component-library.json#passive.three_winding_inductor",
+    "metadata": {
+      "name": "passive.three_winding_inductor",
+      "aliases": [
+        "three winding transformer",
+        "centre-tapped transformer",
+        "center-tapped transformer",
+        "coupled inductor 3",
+        "three coupled inductors"
+      ],
+      "paradigm": "physical-network",
+      "domain": "physical-electrical",
+      "behavior": {
+        "causality": "acausal",
+        "domain": "electrical",
+        "equation_template": "physical_electrical.passive.three_winding_inductor",
+        "state_count": 0
+      },
+      "fidelities": [
+        {
+          "doc": "Three coupled inductors: a self-inductance per winding and a coupling coefficient per pair. The + terminal of each winding is its dot. A centre-tapped secondary is windings 2 and 3 with n2 and p3 joined.",
+          "params": [
+            {
+              "default": 0.0001,
+              "doc": "Self-inductance of winding 1 in henries.",
+              "id": "L1",
+              "type": "number",
+              "unit": "H"
+            },
+            {
+              "default": 0.000025,
+              "doc": "Self-inductance of winding 2 in henries.",
+              "id": "L2",
+              "type": "number",
+              "unit": "H"
+            },
+            {
+              "default": 0.000025,
+              "doc": "Self-inductance of winding 3 in henries.",
+              "id": "L3",
+              "type": "number",
+              "unit": "H"
+            },
+            {
+              "default": 0.99,
+              "doc": "Coupling coefficient between windings 1 and 2 (0 < k <= 1).",
+              "id": "k12",
+              "type": "number",
+              "unit": "1"
+            },
+            {
+              "default": 0.99,
+              "doc": "Coupling coefficient between windings 1 and 3 (0 < k <= 1).",
+              "id": "k13",
+              "type": "number",
+              "unit": "1"
+            },
+            {
+              "default": 0.99,
+              "doc": "Coupling coefficient between windings 2 and 3 (0 < k <= 1).",
+              "id": "k23",
+              "type": "number",
+              "unit": "1"
+            }
+          ],
+          "ports": [
+            {
+              "direction": "in",
+              "id": "p1",
+              "kind": "physical-electrical",
+              "label": "+1",
+              "offset": 20,
+              "side": "left"
+            },
+            {
+              "direction": "in",
+              "id": "n1",
+              "kind": "physical-electrical",
+              "label": "-1",
+              "offset": 60,
+              "side": "left"
+            },
+            {
+              "direction": "out",
+              "id": "p2",
+              "kind": "physical-electrical",
+              "label": "+2",
+              "offset": 20,
+              "side": "right"
+            },
+            {
+              "direction": "out",
+              "id": "n2",
+              "kind": "physical-electrical",
+              "label": "-2",
+              "offset": 40,
+              "side": "right"
+            },
+            {
+              "direction": "out",
+              "id": "p3",
+              "kind": "physical-electrical",
+              "label": "+3",
+              "offset": 60,
+              "side": "right"
+            },
+            {
+              "direction": "out",
+              "id": "n3",
+              "kind": "physical-electrical",
+              "label": "-3",
+              "offset": 80,
+              "side": "right"
+            }
+          ],
+          "tier": "ideal"
+        }
+      ],
+      "params": [
+        {
+          "default": 0.0001,
+          "description": "Self-inductance of winding 1 in henries.",
+          "label": "Inductance 1",
+          "name": "L1",
+          "type": "number"
+        },
+        {
+          "default": 0.000025,
+          "description": "Self-inductance of winding 2 in henries.",
+          "label": "Inductance 2",
+          "name": "L2",
+          "type": "number"
+        },
+        {
+          "default": 0.000025,
+          "description": "Self-inductance of winding 3 in henries.",
+          "label": "Inductance 3",
+          "name": "L3",
+          "type": "number"
+        },
+        {
+          "default": 0.99,
+          "description": "Coupling coefficient between windings 1 and 2 (0 < k <= 1).",
+          "label": "Coupling 1-2",
+          "name": "k12",
+          "type": "number"
+        },
+        {
+          "default": 0.99,
+          "description": "Coupling coefficient between windings 1 and 3 (0 < k <= 1).",
+          "label": "Coupling 1-3",
+          "name": "k13",
+          "type": "number"
+        },
+        {
+          "default": 0.99,
+          "description": "Coupling coefficient between windings 2 and 3 (0 < k <= 1).",
+          "label": "Coupling 2-3",
+          "name": "k23",
+          "type": "number"
+        }
+      ],
+      "ports": {
+        "inputs": [
+          {
+            "id": "p1",
+            "kind": {
+              "domain": "physical-electrical"
+            },
+            "label": "+1",
+            "offset": 20,
+            "side": "left"
+          },
+          {
+            "id": "n1",
+            "kind": {
+              "domain": "physical-electrical"
+            },
+            "label": "-1",
+            "offset": 60,
+            "side": "left"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "p2",
+            "kind": {
+              "domain": "physical-electrical"
+            },
+            "label": "+2",
+            "offset": 20,
+            "side": "right"
+          },
+          {
+            "id": "n2",
+            "kind": {
+              "domain": "physical-electrical"
+            },
+            "label": "-2",
+            "offset": 40,
+            "side": "right"
+          },
+          {
+            "id": "p3",
+            "kind": {
+              "domain": "physical-electrical"
+            },
+            "label": "+3",
+            "offset": 60,
+            "side": "right"
+          },
+          {
+            "id": "n3",
+            "kind": {
+              "domain": "physical-electrical"
+            },
+            "label": "-3",
+            "offset": 80,
+            "side": "right"
+          }
+        ]
+      },
+      "version": 1,
+      "label": "Three-winding inductor",
+      "category": "passive",
+      "description": "Three magnetically coupled windings: a self-inductance per winding and a coupling coefficient per pair. Each winding's + terminal is its dot. A centre-tapped secondary is windings 2 and 3 with n2 joined to p3.",
+      "tags": [
+        "physical",
+        "electrical",
+        "passive",
+        "transformer",
+        "coupled",
+        "centre-tap",
+        "center-tap"
+      ],
+      "symbol": {
+        "bbox": [
+          60,
+          100
+        ],
+        "shape": "rect",
+        "text": "M3"
+      },
+      "engineId": "passive.three_winding_inductor",
+      "engineType": "passive.three_winding_inductor",
+      "compilable": true
+    }
+  },
+  {
     "filePath": "gsim-core/crates/gsim-core/data/component-library.json#passive.transformer",
     "metadata": {
       "name": "passive.transformer",
@@ -8117,7 +8975,8 @@
             {
               "default": 1,
               "id": "n",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -8162,7 +9021,8 @@
             {
               "default": 1,
               "id": "n",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -8207,7 +9067,8 @@
             {
               "default": 1,
               "id": "n",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -8345,21 +9206,24 @@
               "doc": "Carrier frequency in Hz.",
               "id": "freq",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "Hz"
             },
             {
               "default": 0,
               "doc": "Rising-edge dead time in seconds.",
               "id": "red",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 0,
               "doc": "Falling-edge dead time in seconds.",
               "id": "fed",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             }
           ],
           "ports": [
@@ -8508,28 +9372,32 @@
               "doc": "Lower carrier-frequency bound in Hz.",
               "id": "f_min",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "Hz"
             },
             {
               "default": 50000,
               "doc": "Upper carrier-frequency bound in Hz.",
               "id": "f_max",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "Hz"
             },
             {
               "default": 0,
               "doc": "Rising-edge dead time in seconds.",
               "id": "red",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 0,
               "doc": "Falling-edge dead time in seconds.",
               "id": "fed",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             }
           ],
           "ports": [
@@ -9338,19 +10206,22 @@
               "doc": "Time at which the step occurs.",
               "id": "t_step",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 0,
               "doc": "Output value for t < t_step.",
               "id": "before",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 1,
               "doc": "Output value for t >= t_step.",
               "id": "after",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -9455,7 +10326,8 @@
             {
               "default": 10,
               "id": "t_window",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             }
           ],
           "ports": [
@@ -9542,17 +10414,20 @@
             {
               "default": 0,
               "id": "before",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 1,
               "id": "after",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 1,
               "id": "t_step",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             }
           ],
           "ports": [
@@ -9654,7 +10529,8 @@
               "doc": "Display window in seconds. The waveform viewer shows the most recent `t_window` of data.",
               "id": "t_window",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             }
           ],
           "ports": [
@@ -9750,7 +10626,8 @@
               "default": 1,
               "doc": "Constant output value: one number. A constant holds a single value; a vector constant waits for vector signals as a whole (#96), because a vector source obliges every block downstream to handle vectors.",
               "id": "value",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -9845,7 +10722,8 @@
               "default": 0,
               "doc": "DC current in amperes.",
               "id": "I",
-              "type": "number"
+              "type": "number",
+              "unit": "A"
             }
           ],
           "ports": [
@@ -9949,37 +10827,43 @@
               "default": 0,
               "doc": "Initial current in amperes.",
               "id": "I1",
-              "type": "number"
+              "type": "number",
+              "unit": "A"
             },
             {
               "default": 1,
               "doc": "Pulsed current in amperes.",
               "id": "I2",
-              "type": "number"
+              "type": "number",
+              "unit": "A"
             },
             {
               "default": 0,
               "doc": "Rise delay.",
               "id": "TD1",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 1e-9,
               "doc": "Rise time constant.",
               "id": "TAU1",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 0.000001,
               "doc": "Fall delay.",
               "id": "TD2",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 1e-8,
               "doc": "Fall time constant.",
               "id": "TAU2",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             }
           ],
           "ports": [
@@ -10119,43 +11003,50 @@
               "default": 0,
               "doc": "Initial current in amperes.",
               "id": "I1",
-              "type": "number"
+              "type": "number",
+              "unit": "A"
             },
             {
               "default": 1,
               "doc": "Pulsed current in amperes.",
               "id": "I2",
-              "type": "number"
+              "type": "number",
+              "unit": "A"
             },
             {
               "default": 0,
               "doc": "Delay before the first pulse.",
               "id": "TD",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 1e-9,
               "doc": "Pulse rise time.",
               "id": "TR",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 1e-9,
               "doc": "Pulse fall time.",
               "id": "TF",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 5e-7,
               "doc": "Pulse width.",
               "id": "PW",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 0.000001,
               "doc": "Pulse period.",
               "id": "PER",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             }
           ],
           "ports": [
@@ -10302,7 +11193,8 @@
               "default": "0 0 1u 1 2u 0",
               "doc": "Space-separated time-current pairs.",
               "id": "points",
-              "type": "string"
+              "type": "string",
+              "unit": "s, A"
             }
           ],
           "ports": [
@@ -10407,31 +11299,36 @@
               "default": 0,
               "doc": "Offset current in amperes.",
               "id": "VO",
-              "type": "number"
+              "type": "number",
+              "unit": "A"
             },
             {
               "default": 1,
               "doc": "Amplitude in amperes.",
               "id": "VA",
-              "type": "number"
+              "type": "number",
+              "unit": "A"
             },
             {
               "default": 1000,
               "doc": "Carrier frequency in hertz.",
               "id": "FC",
-              "type": "number"
+              "type": "number",
+              "unit": "Hz"
             },
             {
               "default": 0.5,
               "doc": "Modulation index.",
               "id": "MDI",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 100,
               "doc": "Signal frequency in hertz.",
               "id": "FS",
-              "type": "number"
+              "type": "number",
+              "unit": "Hz"
             }
           ],
           "ports": [
@@ -10678,37 +11575,43 @@
               "default": 0,
               "doc": "Offset current in amperes.",
               "id": "VO",
-              "type": "number"
+              "type": "number",
+              "unit": "A"
             },
             {
               "default": 1,
               "doc": "Amplitude in amperes.",
               "id": "VA",
-              "type": "number"
+              "type": "number",
+              "unit": "A"
             },
             {
               "default": 1000,
               "doc": "Frequency in hertz.",
               "id": "FREQ",
-              "type": "number"
+              "type": "number",
+              "unit": "Hz"
             },
             {
               "default": 0,
               "doc": "Delay before waveform starts.",
               "id": "TD",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 0,
               "doc": "Exponential damping factor.",
               "id": "THETA",
-              "type": "number"
+              "type": "number",
+              "unit": "1/s"
             },
             {
               "default": 0,
               "doc": "Phase in degrees.",
               "id": "PHASE",
-              "type": "number"
+              "type": "number",
+              "unit": "°"
             }
           ],
           "ports": [
@@ -10857,7 +11760,8 @@
             {
               "default": 1,
               "id": "gain",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -10974,7 +11878,8 @@
             {
               "default": 1,
               "id": "gain",
-              "type": "number"
+              "type": "number",
+              "unit": "Ω"
             }
           ],
           "ports": [
@@ -11087,7 +11992,8 @@
               "default": 0.001,
               "doc": "Transconductance in siemens.",
               "id": "gain",
-              "type": "number"
+              "type": "number",
+              "unit": "S"
             }
           ],
           "ports": [
@@ -11229,7 +12135,8 @@
               "default": 1,
               "doc": "Voltage gain.",
               "id": "gain",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -11368,41 +12275,47 @@
               "default": 0,
               "doc": "Value before the rise starts.",
               "id": "v1",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 1,
               "doc": "Asymptotic value of the rise.",
               "id": "v2",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 0,
               "doc": "Delay before the rise, in seconds.",
               "id": "td1",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 1,
               "doc": "Rise time constant in seconds.",
               "id": "tau1",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 1e+30,
               "doc": "Delay before the fall, in seconds (1e30 = never falls).",
               "id": "td2",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 1,
               "doc": "Fall time constant in seconds.",
               "id": "tau2",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             }
           ],
           "ports": [
@@ -11537,48 +12450,55 @@
               "default": 0,
               "doc": "Value before the first pulse.",
               "id": "v1",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 1,
               "doc": "Value during the pulse.",
               "id": "v2",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 0,
               "doc": "Delay before the first edge, in seconds.",
               "id": "td",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 0,
               "doc": "Rise time in seconds.",
               "id": "tr",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 0,
               "doc": "Fall time in seconds.",
               "id": "tf",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 1e+30,
               "doc": "Flat-top width in seconds (1e30 = never falls).",
               "id": "pw",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 1e+30,
               "doc": "Period in seconds (1e30 = single pulse).",
               "id": "per",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             }
           ],
           "ports": [
@@ -11728,7 +12648,8 @@
               ],
               "doc": "Non-empty list of [t, value] breakpoints, t in seconds; sorted by t at load.",
               "id": "points",
-              "type": "matrix"
+              "type": "matrix",
+              "unit": "s, 1"
             },
             {
               "default": false,
@@ -11852,7 +12773,8 @@
               ],
               "doc": "Non-empty list of [t, value] breakpoints, t in seconds; sorted by t at load.",
               "id": "points",
-              "type": "matrix"
+              "type": "matrix",
+              "unit": "s, 1"
             },
             {
               "default": false,
@@ -11967,34 +12889,39 @@
               "default": 1,
               "doc": "Peak amplitude.",
               "id": "va",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 1000,
               "doc": "Carrier frequency in Hz.",
               "id": "fc",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "Hz"
             },
             {
               "default": 100,
               "doc": "Modulating frequency in Hz.",
               "id": "fs",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "Hz"
             },
             {
               "default": 0,
               "doc": "DC offset.",
               "id": "v0",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 0,
               "doc": "Modulation index.",
               "id": "mdi",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
@@ -12121,39 +13048,45 @@
               "default": 1,
               "doc": "Peak amplitude.",
               "id": "va",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 1000,
               "doc": "Frequency in Hz.",
               "id": "freq",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "Hz"
             },
             {
               "default": 0,
               "doc": "DC offset.",
               "id": "v0",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 0,
               "doc": "Start delay in seconds.",
               "id": "td",
               "min": 0,
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 0,
               "doc": "Exponential damping factor in 1/s.",
               "id": "theta",
-              "type": "number"
+              "type": "number",
+              "unit": "1/s"
             },
             {
               "default": 0,
               "doc": "Phase offset in degrees.",
               "id": "phase",
-              "type": "number"
+              "type": "number",
+              "unit": "°"
             }
           ],
           "ports": [
@@ -12363,7 +13296,8 @@
               "default": 0,
               "doc": "DC voltage in volts",
               "id": "V",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             }
           ],
           "ports": [
@@ -12467,37 +13401,43 @@
               "default": 0,
               "doc": "initial voltage in volts",
               "id": "V1",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": 1,
               "doc": "pulsed voltage in volts",
               "id": "V2",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": 0,
               "doc": "rise delay",
               "id": "TD1",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 1e-9,
               "doc": "rise tau",
               "id": "TAU1",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 0.000001,
               "doc": "fall delay",
               "id": "TD2",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 1e-8,
               "doc": "fall tau",
               "id": "TAU2",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             }
           ],
           "ports": [
@@ -12641,43 +13581,50 @@
               "default": 0,
               "doc": "Initial (off) voltage in volts",
               "id": "V1",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": 1,
               "doc": "Pulsed (on) voltage in volts",
               "id": "V2",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": 0,
               "doc": "delay",
               "id": "TD",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 1e-9,
               "doc": "rise time",
               "id": "TR",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 1e-9,
               "doc": "fall time",
               "id": "TF",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 5e-7,
               "doc": "pulse width",
               "id": "PW",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 0.000001,
               "doc": "period",
               "id": "PER",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             }
           ],
           "ports": [
@@ -12824,7 +13771,8 @@
               "default": "0 0 1u 1 2u 0",
               "doc": "space-separated time-value pairs",
               "id": "points",
-              "type": "string"
+              "type": "string",
+              "unit": "s, V"
             }
           ],
           "ports": [
@@ -12929,31 +13877,36 @@
               "default": 0,
               "doc": "offset voltage in volts",
               "id": "VO",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": 1,
               "doc": "amplitude in volts",
               "id": "VA",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": 1000,
               "doc": "carrier freq",
               "id": "FC",
-              "type": "number"
+              "type": "number",
+              "unit": "Hz"
             },
             {
               "default": 0.5,
               "doc": "modulation index",
               "id": "MDI",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 100,
               "doc": "signal freq",
               "id": "FS",
-              "type": "number"
+              "type": "number",
+              "unit": "Hz"
             }
           ],
           "ports": [
@@ -13200,37 +14153,43 @@
               "default": 0,
               "doc": "offset",
               "id": "VO",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": 1,
               "doc": "amplitude",
               "id": "VA",
-              "type": "number"
+              "type": "number",
+              "unit": "V"
             },
             {
               "default": 1000,
               "doc": "frequency Hz",
               "id": "FREQ",
-              "type": "number"
+              "type": "number",
+              "unit": "Hz"
             },
             {
               "default": 0,
               "doc": "delay",
               "id": "TD",
-              "type": "number"
+              "type": "number",
+              "unit": "s"
             },
             {
               "default": 0,
               "doc": "damping",
               "id": "THETA",
-              "type": "number"
+              "type": "number",
+              "unit": "1/s"
             },
             {
               "default": 0,
               "doc": "phase in degrees",
               "id": "PHASE",
-              "type": "number"
+              "type": "number",
+              "unit": "°"
             }
           ],
           "ports": [
@@ -13423,19 +14382,22 @@
               "default": "auto",
               "doc": "'auto' moves the capture to start at t = 0, which is what a scope export centred on its trigger needs. 'none' keeps the file's own times. A number shifts by that many seconds.",
               "id": "tshift",
-              "type": "string"
+              "type": "string",
+              "unit": "s"
             },
             {
               "default": 1,
               "doc": "Every value is scaled by this, for a x10 probe.",
               "id": "scale",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             },
             {
               "default": 0,
               "doc": "Added to every value after scaling, to remove a DC offset.",
               "id": "offset",
-              "type": "number"
+              "type": "number",
+              "unit": "1"
             }
           ],
           "ports": [
