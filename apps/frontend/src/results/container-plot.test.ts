@@ -233,3 +233,39 @@ describe("plotting a run that carries no map", () => {
     expect(detail).toMatchObject({ quantity: "voltage", unit: "V", domain: "time" });
   });
 });
+
+describe("a window is not read again for a few pixels (#530)", () => {
+  it("rounds the budget up to a power of two", async () => {
+    const { readBudget } = await import("./container-plot");
+    expect([readBudget(1000), readBudget(1024), readBudget(1025), readBudget(1970)]).toEqual([
+      1024, 1024, 2048, 2048,
+    ]);
+  });
+
+  it("reads a window once for a chart that grows or shrinks a scrollbar's width", async () => {
+    const { requestContainerWindow } = await import("./container-plot");
+    await plot();
+    const refs = [{ simId: "run-1", signalName: "V(n_out)" }];
+    const window: [number, number] = [0, 1e-4];
+    expect(await requestContainerWindow(refs, window, 1970)).toBeGreaterThan(0);
+    // 15 px narrower, then wider again: the same power of two, and nothing read.
+    expect(await requestContainerWindow(refs, window, 1940)).toBe(0);
+    expect(await requestContainerWindow(refs, window, 1970)).toBe(0);
+    // Half the width is already covered by the finer read.
+    expect(await requestContainerWindow(refs, window, 900)).toBe(0);
+    // Wider than the read was: that does need more points.
+    expect(await requestContainerWindow(refs, window, 3000)).toBeGreaterThan(0);
+  });
+
+  it("writes a window's signals in one store update", async () => {
+    const { requestContainerWindow } = await import("./container-plot");
+    await plot();
+    let writes = 0;
+    const unsubscribe = useWaveformStore.subscribe((state, previous) => {
+      if (state.signalCache !== previous.signalCache) writes += 1;
+    });
+    await requestContainerWindow([{ simId: "run-1", signalName: "V(n_out)" }], [0, 1e-4], 64);
+    unsubscribe();
+    expect(writes).toBe(1);
+  });
+});

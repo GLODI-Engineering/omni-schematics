@@ -787,6 +787,67 @@ suite("Omni Schematics — VS Code integration", () => {
     });
 
     /**
+     * #530: every fit gesture lands and then the plot stops changing. The owner pressed `↔ all`
+     * on a buck run and the plot re-rendered for minutes.
+     */
+    test("a fit gesture lands, then the plot stops redrawing (#530)", async () => {
+      type Settle = {
+        landed: { instances: number; draws: number };
+        quiet: { instances: number; draws: number };
+        scales: [number, number][];
+      };
+      const plot = ["I(l1)", "I(vin)", "V(n_cout_p)"];
+      let whole: [number, number] | undefined;
+      for (const gesture of [
+        "idle",
+        "fit-x",
+        "fit-y",
+        "wheel",
+        "fit-x",
+        "wheel",
+        "dblclick",
+        "idle",
+      ]) {
+        const got = await api.probe<Settle>(
+          "waveform",
+          "fitSettles",
+          {
+            gesture,
+            ...(gesture === "fit-x" && whole === undefined ? { plot } : {}),
+            // The owner's acceptance for idle: no redraw over 5 s with nothing pressed.
+            ...(gesture === "idle" ? { settleMs: 500, watchMs: 5000 } : {}),
+          },
+          30_000,
+        );
+        console.log(`[integration] #530 ${gesture}: ${JSON.stringify(got)}`);
+        if (gesture === "fit-x") whole ??= got.scales[0];
+        if (gesture === "fit-x" || gesture === "dblclick") {
+          // The whole run, whatever window was read last.
+          for (const [from, to] of got.scales) {
+            assert.ok(
+              Math.abs(from - (whole?.[0] ?? 0)) < 1e-12 &&
+                Math.abs(to - (whole?.[1] ?? 0)) < 1e-12,
+              `${gesture} fits the whole run ${JSON.stringify(whole)}, got [${from}, ${to}]`,
+            );
+          }
+        }
+        assert.equal(
+          got.landed.instances,
+          got.scales.length,
+          `${gesture}: a new window is drawn into the chart there, not into a new one`,
+        );
+        if (gesture === "idle") {
+          assert.equal(got.landed.draws, 0, "idle: not one redraw with nothing pressed");
+        }
+        assert.deepEqual(
+          got.quiet,
+          { instances: got.scales.length, draws: 0 },
+          `${gesture}: after it landed, one chart and no redraw (landed ${JSON.stringify(got.landed)})`,
+        );
+      }
+    });
+
+    /**
      * #492: a run's `kind=measure` results land in `<netlist stem>.log`, which nothing read. They
      * now reach the result document and the waveform panel's Measurements table.
      */

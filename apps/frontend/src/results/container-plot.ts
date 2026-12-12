@@ -37,6 +37,7 @@ import type { SignalDetail } from "../ipc/types";
 import { useGraphStore } from "../store/graph";
 import { useIpcStore } from "../store/ipc";
 import { useWaveformStore } from "../store/waveform";
+import { clearRunExtents, setRunExtent } from "../waveform/axes-config";
 import { fileSourceBlockIds } from "../waveform/measured";
 import { populateWaveformViewer } from "../waveform/populate";
 import type { SignalRef, WaveformSignal } from "../waveform/types";
@@ -138,7 +139,13 @@ function captureLookup(
 }
 
 /** The last window asked of each run, so a redraw does not refetch it. */
-const lastWindow = new Map<string, string>();
+const lastWindow = new Map<string, { windowKey: string; budget: number }>();
+
+/** A read's point budget: the asked one rounded up to a power of two (#530). */
+export function readBudget(maxPoints: number): number {
+  if (!Number.isFinite(maxPoints) || maxPoints <= 1) return 1;
+  return 2 ** Math.ceil(Math.log2(maxPoints));
+}
 
 /**
  * What the last window of each run cost to fetch.
@@ -188,6 +195,7 @@ function evictOldSources(): void {
     if (oldest === undefined) return;
     sources.get(oldest)?.close();
     sources.delete(oldest);
+    setRunExtent(oldest, null);
     lastWindow.delete(oldest);
     lastWindowBytes.delete(oldest);
     originIndexes.delete(oldest);
@@ -201,6 +209,7 @@ export function closeContainers(): void {
     source.close();
   }
   sources.clear();
+  clearRunExtents();
   lastWindow.clear();
   lastWindowBytes.clear();
   originIndexes.clear();
@@ -368,6 +377,7 @@ export async function plotContainer(options: {
   // of the insertion order `evictOldSources` reads.
   sources.delete(simId);
   sources.set(simId, source);
+  setRunExtent(simId, source.extent ?? null);
   lastWindow.delete(simId);
   const origins = originLookup(provenance, recorded);
   originIndexes.delete(simId);
@@ -452,6 +462,7 @@ async function loadWindow(
   const origins = originIndexes.get(simId) ?? null;
   const captures = captureIndexes.get(simId);
 
+  const batch: WaveformSignal[] = [];
   names.forEach((name, index) => {
     const meta = byName.get(name);
     const where = origins ? origins(name) : {};
@@ -472,11 +483,12 @@ async function loadWindow(
       ...(capture?.measured ? { measured: true } : {}),
       ...(capture?.covered ? { covered: capture.covered } : {}),
     };
-    // Replaced, not merged: this *is* the samples for the window on screen, so
-    // a previous window's points must not be left beside it. `cacheSignal`
-    // overwrites the entry, which is what the viewer reads on its next draw.
-    store.cacheSignal(simId, name, signal);
+    batch.push(signal);
   });
+  // Replaced, not merged: this *is* the samples for the window on screen, so
+  // a previous window's points must not be left beside it. One store write for the whole window
+  // (#530): one per signal redrew every chart once per signal, nine times for the buck.
+  store.cacheSignals(simId, batch);
   return slice.sweep.length;
 }
 
@@ -509,13 +521,21 @@ export async function requestContainerWindow(
   // splits one run across several axes, and one plan covering the run costs
   // one round trip where one plan per axes costs four.
   const names = source.names();
-  const key = JSON.stringify([window, maxPoints, names]);
-  if (lastWindow.get(simId) === key) return 0;
-  lastWindow.set(simId, key);
+  // #530: the budget a chart asks for is twice its width, and its width moves by a scrollbar's
+  // few pixels whenever what is drawn around it reflows -- which a new window can cause, as the
+  // measurements under a chart are computed from the window. With the budget in the key as asked,
+  // every such reflow was a new read, whose result reflowed again: a plot that never stopped
+  // redrawing. Rounded up to a power of two, and a window already read at least as finely is not
+  // read again, so a few pixels can no longer start a read.
+  const budget = readBudget(maxPoints);
+  const windowKey = JSON.stringify([window, names]);
+  const last = lastWindow.get(simId);
+  if (last && last.windowKey === windowKey && last.budget >= budget) return 0;
+  lastWindow.set(simId, { windowKey, budget });
 
   const before = source.bytesFetched;
   try {
-    await loadWindow(simId, names, window, maxPoints);
+    await loadWindow(simId, names, window, budget);
   } catch (error) {
     // A refused or failed read leaves the previous window on screen, which is
     // the right answer: the trace the user was looking at is still the trace

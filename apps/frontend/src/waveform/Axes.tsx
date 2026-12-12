@@ -156,6 +156,8 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
   const sizeRef = useRef({ width: plotWidth, height: plotHeight });
   sizeRef.current = { width: plotWidth, height: plotHeight };
   const spinesRef = useRef<SpineSpec[]>([]);
+  /** The hook-relevant values the live chart was built with; see `config` in the effect. */
+  const configRef = useRef<unknown[]>([]);
   const dragOverRef = useRef(false);
   // Last zoom bounds this component pushed into uPlot — lets the sync effect
   // below tell "store changed because we applied it" apart from "store
@@ -393,7 +395,14 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
       return;
     }
 
-    if (uplotRef.current && !needsReinit) {
+    // What the hooks below close over besides the spines. A change in any of them needs a chart
+    // built with the new values; anything else (a new window of samples, above all) does not.
+    const config: unknown[] = [bodeMode, xDomain, magSpineKey, bodeMargins, onZoomChange];
+    const configChanged =
+      config.length !== configRef.current.length ||
+      config.some((value, index) => value !== configRef.current[index]);
+
+    if (uplotRef.current && !needsReinit && !configChanged) {
       // Same spine set — just update data without destroying the instance.
       // `false` keeps the viewer's current zoom/pan instead of uPlot's
       // default of autoscaling back out on every streamed chunk.
@@ -437,6 +446,10 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
         // alone, and a deliberate box zooms both.
         drag: { x: true, y: true, uni: 30 },
         bind: {
+          // uPlot's own double-click autoscales to the data it holds, which for a run read by
+          // window is the window, and it raced the double-click below that fits the whole run
+          // (#530): whichever landed last won. Off; ours is the one.
+          dblclick: () => null,
           mousedown: makePanAwareMousedown(
             () => axesEntryRef.current?.panMode,
             () => spinesRef.current[0]?.scaleKey ?? "y",
@@ -593,6 +606,7 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
 
     uplotRef.current = new uPlot(opts, data, containerRef.current);
     spinesRef.current = spines;
+    configRef.current = config;
     // Harness door, same role as `__gensim_canvasFitView` on the schematic
     // side: scripts/stress-waveform.mjs reads how many points are actually
     // on screen, which is the one thing a screenshot cannot tell you.
@@ -615,15 +629,13 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
       yMin: currentEntry?.yMin,
       yMax: currentEntry?.yMax,
     };
-
-    return () => {
-      if (uplotRef.current) {
-        uplotRef.current.destroy();
-        uplotRef.current = null;
-        spinesRef.current = [];
-      }
-      _registerChart(axesId, null);
-    };
+    // No cleanup here (#530). There was one, destroying the chart, and React runs an effect's
+    // cleanup before *every* re-run -- so each new window of samples (`signalCache` is a
+    // dependency) threw the chart away and built a new one, and the `setData` path above never
+    // ran. A new chart reflows the panel, the reflow moved the width by a scrollbar, the width
+    // was in the window read's key, and the read's samples built a new chart again: the
+    // endless re-render the owner saw. The chart is destroyed on unmount, below, and rebuilt
+    // only when its spines or `config` change.
   }, [
     refs,
     signalCache,
@@ -641,6 +653,19 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
     annotationLines,
     marginBadge,
   ]);
+
+  useEffect(
+    () => () => {
+      if (uplotRef.current) {
+        uplotRef.current.destroy();
+        uplotRef.current = null;
+        spinesRef.current = [];
+        configRef.current = [];
+      }
+      _registerChart(axesId, null);
+    },
+    [axesId],
+  );
 
   // Apply zoom state set by the toolbar (Zoom In/Out/Fit), double-click
   // reset, or wheel-zoom to the live uPlot instance. This is what makes

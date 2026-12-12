@@ -118,6 +118,8 @@ export interface WaveformState {
   /** FE-164: empty an axes' signals and reset its zoom/cursor state, leaving id/figureId/row/col/mode/couplingGroupId untouched. */
   clearAxes: (axesId: string) => void;
   cacheSignal: (simId: string, name: string, data: WaveformSignal) => void;
+  /** Several signals of one run in one store write, each replacing its entry (#530). */
+  cacheSignals: (simId: string, signals: WaveformSignal[]) => void;
   /**
    * Take what the run's manifest says about its signals.
    *
@@ -505,6 +507,15 @@ export const useWaveformStore = create<WaveformState>((set, get) => ({
     set((state) => {
       const signalCache = new Map(state.signalCache);
       signalCache.set(key, data);
+      return { signalCache };
+    });
+  },
+
+  cacheSignals: (simId, signals) => {
+    if (signals.length === 0) return;
+    set((state) => {
+      const signalCache = new Map(state.signalCache);
+      for (const signal of signals) signalCache.set(_signalCacheKey(simId, signal.name), signal);
       return { signalCache };
     });
   },
