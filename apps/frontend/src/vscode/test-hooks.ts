@@ -321,6 +321,12 @@ const PROBES: Record<string, Probe> = {
         analyses: [{ id: "test_tran", type: "TRAN", t_end: args.tEnd, t_step: args.tStep }],
       } as never);
     }
+    // #492: a sheet's measurements, written where the Measurements editor writes them.
+    if (Array.isArray(args.measurements)) {
+      const graph = useGraphStore.getState();
+      const simulation = graph.document.model.simulation ?? {};
+      graph.setSimulation({ ...simulation, measurements: args.measurements } as never);
+    }
     const { triggerRun } = await import("../shell/run");
     await triggerRun();
     return {
@@ -427,6 +433,12 @@ const PROBES: Record<string, Probe> = {
   nameNode: (args) => ({
     refusal: commitNodeName(String(args.wireId ?? ""), String(args.name ?? "")),
   }),
+
+  /** The measurement results table as drawn (#492): one row of cell texts per result. */
+  measurementsTable: () =>
+    [...document.querySelectorAll(".run-measurements__table tbody tr")].map((row) =>
+      [...row.querySelectorAll("td")].map((cell) => cell.textContent ?? ""),
+    ),
 
   /** What the editor said about it, which is how a refusal reaches the user. */
   toasts: () => useToastStore.getState().toasts.map((toast) => toast.message),

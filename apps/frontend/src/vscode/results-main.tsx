@@ -43,6 +43,7 @@ function load(text: string, root: HTMLElement, render: () => void): void {
       // the only side that knows where the document is on disk.
       applyResult({
         run: parsed.external.run,
+        ...(parsed.external.measurements ? { measurements: parsed.external.measurements } : {}),
         sweep: new Float64Array(0),
         sweepDomain: "time",
         signals: [],

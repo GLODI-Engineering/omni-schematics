@@ -562,6 +562,23 @@ export interface RunEventSummary {
   detail: string;
 }
 
+/**
+ * One `kind=measure` result from the run's `.log` (#492), with what the deck's card says about
+ * it: the unit its type and signal give, and the window it was taken over.
+ */
+export interface RunMeasurementResult {
+  /** The `.log` key: the card's name, or `NAME_suffix` for a type with several results. */
+  name: string;
+  /** null when the engine wrote `nan`: the measurement could not be taken over that window. */
+  value: number | null;
+  /** "" when the signal is a block's output, which carries no unit. */
+  unit: string;
+  /** "0.02 s to 0.04 s", "at 0.01 s", or "whole run". */
+  window: string;
+  /** The card's `type=`, when a card names this result. */
+  type?: string;
+}
+
 export type RunResult =
   | {
       ok: true;
@@ -603,6 +620,8 @@ export type RunResult =
        * names rather than guessing.
        */
       provenance?: RunProvenance;
+      /** The run's measurement results (#492), from its `.log`. Absent when it has none. */
+      measurements?: RunMeasurementResult[];
     }
   | {
       ok: false;

@@ -37,6 +37,7 @@ import * as path from "node:path";
 
 import type {
   RunEventSummary,
+  RunMeasurementResult,
   RunOutputLine,
   RunRequest,
   RunResult,
@@ -48,6 +49,7 @@ import { type BuildIo, runCodeBuild } from "./code-build";
 import { type Diagnostic, describeDiagnostic } from "./diagnostic";
 import { type EventLog, emptyEventLog, parseEventLogText, worstSeverity } from "./event-log";
 import { buildManifest, serializeManifest } from "./result-manifest";
+import { readMeasurements } from "./run-measurements";
 import { workingDirectoryFor } from "./run-working-directory";
 import { type SamplesIndex, readSamplesIndex } from "./samples-index";
 import { liftRecordsToBlocks } from "./solve-records";
@@ -733,6 +735,10 @@ export async function runSimulation(
     onOutput([line("warning", `${log.unreadableLines} event record(s) could not be read`)]);
   }
 
+  // #492: the engine writes every `kind=measure` result to `<netlist stem>.log`. Read here, once,
+  // so the numbers reach the Output channel, the result document and the waveform panel.
+  const measurements = readRunMeasurements(netlistPath, onOutput);
+
   const origins = indexProvenance(request.provenance);
   const manifest = buildManifest({
     runId: path.basename(runDirectory),
@@ -759,6 +765,7 @@ export async function runSimulation(
       };
     }),
     created: (deps.now ?? (() => new Date()))().toISOString(),
+    ...(measurements.length === 0 ? {} : { measurements }),
   });
 
   try {
@@ -801,5 +808,41 @@ export async function runSimulation(
     // So the webview's own Problems tab lists what VS Code's does (#404); it reads no event
     // stream of its own.
     ...(records.length === 0 ? {} : { diagnostics: records }),
+    ...(measurements.length === 0 ? {} : { measurements }),
   };
+}
+
+/**
+ * The run's `.log`, read against the deck it ran (#492). No `.log` is the common case — a sheet
+ * with no measurements — and is not reported; an unreadable one is.
+ */
+function readRunMeasurements(
+  netlistPath: string,
+  onOutput: (lines: RunOutputLine[]) => void,
+): RunMeasurementResult[] {
+  const logPath = path.join(
+    path.dirname(netlistPath),
+    `${path.basename(netlistPath, path.extname(netlistPath))}.log`,
+  );
+  if (!fs.existsSync(logPath)) return [];
+  let measurements: RunMeasurementResult[];
+  try {
+    measurements = readMeasurements(
+      fs.readFileSync(netlistPath, "utf8"),
+      fs.readFileSync(logPath, "utf8"),
+    );
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    onOutput([line("warning", `could not read the measurement results in ${logPath}: ${detail}`)]);
+    return [];
+  }
+  for (const m of measurements) {
+    onOutput([
+      line(
+        "info",
+        `measure ${m.name} = ${m.value}${m.unit ? ` ${m.unit}` : ""} (${m.window || "no card"})`,
+      ),
+    ]);
+  }
+  return measurements;
 }

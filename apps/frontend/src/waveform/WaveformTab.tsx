@@ -2,14 +2,16 @@ import { useIpcStore } from "../store/ipc";
 import { useWaveformStore } from "../store/waveform";
 import { DcOpTable } from "./DcOpTable";
 import { FigureManager } from "./FigureManager";
+import { RunMeasurementsTable } from "./RunMeasurementsTable";
 import { SignalBrowser } from "./SignalBrowser";
 
 export function WaveformTab() {
   const hasFigures = useWaveformStore((s) => s.figures.size > 0);
   const dcOpTable = useIpcStore((s) => s.dcOpTable);
   const hasManifest = useIpcStore((s) => s.lastManifest !== null);
+  const hasMeasurements = useIpcStore((s) => s.runMeasurements !== null);
 
-  const isEmpty = !hasFigures && !dcOpTable && !hasManifest;
+  const isEmpty = !hasFigures && !dcOpTable && !hasManifest && !hasMeasurements;
 
   if (isEmpty) {
     return (
@@ -50,6 +52,11 @@ export function WaveformTab() {
         {dcOpTable && (
           <div style={{ flexShrink: 0, maxHeight: "180px", overflowY: "auto" }}>
             <DcOpTable />
+          </div>
+        )}
+        {hasMeasurements && (
+          <div style={{ flexShrink: 0, maxHeight: "180px", overflowY: "auto" }}>
+            <RunMeasurementsTable />
           </div>
         )}
         <FigureManager />

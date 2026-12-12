@@ -18,6 +18,7 @@ import { decodeSamples, encodeSamples, encodingFor } from "./codec";
 import type {
   GsimSimResultDocument,
   GsimSimResultFigureLayout,
+  GsimSimResultMeasurement,
   GsimSimResultRun,
   GsimSimResultSignal,
 } from "./types";
@@ -32,6 +33,8 @@ export class GsimSimResultError extends Error {
 /** One result, decoded and ready for the waveform store. */
 export interface LoadedResult {
   run: GsimSimResultRun;
+  /** The run's measurement results (#492), when the document records any. */
+  measurements?: GsimSimResultMeasurement[];
   sweep: Float64Array;
   sweepDomain: "time" | "frequency" | "parameter";
   signals: WaveformSignal[];
@@ -70,6 +73,8 @@ export function upgradeToV2(raw: unknown): unknown {
  */
 export interface ExternalResult {
   run: GsimSimResultRun;
+  /** The run's measurement results (#492), when the document records any. */
+  measurements?: GsimSimResultMeasurement[];
   /** `data.path`, relative to the document. */
   samplesPath: string;
   layout: GsimSimResultFigureLayout[];
@@ -118,6 +123,7 @@ export function readGsimSimResult(text: string, simId?: string): ParsedResult {
       kind: "samples",
       external: {
         run: doc.run,
+        ...(doc.measurements ? { measurements: doc.measurements } : {}),
         samplesPath: doc.data.path,
         layout: doc.layout?.figures ?? [],
         recorded: recordedOrigins(doc),
@@ -202,6 +208,7 @@ function loadInline(doc: GsimSimResultDocument, simId?: string): LoadedResult {
 
   return {
     run: doc.run,
+    ...(doc.measurements ? { measurements: doc.measurements } : {}),
     sweep,
     sweepDomain: domain,
     signals,

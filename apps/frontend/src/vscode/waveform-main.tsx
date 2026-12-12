@@ -47,6 +47,8 @@ function boot(): void {
      */
     if (message.type === "gsim/runResult" && message.result.ok) {
       const result = message.result;
+      // #492: the run's measurement results, beside its traces.
+      useIpcStore.getState().setRunMeasurements(result.measurements ?? null);
       void plotRunContainer(result).catch((error: unknown) => {
         postToHost({
           type: "gsim/log",
