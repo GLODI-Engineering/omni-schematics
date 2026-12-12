@@ -97,12 +97,14 @@ jobs:
       # and `spice-lsp` -- so `git clone && cargo build` fails on a missing
       # manifest, and cloning four default branches would make this gate a
       # tripwire on four other repositories' HEADs. And it pins the version, so
-      # a red run here means this repository changed.
+      # a red run here means this repository changed. v0.18.0 since #525: the run test reads the
+      # engine's `--progress` records, which v0.7.0 did not write, and it is the release the
+      # packaged job below and the owner's kit already use.
       - name: fetch the solver the run test drives
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v0.7.0 --repo GLODI-Engineering/general-simulator \
+          gh release download v0.18.0 --repo GLODI-Engineering/general-simulator \
             --pattern general-simulator-linux-x86_64.tar.gz --dir "$RUNNER_TEMP" --clobber
           tar -xzf "$RUNNER_TEMP/general-simulator-linux-x86_64.tar.gz" -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/general-simulator-linux-x86_64/general-simulator" --version

@@ -50,6 +50,7 @@ import { type Diagnostic, describeDiagnostic } from "./diagnostic";
 import { type EventLog, emptyEventLog, parseEventLogText, worstSeverity } from "./event-log";
 import { buildManifest, serializeManifest } from "./result-manifest";
 import { readMeasurements } from "./run-measurements";
+import { type ProgressPoint, tailProgress } from "./run-progress";
 import { workingDirectoryFor } from "./run-working-directory";
 import { type SamplesIndex, readSamplesIndex } from "./samples-index";
 import { liftRecordsToBlocks } from "./solve-records";
@@ -148,6 +149,16 @@ export interface RunDependencies {
   onDiagnostics?: (records: readonly Diagnostic[]) => void;
   /** Called once with the child, so Stop can signal it. */
   onChild?: (child: ChildProcess) => void;
+  /**
+   * How far a transient has got, from the solver's `--progress` records (#525), as they land.
+   * When given, the run asks for them; a `dc` run reports none.
+   */
+  onProgress?: (point: ProgressPoint) => void;
+  /**
+   * Whether this binary takes `--progress`. An engine older than the flag refuses an unknown
+   * argument and exits 1, so a run with an old solver must not ask for it. Absent means yes.
+   */
+  takesProgress?: (binary: string) => boolean;
   /** Abandon the run after this long. `undefined` waits indefinitely. */
   timeoutMs?: number;
   /**
@@ -624,6 +635,10 @@ export async function runSimulation(
     tEnd: request.tEnd,
     tStep: request.tStep,
     timeoutMs: deps.timeoutMs,
+    progress:
+      deps.onProgress !== undefined &&
+      request.mode === "transient" &&
+      (deps.takesProgress?.(solver.binary) ?? true),
   };
   // The exact command, verbatim, before it runs. A run that fails is far
   // easier to explain when the user can paste the line into a terminal, and it
@@ -638,6 +653,8 @@ export async function runSimulation(
     line("info", [solver.binary, ...transientArgs(transient)].join(" ")),
   ]);
 
+  const tail =
+    transient.progress && deps.onProgress ? tailProgress(eventsPath, deps.onProgress) : undefined;
   const outcome: SolverOutcome = await runTransient({
     binary: solver.binary,
     request: transient,
@@ -647,7 +664,7 @@ export async function runSimulation(
       deps.onChild?.(child);
       return child;
     },
-  });
+  }).finally(() => tail?.stop());
 
   const ruleExit =
     outcome.kind === "failed" && outcome.code !== null && RULE_EXIT_CODES.has(outcome.code);

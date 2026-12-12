@@ -568,9 +568,36 @@ suite("Omni Schematics — VS Code integration", () => {
 
       // And the solver's own output reached the VS Code channel, labelled.
       const written = api.runOutput().slice(before);
+      // The run's life, one line per stage and in that order (#525): start, compile, at least
+      // one progress line, finish.
+      const stage = (pattern: RegExp) => written.findIndex((entry) => pattern.test(entry.text));
+      const start = stage(/^start: buck_converter\.gsim_sch, TRAN, t_end /);
+      const compile = stage(/^compile: done, /);
+      const progress = stage(/^progress: \d+ %, /);
+      const finish = stage(
+        /^finish: .* samples of \d+ signals, result in .*result\.gsim_sim_result/,
+      );
       assert.ok(
-        written.some((entry) => entry.text.includes("[compile]")),
-        "the compile was reported",
+        start >= 0 && compile > start && progress > compile && finish > progress,
+        `start, compile, progress and finish in order, got ${JSON.stringify(
+          written.map((entry) => entry.text).filter((text) => /^[a-z]+: /.test(text)),
+        )}`,
+      );
+      assert.ok(
+        written.some((entry) => entry.text === "progress: 100 %, 5 ms of 5 ms"),
+        "the run's end is told as 100 %",
+      );
+      // Brought forward without taking the cursor, every time.
+      const reveals = api.runOutputReveals();
+      assert.ok(reveals.length > 0, "the channel was revealed");
+      assert.ok(
+        reveals.every((preserveFocus) => preserveFocus === true),
+        `every reveal kept the focus in the schematic, got ${JSON.stringify(reveals)}`,
+      );
+      assert.equal(
+        api.runStatusText(),
+        "$(sync~spin) Simulating 100 %",
+        "the status bar followed the run to its end",
       );
       assert.ok(
         written.some((entry) => /\[solver\].*--format samples/.test(entry.text)),
@@ -873,6 +900,42 @@ suite("Omni Schematics — VS Code integration", () => {
       );
       const names = (manifest.signals as { name: string }[]).map((signal) => signal.name);
       assert.ok(names.includes("V(vout)"), `the run has a V(vout) column, got ${names.join(", ")}`);
+    });
+
+    test("a failing run still reveals the channel, with its reason (#159, #525)", async () => {
+      // A solver that exits 1 at once. The setting is the first rung `resolveSolver` tries, so
+      // this binary is the one that runs.
+      const settings = vscode.workspace.getConfiguration("omniSchematics");
+      const previous = settings.inspect<string>("generalSimulatorPath")?.workspaceValue;
+      await settings.update(
+        "generalSimulatorPath",
+        "/bin/false",
+        vscode.ConfigurationTarget.Workspace,
+      );
+      try {
+        const before = api.runOutput().length;
+        const revealsBefore = api.runOutputReveals().length;
+        await api.probe("schematic", "run", { tEnd: 1e-5, tStep: 1e-7, measurements: [] }, 60_000);
+        const written = api.runOutput().slice(before);
+        assert.ok(
+          written.some((entry) => entry.level === "error" && /^failed after /.test(entry.text)),
+          `the failure is told, got ${JSON.stringify(written.slice(-4))}`,
+        );
+        // Under the default `always`: once as the run starts, once more for the failure, which
+        // is the reveal `onError` keeps (#159). Neither takes the cursor.
+        const reveals = api.runOutputReveals().slice(revealsBefore);
+        assert.deepEqual(
+          reveals,
+          [true, true],
+          "the run and its failure revealed the channel, keeping the focus",
+        );
+      } finally {
+        await settings.update(
+          "generalSimulatorPath",
+          previous,
+          vscode.ConfigurationTarget.Workspace,
+        );
+      }
     });
   });
 

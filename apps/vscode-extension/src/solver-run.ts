@@ -62,6 +62,11 @@ export interface TransientRequest {
   tStep?: number;
   /** Abandon the run after this long. `undefined` waits indefinitely. */
   timeoutMs?: number;
+  /**
+   * Ask for `--progress` records in the event stream (#525), so the host can say how far the run
+   * has got. Only under `transient` with a stream: the engine refuses it otherwise.
+   */
+  progress?: boolean;
 }
 
 export type SolverOutcome =
@@ -87,6 +92,9 @@ export function transientArgs(request: TransientRequest): string[] {
   args.push("--format", "samples", "--out", request.samplesPath);
   if (request.eventsPath !== undefined) {
     args.push("--events", request.eventsPath);
+    if (request.progress && request.mode === "transient") {
+      args.push("--progress");
+    }
   }
   return args;
 }

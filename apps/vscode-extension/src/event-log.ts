@@ -354,6 +354,10 @@ export function parseEventLogText(text: string, options: ParseOptions = {}): Eve
         }
         break;
       }
+      case "progress":
+        // How far the run had got (#525), read while it runs by `run-progress.ts`. Nothing here
+        // needs it, and it is not unreadable.
+        break;
       default:
         log.unreadableLines += 1;
         warn(

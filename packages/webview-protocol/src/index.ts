@@ -518,6 +518,12 @@ export interface RunRequest {
    * Absent for an imported `.cir`.
    */
   provenance?: RunProvenance;
+  /**
+   * The notes the same `compile()` call returned (#525): the DC references it added, a
+   * deprecated gate drive (#518). The host writes them to the Omni Schematics channel as the
+   * run's compile stage. Absent for an imported `.cir`, which was not compiled here.
+   */
+  compileNotes?: string[];
 }
 
 /** One product of the sheet's build, as `gsim-core` resolved it. Paths are relative to the sheet. */
