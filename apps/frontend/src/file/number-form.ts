@@ -135,6 +135,10 @@ export const DOCUMENT_SITES: Record<string, SiteDeclaration> = {
     form: "undeclared",
     why: "a measurement's fields are the engine's, and their forms are published by gsim-core's capabilities().measurements, not by the format: `harmonics` is a whole number, `from` and `to` are real, and the compiler checks each one",
   },
+  Rule: {
+    form: "undeclared",
+    why: "a rule's fields are the engine's, and general-simulator checks each one; the format does not say which is a count and which a level",
+  },
   StructuredValue: {
     form: "undeclared",
     why: "a table, vector or matrix -- the same reason a catalogue `matrix` says nothing: the shape is declared and the element kind is not",

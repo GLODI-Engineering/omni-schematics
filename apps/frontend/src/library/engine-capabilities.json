@@ -4180,5 +4180,21 @@
       "results": "NAME = the value",
       "type": "error"
     }
+  ],
+  "rule_types": [
+    "above",
+    "below",
+    "outside",
+    "inside",
+    "forbidden_state",
+    "required_path",
+    "switch_timing",
+    "rate_of_change",
+    "body_diode",
+    "commutation_order",
+    "per_period",
+    "efficiency",
+    "zvs",
+    "loss_closure"
   ]
 }

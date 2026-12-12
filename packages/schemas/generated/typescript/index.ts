@@ -160,7 +160,31 @@ export interface Simulation {
   initial_conditions?: Array<Record<string, ParamValue>>;
   output?: Record<string, ParamValue>;
   measurements?: Measurement[];
+  rules?: Rule[];
 }
+
+/** One simulation.rules entry: a name, a type, and the engine's own fields for it. */
+export interface Rule {
+  name: string;
+  type: RuleType;
+  [field: string]: number | string | boolean | Array<number | string>;
+}
+
+export type RuleType =
+  | "above"
+  | "below"
+  | "outside"
+  | "inside"
+  | "forbidden_state"
+  | "required_path"
+  | "switch_timing"
+  | "rate_of_change"
+  | "body_diode"
+  | "commutation_order"
+  | "per_period"
+  | "efficiency"
+  | "zvs"
+  | "loss_closure";
 
 /** One simulation.measurements entry: a name, a type, and the engine's own fields for it. */
 export interface Measurement {
