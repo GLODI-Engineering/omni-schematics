@@ -22,7 +22,7 @@ it("puts the renamed node first in closest (#539)", async () => {
     readFileSync(join(ROOT, "examples/buck_converter.gsim_sch"), "utf8"),
   ) as ModelDocument;
   const output = document.model.wires.find(
-    (wire) => wire.from.block === "l1" && wire.from.port === "n" && wire.to.block === "cout",
+    (wire) => wire.from.block === "l1" && wire.from.port === "n",
   );
   for (const wire of document.model.wires) if (wire.id === output?.id) wire.net = "vout";
   document.model.simulation.measurements = [{ name: "vout_avg", type: "avg", out: "V(n_cout_p)" }];

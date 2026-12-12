@@ -36,7 +36,8 @@ import sys
 # and the checker is entitled to run this in isolated mode.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from _builder import add, cell, write_document
+from _builder import write_document
+from _layout import Drawing
 from gsim_tools.schematic import Schematic
 
 EL = "physical-electrical"
@@ -51,111 +52,163 @@ PHASE_SHIFT = 0.4
 SHIFT = PERIOD * PHASE_SHIFT
 
 
-def leg(sheet, name: str, delay: float, *, col: int, gate_row: int) -> None:
-    """One half bridge, with complementary drives offset by `delay`.
+def leg(d: Drawing, name: str, delay: float, *, x: int, top: int, node_drop: int) -> dict[str, int]:
+    """One half bridge standing at column ``x``, its gate drives to its left.
 
-    `col` is the layout column the two switches stack in; the four gate blocks go
-    on `gate_row` and the row below it, in columns 0 and 1. Each leg is given its
-    own pair of gate rows by the caller so the two legs' drive chains sit under
-    the bridge rather than on top of each other -- this sheet had 87 overlapping
-    pairs under `auto_arrange()`, the worst of the five (#145).
+    The high switch hangs from the bus at ``top``; the high side's drive puts its - on the
+    leg midpoint, the low side's on ground (gsim-core#244). The midpoint leaves to the right
+    ``node_drop`` below the point the high drive meets it, so the two legs leave on different
+    rows and one can pass the other. Returns the rows the caller wires to.
     """
-    add(sheet, "ideal.switch", f"{name}_hi", r_on=0.05, at=cell(col, 0))
-    add(sheet, "ideal.switch", f"{name}_lo", r_on=0.05, at=cell(col, 2))
-    add(
-        sheet,
-        "source.pulsewave",
-        f"g_{name}_hi",
-        at=cell(0, gate_row),
-        v1=0.0,
-        v2=5.0,
-        td=delay,
-        tr=EDGE,
-        tf=EDGE,
-        pw=HALF,
-        per=PERIOD,
+    x_drive = x - 180
+    d.part("ideal.switch", f"{name}_hi", pin_at=("d", (x, top + 40)), r_on=0.05)
+    d.part(
+        "source.voltage.signal",
+        f"d_{name}_hi",
+        rotation=90,
+        mirror="x",
+        pin_at=("p", (x_drive, d.y((f"{name}_hi", "g")))),
     )
-    add(
-        sheet,
-        "source.pulsewave",
-        f"g_{name}_lo",
-        at=cell(0, gate_row + 1),
-        v1=0.0,
-        v2=5.0,
-        td=delay + HALF,
-        tr=EDGE,
-        tf=EDGE,
-        pw=HALF,
-        per=PERIOD,
+    tap = d.y((f"d_{name}_hi", "n"))
+    d.part("ideal.switch", f"{name}_lo", pin_at=("d", (x, tap + 100)), r_on=0.05)
+    d.part(
+        "source.voltage.signal",
+        f"d_{name}_lo",
+        rotation=90,
+        mirror="x",
+        pin_at=("p", (x_drive, d.y((f"{name}_lo", "g")))),
     )
-    add(sheet, "source.voltage.signal", f"d_{name}_hi", at=cell(1, gate_row))
-    add(sheet, "source.voltage.signal", f"d_{name}_lo", at=cell(1, gate_row + 1))
+    for side, td in (("hi", delay), ("lo", delay + HALF)):
+        ux, uy = d.tip((f"d_{name}_{side}", "u"))
+        d.part(
+            "source.pulsewave",
+            f"g_{name}_{side}",
+            pin_at=("out", (ux - 40, uy)),
+            v1=0.0,
+            v2=5.0,
+            td=td,
+            tr=EDGE,
+            tf=EDGE,
+            pw=HALF,
+            per=PERIOD,
+        )
+    return {
+        "drive": x_drive,
+        "tap": tap,
+        "node": tap + node_drop,
+        "bottom": max(d.y((f"{name}_lo", "s")), d.y((f"d_{name}_lo", "n"))),
+    }
 
-    # Each drive's - sits on its own switch's s; the high side's is the leg
-    # midpoint (gsim-core#244).
-    sheet.connect((f"g_{name}_hi", "out"), (f"d_{name}_hi", "u"), kind=SIG)
-    sheet.connect((f"d_{name}_hi", "p"), (f"{name}_hi", "g"), kind=EL)
-    sheet.connect((f"d_{name}_hi", "n"), (f"{name}_hi", "s"), kind=EL)
-    sheet.connect((f"g_{name}_lo", "out"), (f"d_{name}_lo", "u"), kind=SIG)
-    sheet.connect((f"d_{name}_lo", "p"), (f"{name}_lo", "g"), kind=EL)
-    sheet.connect((f"d_{name}_lo", "n"), (f"{name}_lo", "s"), kind=EL)
 
-    # The leg itself: bus -> hi -> midpoint -> lo -> ground.
-    sheet.connect(("vbus", "p"), (f"{name}_hi", "d"), kind=EL)
-    sheet.connect((f"{name}_hi", "s"), (f"{name}_lo", "d"), kind=EL)
-    sheet.connect((f"{name}_lo", "s"), ("gnd", "gnd"), kind=EL)
+def wire_leg(d: Drawing, name: str, x: int, rows: dict[str, int]) -> tuple[str, str]:
+    """The leg's own wires; returns the midpoint junction the transformer is wired to."""
+    tap = d.junction(x, rows["tap"])
+    node = d.junction(x, rows["node"])
+    d.wire((f"{name}_hi", "s"), tap)
+    d.wire(tap, node)
+    d.wire(node, (f"{name}_lo", "d"))
+    d.wire((f"d_{name}_hi", "n"), tap)
+    for side in ("hi", "lo"):
+        d.wire((f"g_{name}_{side}", "out"), (f"d_{name}_{side}", "u"), kind=SIG)
+        d.wire((f"d_{name}_{side}", "p"), (f"{name}_{side}", "g"))
+    return node
 
 
 def build() -> Schematic:
     sheet = Schematic("psfb_converter", "Phase-shifted full bridge", grid=20)
+    d = Drawing(sheet)
 
-    # Explicit layout (#145). Bus at the left, the two bridge legs stacked in
-    # columns 1 and 3 with the transformer between their midpoints, the secondary
-    # bridge in columns 5-6, and the output filter to the right. Leg A's gate
-    # chain is on rows 4-5 and leg B's on rows 6-7.
-    add(sheet, "source.voltage.dc", "vbus", V=400.0, at=cell(0, 2), rotation=90)
-    add(sheet, "routing.ground", "gnd", at=cell(2, 3))
+    # Drawn as the textbook figure (#536). The bus on the left feeds two half bridges, each a
+    # vertical pair of switches with its gate drives to its left. The midpoints of the two
+    # legs run right to the transformer's primary; the secondary feeds a full bridge rectifier
+    # of two vertical legs, cathodes up, then the output inductor on the output rail and the
+    # capacitor and load standing between that rail and ground. One ground rail runs the
+    # width of the sheet.
+    #
+    # Two crossings are the topology's: leg a's midpoint has to pass leg b on its way to the
+    # primary, and the winding's lower end has to pass the rectifier's first leg.
+    top = 100
+    x_bus, x_a, x_b = 100, 600, 1080
 
-    leg(sheet, "a", 0.0, col=1, gate_row=4)
-    leg(sheet, "b", SHIFT, col=3, gate_row=6)
+    rows_a = leg(d, "a", 0.0, x=x_a, top=top, node_drop=20)
+    rows_b = leg(d, "b", SHIFT, x=x_b, top=top, node_drop=60)
+    rail = max(rows_a["bottom"], rows_b["bottom"]) + 40
+    centre = (top + rail) // 40 * 20
+    d.part("source.voltage.dc", "vbus", rotation=90, pin_at=("p", (x_bus, centre - 80)), V=400.0)
+    d.part("routing.ground", "gnd", pin_at=("gnd", (x_bus, rail + 40)))
 
-    add(sheet, "passive.transformer", "tx", n=8.0, at=cell(5, 1))
+    d.part("passive.transformer", "tx", pin_at=("p1", (x_b + 120, rows_a["node"])), n=8.0)
+    x_leg1, x_leg2 = d.x(("tx", "p2")) + 120, d.x(("tx", "p2")) + 280
+    p2_row, n2_row = d.y(("tx", "p2")), d.y(("tx", "n2"))
+    d.part("ideal.diode", "ds1", rotation=270, pin_at=("a", (x_leg1, p2_row - 40)))
+    d.part("ideal.diode", "ds2", rotation=270, pin_at=("k", (x_leg1, n2_row + 40)))
+    d.part("ideal.diode", "ds3", rotation=270, pin_at=("a", (x_leg2, n2_row - 40)))
+    d.part("ideal.diode", "ds4", rotation=270, pin_at=("k", (x_leg2, n2_row + 40)))
+    out_rail = d.y(("ds1", "k"))
+    d.part("passive.inductor", "lout", pin_at=("p", (x_leg2 + 80, out_rail)), L=20e-6)
+    x_cap = d.x(("lout", "n")) + 80
+    x_load = x_cap + 140
+    d.part("passive.capacitor", "cout", rotation=90, pin_at=("p", (x_cap, out_rail + 40)), C=470e-6)
+    d.part("passive.resistor", "rload", rotation=90, pin_at=("p", (x_load, out_rail + 40)), R=5.0)
 
-    for name, spot in (
-        ("ds1", cell(6, 0)),
-        ("ds3", cell(7, 0)),
-        ("ds2", cell(6, 2)),
-        ("ds4", cell(7, 2)),
+    # The bus along the top, down into each leg.
+    bus = d.junction(x_a, top)
+    d.wire(("vbus", "p"), bus, (x_bus, top))
+    d.wire(bus, ("a_hi", "d"))
+    d.wire(bus, ("b_hi", "d"), (x_b, top))
+
+    mid_a = wire_leg(d, "a", x_a, rows_a)
+    mid_b = wire_leg(d, "b", x_b, rows_b)
+    d.wire(mid_a, ("tx", "p1"))
+    d.wire(mid_b, ("tx", "n1"))
+
+    # Secondary into the bridge.
+    leg1 = d.junction(x_leg1, p2_row)
+    leg2 = d.junction(x_leg2, n2_row)
+    d.wire(("tx", "p2"), leg1)
+    d.wire(leg1, ("ds1", "a"))
+    d.wire(leg1, ("ds2", "k"))
+    d.wire(("tx", "n2"), leg2)
+    d.wire(leg2, ("ds3", "a"))
+    d.wire(leg2, ("ds4", "k"))
+
+    # The output rail.
+    cathodes = d.junction(x_leg2, out_rail)
+    d.wire(("ds1", "k"), cathodes)
+    d.wire(("ds3", "k"), cathodes)
+    d.wire(cathodes, ("lout", "p"))
+    out = d.junction(x_cap, out_rail)
+    d.wire(("lout", "n"), out)
+    d.wire(out, ("cout", "p"))
+    d.wire(out, ("rload", "p"), (x_load, out_rail))
+
+    # The ground rail, left to right, with a dot at every return.
+    here = d.junction(x_bus, rail)
+    d.wire(("vbus", "n"), here)
+    d.wire(here, ("gnd", "gnd"))
+    for x, end in (
+        (rows_a["drive"], ("d_a_lo", "n")),
+        (x_a, ("a_lo", "s")),
+        (rows_b["drive"], ("d_b_lo", "n")),
+        (x_b, ("b_lo", "s")),
+        (x_leg1, ("ds2", "a")),
+        (x_leg2, ("ds4", "a")),
+        (x_cap, ("cout", "n")),
     ):
-        add(sheet, "ideal.diode", name, at=spot)
+        nxt = d.junction(x, rail)
+        d.wire(here, nxt)
+        d.wire(end, nxt)
+        here = nxt
+    d.wire(here, ("rload", "n"), (x_load, rail))
 
-    add(sheet, "passive.inductor", "lout", L=20e-6, at=cell(8, 1))
-    add(sheet, "passive.capacitor", "cout", C=470e-6, at=cell(9, 2), rotation=90)
-    add(sheet, "passive.resistor", "rload", R=5.0, at=cell(10, 2), rotation=90)
-
-    sheet.connect(("vbus", "n"), ("gnd", "gnd"), kind=EL)
-
-    # The transformer primary sits between the two leg midpoints -- this is the
-    # bridge, and the phase shift between the legs is what it sees.
-    sheet.connect(("a_hi", "s"), ("tx", "p1"), kind=EL)
-    sheet.connect(("b_hi", "s"), ("tx", "n1"), kind=EL)
-
-    # Secondary bridge.
-    sheet.connect(("tx", "p2"), ("ds1", "a"), kind=EL)
-    sheet.connect(("tx", "p2"), ("ds2", "k"), kind=EL)
-    sheet.connect(("tx", "n2"), ("ds3", "a"), kind=EL)
-    sheet.connect(("tx", "n2"), ("ds4", "k"), kind=EL)
-    sheet.connect(("ds1", "k"), ("lout", "p"), kind=EL)
-    sheet.connect(("ds3", "k"), ("lout", "p"), kind=EL)
-    sheet.connect(("ds2", "a"), ("gnd", "gnd"), kind=EL)
-    sheet.connect(("ds4", "a"), ("gnd", "gnd"), kind=EL)
-
-    # Output filter.
-    sheet.connect(("lout", "n"), ("cout", "p"), kind=EL)
-    sheet.connect(("lout", "n"), ("rload", "p"), kind=EL)
-    sheet.connect(("cout", "n"), ("gnd", "gnd"), kind=EL)
-    sheet.connect(("rload", "n"), ("gnd", "gnd"), kind=EL)
-
+    d.finish(
+        order=(
+            "vbus", "gnd",
+            "a_hi", "a_lo", "g_a_hi", "g_a_lo", "d_a_hi", "d_a_lo",
+            "b_hi", "b_lo", "g_b_hi", "g_b_lo", "d_b_hi", "d_b_lo",
+            "tx", "ds1", "ds3", "ds2", "ds4", "lout", "cout", "rload",
+        )
+    )
     return sheet
 
 

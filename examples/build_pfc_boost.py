@@ -24,7 +24,8 @@ import sys
 # and the checker is entitled to run this in isolated mode.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from _builder import add, cell, write_document
+from _builder import write_document
+from _layout import Drawing
 from gsim_tools.schematic import Schematic
 
 EL = "physical-electrical"
@@ -41,39 +42,45 @@ LINE_FREQ = 50.0
 
 def build() -> Schematic:
     sheet = Schematic("pfc_boost", "PFC boost front end", grid=20)
+    d = Drawing(sheet)
 
-    # Explicit layout (#145). The line enters at the left, the bridge's upper pair
-    # sits on row 0 feeding the positive rail and the lower pair on row 3 returning
-    # to ground, then the boost stage runs left to right along row 1 with its
-    # switch below the switching node and the gate chain on row 4.
-    add(
-        sheet,
+    # Drawn as the textbook figure (#536). The line source on the left feeds a diode bridge of
+    # two vertical legs, cathodes up, between the rectified rail and ground. The rectified rail
+    # runs right through the boost inductor to the switching node; the switch stands from that
+    # node down to the ground rail with its gate drive beside it, and the boost diode carries
+    # the rail on to the bus capacitor and the load, which stand between the bus and ground.
+    #
+    # One crossing is the topology's: the source's lower end has to reach the second leg, past
+    # the first.
+    top = 100
+    x_ac, x_leg1, x_leg2 = 100, 300, 460
+    x_node, x_drive, x_cap, x_load = 960, 760, 1360, 1500
+    row_p, row_n = top + 200, top + 360  # where the source's two ends meet the legs
+
+    d.part(
         "source.voltage.sin",
         "vac",
-        at=cell(0, 2),
         rotation=90,
+        pin_at=("p", (x_ac, row_p)),
         VO=0.0,
         VA=LINE_PEAK,
         FREQ=LINE_FREQ,
     )
+    d.part("ideal.diode", "d1", rotation=270, pin_at=("a", (x_leg1, row_p - 40)))
+    d.part("ideal.diode", "d2", rotation=270, pin_at=("k", (x_leg1, row_n + 40)))
+    d.part("ideal.diode", "d3", rotation=270, pin_at=("a", (x_leg2, row_n - 40)))
+    d.part("ideal.diode", "d4", rotation=270, pin_at=("k", (x_leg2, row_n + 40)))
+    rail = d.y(("d2", "a")) + 40
 
-    # Full-bridge rectifier. d1/d3 conduct on the positive half cycle,
-    # d2/d4 on the negative one, so the bridge output is always positive.
-    for name, spot in (
-        ("d1", cell(1, 0)),
-        ("d3", cell(2, 0)),
-        ("d2", cell(1, 3)),
-        ("d4", cell(2, 3)),
-    ):
-        add(sheet, "ideal.diode", name, at=spot)
-
-    add(sheet, "passive.inductor", "lboost", L=1e-3, at=cell(3, 1))
-    add(sheet, "ideal.switch", "sw", r_on=0.05, at=cell(4, 2))
-    add(
-        sheet,
+    d.part("passive.inductor", "lboost", pin_at=("p", (x_leg2 + 80, top)), L=1e-3)
+    d.part("ideal.switch", "sw", pin_at=("d", (x_node, top + 40)), r_on=0.05)
+    gy = d.y(("sw", "g"))
+    d.part("source.voltage.signal", "gate_drive", rotation=90, mirror="x", pin_at=("p", (x_drive, gy)))
+    ux, uy = d.tip(("gate_drive", "u"))
+    d.part(
         "source.pulsewave",
         "gate",
-        at=cell(3, 4),
+        pin_at=("out", (ux - 40, uy)),
         v1=0.0,
         v2=5.0,
         tr=EDGE,
@@ -81,38 +88,62 @@ def build() -> Schematic:
         pw=PERIOD * DUTY,
         per=PERIOD,
     )
-    add(sheet, "source.voltage.signal", "gate_drive", at=cell(4, 4))
-    add(sheet, "ideal.diode", "dboost", at=cell(5, 1))
-    add(sheet, "passive.capacitor", "cbus", C=100e-6, at=cell(6, 2), rotation=90)
-    add(sheet, "passive.resistor", "rload", R=400.0, at=cell(7, 2), rotation=90)
-    add(sheet, "routing.ground", "gnd", at=cell(5, 3))
+    d.part("ideal.diode", "dboost", pin_at=("a", (x_node + 80, top)))
+    d.part("passive.capacitor", "cbus", rotation=90, pin_at=("p", (x_cap, top + 80)), C=100e-6)
+    d.part("passive.resistor", "rload", rotation=90, pin_at=("p", (x_load, top + 80)), R=400.0)
+    d.part("routing.ground", "gnd", pin_at=("gnd", (x_leg1, rail + 40)))
 
-    # The two AC terminals of the bridge.
-    sheet.connect(("vac", "p"), ("d1", "a"), kind=EL)
-    sheet.connect(("vac", "p"), ("d2", "k"), kind=EL)
-    sheet.connect(("vac", "n"), ("d3", "a"), kind=EL)
-    sheet.connect(("vac", "n"), ("d4", "k"), kind=EL)
+    # The line into the bridge.
+    mid1 = d.junction(x_leg1, row_p)
+    mid2 = d.junction(x_leg2, row_n)
+    d.wire(("vac", "p"), mid1)
+    d.wire(mid1, ("d1", "a"))
+    d.wire(mid1, ("d2", "k"))
+    d.wire(("vac", "n"), mid2)
+    d.wire(mid2, ("d3", "a"))
+    d.wire(mid2, ("d4", "k"))
 
-    # The bridge's positive rail feeds the boost inductor; its return is ground.
-    sheet.connect(("d1", "k"), ("lboost", "p"), kind=EL)
-    sheet.connect(("d3", "k"), ("lboost", "p"), kind=EL)
-    sheet.connect(("d2", "a"), ("gnd", "gnd"), kind=EL)
-    sheet.connect(("d4", "a"), ("gnd", "gnd"), kind=EL)
+    # The rectified rail, through the inductor to the switching node.
+    cathodes = d.junction(x_leg2, top)
+    d.wire(("d1", "k"), cathodes, (x_leg1, top))
+    d.wire(("d3", "k"), cathodes)
+    d.wire(cathodes, ("lboost", "p"))
+    node = d.junction(x_node, top)
+    d.wire(("lboost", "n"), node)
+    d.wire(node, ("sw", "d"))
+    d.wire(node, ("dboost", "a"))
 
-    # Boost stage.
-    sheet.connect(("lboost", "n"), ("sw", "d"), kind=EL)
-    sheet.connect(("sw", "s"), ("gnd", "gnd"), kind=EL)
-    sheet.connect(("dboost", "a"), ("lboost", "n"), kind=EL)
-    sheet.connect(("dboost", "k"), ("cbus", "p"), kind=EL)
-    sheet.connect(("dboost", "k"), ("rload", "p"), kind=EL)
+    d.wire(("gate", "out"), ("gate_drive", "u"), kind=SIG)
+    d.wire(("gate_drive", "p"), ("sw", "g"))
 
-    sheet.connect(("gate", "out"), ("gate_drive", "u"), kind=SIG)
-    sheet.connect(("gate_drive", "p"), ("sw", "g"), kind=EL)
-    sheet.connect(("gate_drive", "n"), ("sw", "s"), kind=EL)
+    # The bus.
+    bus = d.junction(x_cap, top)
+    d.wire(("dboost", "k"), bus)
+    d.wire(bus, ("cbus", "p"))
+    d.wire(bus, ("rload", "p"), (x_load, top))
 
-    sheet.connect(("cbus", "n"), ("gnd", "gnd"), kind=EL)
-    sheet.connect(("rload", "n"), ("gnd", "gnd"), kind=EL)
+    # The ground rail, left to right, with a dot at every return.
+    here = d.junction(x_leg1, rail)
+    d.wire(("d2", "a"), here)
+    d.wire(here, ("gnd", "gnd"))
+    for x, end in (
+        (x_leg2, ("d4", "a")),
+        (x_drive, ("gate_drive", "n")),
+        (x_node, ("sw", "s")),
+        (x_cap, ("cbus", "n")),
+    ):
+        nxt = d.junction(x, rail)
+        d.wire(here, nxt)
+        d.wire(end, nxt)
+        here = nxt
+    d.wire(here, ("rload", "n"), (x_load, rail))
 
+    d.finish(
+        order=(
+            "vac", "d1", "d3", "d2", "d4", "lboost", "sw", "gate", "gate_drive",
+            "dboost", "cbus", "rload", "gnd",
+        )
+    )
     return sheet
 
 

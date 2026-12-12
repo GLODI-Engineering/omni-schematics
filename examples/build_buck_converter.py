@@ -32,7 +32,8 @@ import sys
 # and the checker is entitled to run this in isolated mode.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from _builder import add, cell, write_document
+from _builder import write_document
+from _layout import Drawing
 from gsim_tools.schematic import Schematic
 
 EL = "physical-electrical"
@@ -49,25 +50,29 @@ EDGE = PERIOD / 100
 
 def build() -> Schematic:
     sheet = Schematic("buck_converter", "Buck converter", grid=20)
+    d = Drawing(sheet)
 
-    # Laid out explicitly rather than by `auto_arrange()`, which placed these nine
-    # blocks on a 40-unit grid and produced 18 overlapping pairs (#145). The power
-    # path runs left to right along row 1, the gate chain sits on row 3 under the
-    # switch it drives, and the ground rail is row 3 centre. Shunt elements are
-    # rotated so their ports face the output node above and the rail below.
-    #
-    # The inductor sits in column 4 rather than 3 for a reason a document-level
-    # check cannot see: the wire from the switch source risers up at the
-    # inductor's left port, and in column 3 that riser ran straight through the
-    # switch's own refdes, so "S1" rendered as "S|". Found by rendering the sheet
-    # and looking at it, which is the only way that class of fault is ever found.
-    vin = add(sheet, "source.voltage.dc", "vin", V=48.0, at=cell(0, 1), rotation=90)
-    sw = add(sheet, "ideal.switch", "sw", r_on=0.01, at=cell(2, 1))
-    gate = add(
-        sheet,
+    # Drawn as the textbook figure (#536): the input on the left, the switch on the top rail,
+    # the freewheeling diode standing from the switching node down to the ground rail with its
+    # cathode up, the inductor on the top rail, and the output capacitor and load standing
+    # between the output rail and ground. The gate drive hangs under the switch, its - on the
+    # switching node, and crosses nothing. Every part is placed by a pin tip, so each wire
+    # below is a straight run or one bend on the grid.
+    top = 100
+    x_in, x_drain, x_node, x_cap, x_load = 100, 440, 640, 1000, 1140
+
+    d.part("ideal.switch", "sw", rotation=270, pin_at=("d", (x_drain, top)), r_on=0.01)
+    gx, gy = d.tip(("sw", "g"))
+    # A signal enters the circuit only through a component that owns the crossing, and the
+    # switch gate is an electrical terminal referenced to its source (gsim-core#244): the PWM
+    # drives a signal-controlled voltage source whose + is on the gate and whose - is on the
+    # switch's s.
+    d.part("source.voltage.signal", "gate_drive", rotation=90, mirror="x", pin_at=("p", (gx, gy + 40)))
+    ux, uy = d.tip(("gate_drive", "u"))
+    d.part(
         "source.pulsewave",
         "gate",
-        at=cell(0, 3),
+        pin_at=("out", (ux - 40, uy)),
         v1=0.0,
         v2=5.0,
         tr=EDGE,
@@ -75,38 +80,47 @@ def build() -> Schematic:
         pw=PERIOD * DUTY,
         per=PERIOD,
     )
-    # A signal enters the circuit only through a component that owns the
-    # crossing, and the switch gate is an electrical terminal referenced to its
-    # source (gsim-core#244): the PWM drives a signal-controlled voltage source
-    # whose + is on the gate and whose - is on the switch's s.
-    drive = add(sheet, "source.voltage.signal", "gate_drive", at=cell(1, 2), rotation=90, mirror="x")
-    free = add(sheet, "ideal.diode", "dfw", at=cell(2, 2), rotation=270)
-    choke = add(sheet, "passive.inductor", "l1", L=100e-6, at=cell(4, 1))
-    out_cap = add(sheet, "passive.capacitor", "cout", C=220e-6, at=cell(5, 2), rotation=90)
-    load = add(sheet, "passive.resistor", "rload", R=5.0, at=cell(6, 2), rotation=90)
-    gnd = add(sheet, "routing.ground", "gnd", at=cell(3, 3))
+    nx, ny = d.tip(("gate_drive", "n"))
+    d.part("ideal.diode", "dfw", rotation=270, pin_at=("k", (x_node, ny + 60)))
+    bottom = d.y(("dfw", "a")) + 40
+    middle = (top + bottom) // 40 * 20
+    d.part("source.voltage.dc", "vin", rotation=90, pin_at=("p", (x_in, middle - 80)), V=48.0)
+    d.part("passive.inductor", "l1", pin_at=("p", (x_node + 80, top)), L=100e-6)
+    d.part("passive.capacitor", "cout", rotation=90, pin_at=("p", (x_cap, middle - 80)), C=220e-6)
+    d.part("passive.resistor", "rload", rotation=90, pin_at=("p", (x_load, middle - 80)), R=5.0)
+    d.part("routing.ground", "gnd", pin_at=("gnd", (x_in, bottom + 40)))
 
-    for block in (vin, sw, gate, drive, free, choke, out_cap, load, gnd):
-        assert block is not None
+    d.wire(("vin", "p"), ("sw", "d"), (x_in, top))
+    d.wire(("gate", "out"), ("gate_drive", "u"), kind=SIG)
+    d.wire(("gate_drive", "p"), ("sw", "g"))
 
-    sheet.connect(("vin", "p"), ("sw", "d"), kind=EL)
-    sheet.connect(("gate", "out"), ("gate_drive", "u"), kind=SIG)
-    sheet.connect(("gate_drive", "p"), ("sw", "g"), kind=EL)
-    sheet.connect(("gate_drive", "n"), ("sw", "s"), kind=EL)
-
-    # The switching node: switch source, diode cathode, inductor.
-    sheet.connect(("sw", "s"), ("l1", "p"), kind=EL)
-    sheet.connect(("dfw", "k"), ("sw", "s"), kind=EL)
-    sheet.connect(("dfw", "a"), ("gnd", "gnd"), kind=EL)
+    # The switching node: switch source, inductor, diode cathode, and the gate drive's -.
+    node = d.junction(x_node, top)
+    tap = d.junction(x_node, ny + 20)
+    d.wire(("sw", "s"), node)
+    d.wire(node, ("l1", "p"))
+    d.wire(node, tap)
+    d.wire(tap, ("dfw", "k"))
+    d.wire(("gate_drive", "n"), tap, (nx, ny + 20))
 
     # The output node.
-    sheet.connect(("l1", "n"), ("cout", "p"), kind=EL)
-    sheet.connect(("l1", "n"), ("rload", "p"), kind=EL)
+    out = d.junction(x_cap, top)
+    d.wire(("l1", "n"), out)
+    d.wire(out, ("cout", "p"))
+    d.wire(out, ("rload", "p"), (x_load, top))
 
-    sheet.connect(("cout", "n"), ("gnd", "gnd"), kind=EL)
-    sheet.connect(("rload", "n"), ("gnd", "gnd"), kind=EL)
-    sheet.connect(("vin", "n"), ("gnd", "gnd"), kind=EL)
+    # The ground rail, left to right, with a dot at every return.
+    rail = d.junction(x_in, bottom)
+    d.wire(("vin", "n"), rail)
+    d.wire(rail, ("gnd", "gnd"))
+    for x, end in ((x_node, ("dfw", "a")), (x_cap, ("cout", "n"))):
+        here = d.junction(x, bottom)
+        d.wire(rail, here)
+        d.wire(end, here)
+        rail = here
+    d.wire(rail, ("rload", "n"), (x_load, bottom))
 
+    d.finish(order=("vin", "sw", "gate", "gate_drive", "dfw", "l1", "cout", "rload", "gnd"))
     return sheet
 
 
