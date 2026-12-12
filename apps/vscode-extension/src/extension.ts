@@ -109,6 +109,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<GsimTe
   context.subscriptions.push(
     vscode.commands.registerCommand("omniSchematics.showWaveforms", () => waveforms.show()),
     vscode.commands.registerCommand("omniSchematics.showLog", () => log.show()),
+    // What the status bar's running item opens (#525).
+    vscode.commands.registerCommand("omniSchematics.showRunOutput", () =>
+      host.runOutput.show?.(true),
+    ),
     /**
      * Open one of the bundled examples (#131).
      *

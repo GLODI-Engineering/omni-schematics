@@ -66,6 +66,11 @@
         "category": "Omni Schematics"
       },
       {
+        "command": "omniSchematics.showRunOutput",
+        "title": "Show Simulation Output",
+        "category": "Omni Schematics"
+      },
+      {
         "command": "omniSchematics.newSchematic",
         "title": "New Schematic",
         "shortTitle": "Schematic",
@@ -129,6 +134,9 @@
           "command": "omniSchematics.showLog"
         },
         {
+          "command": "omniSchematics.showRunOutput"
+        },
+        {
           "command": "omniSchematics.newSchematic"
         }
       ]
@@ -141,6 +149,18 @@
           "default": "",
           "markdownDescription": "Absolute path to the `general-simulator` binary — the engine that does the numerical work.\n\nThe extension runs this binary itself, so it is read on the first Run of a session and needs nothing else set. It used to be handed to a Python sidecar **after** that process had started, so it could not start one by itself and was never read at all when the sidecar was not configured; the run path lives in the extension host now (#159), the sidecar is gone (#162), and this setting means what it says.\n\nLeave empty to search, in order: this setting, `GENSIM_GENERAL_SIMULATOR_PATH`, then `PATH`, then a sibling `general-simulator` checkout beside the workspace. Download a build from https://github.com/GLODI-Engineering/general-simulator/releases, or build one from source — which needs that repository and its siblings `gs-waveform-measurements`, `general-mna` and `spice-lsp` cloned next to each other, then `cargo build --release -p general-simulator-cli`.\n\n**That build cannot run a `pyblock` or `pyfunc` block, and neither can a published release.** They need the engine's optional `python` feature, and the release workflow deliberately leaves it out because linking against one specific libpython would make the download worse. For a sheet with a Python block, build\n\n```\ncargo build --release -p general-simulator-cli --features python\n```\n\nwhich needs a discoverable Python with its shared library. Ask any binary what it can run with `general-simulator --capabilities`; a sheet with a Python block is refused before the run when the answer is `python=no`.",
           "scope": "machine-overridable"
+        },
+        "omniSchematics.run.revealOutput": {
+          "type": "string",
+          "enum": ["always", "onError", "never"],
+          "enumDescriptions": [
+            "Open the Omni Schematics output channel on every Run, when the first schematic of a session opens, and whenever a run fails.",
+            "Open it only when a run fails.",
+            "Never open it by itself."
+          ],
+          "default": "always",
+          "markdownDescription": "When the **Omni Schematics** output channel, where every run writes its start, compile, progress, finish and measurements, opens by itself. It opens without taking the cursor from the schematic.",
+          "scope": "window"
         },
         "omniSchematics.solverTimeoutSeconds": {
           "type": "number",

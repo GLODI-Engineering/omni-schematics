@@ -49,6 +49,12 @@ export interface GsimTestApi {
    * remains a visual check.
    */
   runOutput(): { level: string; text: string }[];
+
+  /** Each reveal of the run channel, as its `preserveFocus` (#525). */
+  runOutputReveals(): (boolean | undefined)[];
+
+  /** What the status bar's running item says now, or undefined before the first run (#525). */
+  runStatusText(): string | undefined;
 }
 
 const DEFAULT_TIMEOUT_MS = 20_000;
@@ -141,6 +147,13 @@ export function createTestApi(host: GsimHost): GsimTestApi {
       const channel = host.runOutput as { entries?: { level: string; text: string }[] };
       return [...(channel.entries ?? [])];
     },
+
+    runOutputReveals: () => {
+      const channel = host.runOutput as { reveals?: (boolean | undefined)[] };
+      return [...(channel.reveals ?? [])];
+    },
+
+    runStatusText: () => host.runStatusText(),
   };
 }
 

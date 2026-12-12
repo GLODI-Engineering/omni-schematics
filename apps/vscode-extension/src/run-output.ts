@@ -86,19 +86,22 @@ export function writeRunOutput(channel: LevelledChannel, lines: readonly RunOutp
 export function createRecordingRunOutput(): LevelledChannel & {
   readonly entries: { level: string; text: string }[];
   readonly shown: () => number;
+  /** Each reveal's `preserveFocus`, in order (#525): `true` means the cursor stayed put. */
+  readonly reveals: (boolean | undefined)[];
 } {
   const entries: { level: string; text: string }[] = [];
-  let shown = 0;
+  const reveals: (boolean | undefined)[] = [];
   return {
     entries,
-    shown: () => shown,
+    reveals,
+    shown: () => reveals.length,
     info: (text: string) => entries.push({ level: "info", text }),
     warn: (text: string) => entries.push({ level: "warn", text }),
     error: (text: string) => entries.push({ level: "error", text }),
     // Counted rather than ignored: "the panel was revealed" is the half of a
     // failed run's reporting that a recorded entry list cannot show.
-    show: () => {
-      shown += 1;
+    show: (preserveFocus?: boolean) => {
+      reveals.push(preserveFocus);
     },
   };
 }

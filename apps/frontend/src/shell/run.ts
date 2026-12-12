@@ -44,12 +44,7 @@ import { useToastStore } from "../store/toast";
 import { type AnalysisTiming, stepForDocument, timingForAnalysis } from "./analysis-defaults";
 import type { CodeBuildPlan, RunProvenance, RunRequest, RunResult } from "./run-host";
 import { cancelRun, requestRun } from "./run-host";
-import {
-  type RunOutputSource,
-  reportCompileFailure,
-  reportRunLine,
-  reportRunOutput,
-} from "./run-output";
+import { type RunOutputSource, reportCompileFailure, reportRunLine } from "./run-output";
 
 /**
  * Turn the sheet into netlist text, here, with the engine.
@@ -88,6 +83,8 @@ async function netlistForRun(): Promise<{
    * nobody solved. The same argument as `codeBuild`'s, for the same reason.
    */
   provenance: RunProvenance | null;
+  /** The compile's notes, which the host writes as the run's compile stage (#525). */
+  notes: string[];
 } | null> {
   const model = useGraphStore.getState().document.model;
   const ipc = useIpcStore.getState();
@@ -123,18 +120,14 @@ async function netlistForRun(): Promise<{
     }
     ipc.appendOutput("");
     ipc.setLastNetlist(netlist);
-    reportRunOutput([
-      {
-        source: "compile",
-        severity: "info",
-        text: `compiled ${netlist.split("\n").filter((line) => line.trim()).length} netlist lines`,
-      },
-      ...notes.map((text) => ({ source: "compile" as const, severity: "info" as const, text })),
-    ]);
+    // The compile's lines in the Omni Schematics channel are the host's now (#525): it writes
+    // them from `RunRequest.compileNotes` after the run's start line, so the channel reads in the
+    // order things happened. Forwarding them from here put them before the start.
     return {
       netlist,
       codeBuild: (codeBuild as CodeBuildPlan | null) ?? null,
       provenance: (provenance as RunProvenance | null) ?? null,
+      notes,
     };
   } catch (error) {
     // The engine's own message, plus -- since #356 -- the engine's own L4 record, which names
@@ -473,6 +466,7 @@ async function runRequestFor(analysisId?: string): Promise<RunRequest | null> {
   let netlist: string;
   let codeBuild: CodeBuildPlan | null = null;
   let provenance: RunProvenance | null = null;
+  let compileNotes: string[] | null = null;
   let analysis: string;
   // The window to run over: the imported deck's own `.tran` card, or the sheet's declared
   // analysis. Never the sim-settings store's, which nothing in the UI writes (#394).
@@ -528,6 +522,7 @@ async function runRequestFor(analysisId?: string): Promise<RunRequest | null> {
     netlist = compiled.netlist;
     codeBuild = compiled.codeBuild;
     provenance = compiled.provenance;
+    compileNotes = compiled.notes;
     // The document's own `simulation` block, not the legacy sim-settings store.
     //
     // The Simulation panel writes analyses to the *document* (`model.simulation
@@ -583,6 +578,8 @@ async function runRequestFor(analysisId?: string): Promise<RunRequest | null> {
     // from (#70). `null` for an imported deck, which has no document behind it and therefore
     // no map at all -- a run with none shows names and claims no component.
     ...(provenance === null ? {} : { provenance }),
+    // The compile's notes, for the host's compile line (#525). None for an imported deck.
+    ...(compileNotes === null ? {} : { compileNotes }),
   };
 }
 

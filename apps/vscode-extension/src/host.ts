@@ -23,7 +23,7 @@
  * every other webview; the schematic webview's drop handler falls back to that
  * value when `getData()` comes back empty (see `resolveDroppedBlock`).
  */
-import { type ChildProcess, spawn as spawnChild } from "node:child_process";
+import { type ChildProcess, spawn as spawnChild, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import path from "node:path";
@@ -44,6 +44,17 @@ import {
   type WebviewRole,
   isHostBoundMessage,
 } from "./protocol";
+import {
+  compileLines,
+  failLine,
+  finishLine,
+  measurementLine,
+  percentOf,
+  progressLine,
+  readRevealOutput,
+  solverLine,
+  startLine,
+} from "./run-narration";
 import { type LevelledChannel, createRunOutputChannel, writeRunOutput } from "./run-output";
 import { describePrune, runsToPrune } from "./run-retention";
 import { runSimulation } from "./run-simulation";
@@ -176,6 +187,12 @@ export function relativeSource(uri: string | undefined): string | undefined {
 export class GsimHost implements vscode.Disposable {
   private readonly webviews = new Set<RegisteredWebview>();
   private readonly disposables: vscode.Disposable[] = [];
+  /** Whether the first schematic of this session has brought the run channel forward (#525). */
+  private openedRevealDone = false;
+  /** The running item in the status bar (#525), created on the first run. */
+  private runStatus: vscode.StatusBarItem | undefined;
+  /** `general-simulator --version` by binary path, asked once per path per session. */
+  private readonly solverVersions = new Map<string, string | undefined>();
 
   /** sim id of the most recent finished simulation, for the waveform panel. */
   lastSimId: string | null = null;
@@ -599,6 +616,68 @@ export class GsimHost implements vscode.Disposable {
   }
 
   /**
+   * Bring the Omni Schematics channel forward, without taking the cursor (#525).
+   *
+   * Under the default `always`: every Run (`run`), so a run is never something that happens out
+   * of sight, and the first schematic of a session (`open`), so the place runs are told is on
+   * screen before the first one. `error` is a failed run, which opens it under every setting
+   * but `never`, as #159 always did.
+   */
+  revealRunOutput(why: "open" | "run" | "error"): void {
+    const setting = readRevealOutput(
+      vscode.workspace.getConfiguration("omniSchematics").get("run.revealOutput"),
+    );
+    if (setting === "never") return;
+    if (why !== "error" && setting !== "always") return;
+    if (why === "open") {
+      if (this.openedRevealDone) return;
+      this.openedRevealDone = true;
+      // Once more shortly after. When the window starts with the schematic already open, its
+      // ready arrives while the workbench is still restoring the layout, and the reveal is lost
+      // to the restore without a word; a second ask after it lands.
+      const retry = setTimeout(() => this.runOutput.show?.(true), 2000);
+      this.disposables.push({ dispose: () => clearTimeout(retry) });
+    }
+    this.runOutput.show?.(true);
+  }
+
+  /** The solver's own `--version` line, asked once per binary. Undefined when it will not say. */
+  private solverVersion(binary: string): string | undefined {
+    if (this.solverVersions.has(binary)) return this.solverVersions.get(binary);
+    let version: string | undefined;
+    try {
+      const answer = spawnSync(binary, ["--version"], { encoding: "utf8", timeout: 5000 });
+      version = answer.status === 0 ? answer.stdout.trim().split("\n")[0] || undefined : undefined;
+    } catch {
+      version = undefined;
+    }
+    this.solverVersions.set(binary, version);
+    return version;
+  }
+
+  /** The status bar's running item (#525): `text` while a run goes, hidden when undefined. */
+  private showRunStatus(text: string | undefined): void {
+    if (text === undefined) {
+      this.runStatus?.hide();
+      return;
+    }
+    if (!this.runStatus) {
+      this.runStatus = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
+      this.runStatus.name = "Omni Schematics simulation";
+      this.runStatus.tooltip = "Show the run in the Omni Schematics output channel";
+      this.runStatus.command = "omniSchematics.showRunOutput";
+      this.disposables.push(this.runStatus);
+    }
+    this.runStatus.text = text;
+    this.runStatus.show();
+  }
+
+  /** What the status bar says right now, for the integration suite. */
+  runStatusText(): string | undefined {
+    return this.runStatus?.text;
+  }
+
+  /**
    * Where a run's four files go: `.gsim/runs/<run id>/` in the open folder.
    *
    * Beside `.gsim/symbols/`, which is already this extension's corner of a
@@ -656,17 +735,46 @@ export class GsimHost implements vscode.Disposable {
 
     emit([{ source: "solver", severity: "info", text: `── run ${runId} ──` }]);
 
+    // The run's life, one line per stage (#525), and the channel brought forward on the first
+    // run of the session, so a run is never something that happens out of sight.
+    const startedAt = Date.now();
+    this.revealRunOutput("run");
+    const sheet = request.source ? path.basename(vscode.Uri.parse(request.source).path) : undefined;
+    this.runOutput.info(
+      startLine({
+        ...(sheet === undefined ? {} : { sheet }),
+        analysis: request.analysis,
+        ...(request.tEnd === undefined ? {} : { tEnd: request.tEnd }),
+        ...(request.tStep === undefined ? {} : { tStep: request.tStep }),
+      }),
+    );
+    this.showRunStatus("$(sync~spin) Simulating");
+    let lastProgressLine = 0;
+    let lastPercent = -1;
+
     let result: RunResult;
     try {
       result = await runSimulation(
         { ...request, source: relativeSource(request.source) },
         {
           runDirectory: directory,
-          resolve: () =>
-            resolveSolver({
+          resolve: () => {
+            const solver = resolveSolver({
               configured: settings.get<string>("generalSimulatorPath"),
               workspaceRoot,
-            }),
+            });
+            this.runOutput.info(solverLine(solver.binary, this.solverVersion(solver.binary)));
+            // The compile happened in the webview before the request was sent; its stage is told
+            // here, after the start, so the channel reads in order.
+            // An imported deck carries no notes, and was not compiled here.
+            if (request.compileNotes !== undefined) {
+              for (const entry of compileLines(request.compileNotes)) {
+                if (entry.severity === "warning") this.runOutput.warn(entry.text);
+                else this.runOutput.info(entry.text);
+              }
+            }
+            return solver;
+          },
           // The settings' environment: `octaveCliPath` is a directory on PATH
           // because `octave-ffi` looks there and nowhere else, `pythonPath`
           // reaches `pyblock`, and `environment` is the escape hatch. The
@@ -700,6 +808,19 @@ export class GsimHost implements vscode.Disposable {
               stdio: ["ignore", "pipe", "pipe"],
             }),
           onChild: (child) => this.runningChildren.set(requestId, child),
+          onProgress: ({ time, tFinal }) => {
+            const percent = percentOf(time, tFinal);
+            if (percent !== lastPercent) {
+              lastPercent = percent;
+              this.showRunStatus(`$(sync~spin) Simulating ${percent} %`);
+            }
+            // At most once a second, and the end always: a fast run still says it got there.
+            const now = Date.now();
+            if (now - lastProgressLine >= 1000 || percent === 100) {
+              lastProgressLine = now;
+              this.runOutput.info(progressLine(time, tFinal));
+            }
+          },
           onOutput: emit,
           onDiagnostics: (read) => {
             records = read;
@@ -763,12 +884,27 @@ export class GsimHost implements vscode.Disposable {
       this.pruneOldRuns(path.dirname(directory));
     }
 
-    if (!result.ok) {
+    const wallMs = Date.now() - startedAt;
+    this.showRunStatus(undefined);
+    if (result.ok) {
+      this.runOutput.info(
+        finishLine({
+          wallMs,
+          rows: result.rows,
+          signals: result.signals.length,
+          resultPath: result.resultPath,
+        }),
+      );
+      for (const measurement of result.measurements ?? []) {
+        this.runOutput.info(measurementLine(measurement));
+      }
+    } else {
+      this.runOutput.error(failLine(result.summary, wallMs));
       // The panel, revealed. A `solver-not-found` is five lines naming where
       // it looked and the command that builds a binary; written to a channel
       // that is closed by default it would be invisible, which is the shape of
       // #130 and #170 both.
-      this.runOutput.show?.(true);
+      this.revealRunOutput("error");
     }
     this.broadcast({ type: "gsim/runResult", requestId, result });
   }
@@ -996,6 +1132,10 @@ export class GsimHost implements vscode.Disposable {
 
       case "gsim/ready":
         this.readyRoles.add(message.role);
+        // The first schematic of a session brings the run channel forward (#525). On its ready,
+        // not when the editor is resolved: a reveal asked for while the window is still being
+        // restored is dropped by the workbench without a word.
+        if (message.role === "schematic") this.revealRunOutput("open");
         this.onDidWebviewReadyEmitter.fire(message.role);
         if (message.role === "waveform" && this.lastSimId) {
           void source.postMessage({ type: "gsim/showSimulation", simId: this.lastSimId });
