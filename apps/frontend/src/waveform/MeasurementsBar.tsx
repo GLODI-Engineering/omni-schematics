@@ -68,7 +68,11 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
   const setAxesMeasuredSignals = useWaveformStore((s) => s.setAxesMeasuredSignals);
 
   const [useCursors, setUseCursors] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  // Folded on first open (#506). Unfolded, the two chip grids are eleven measurements and one
+  // chip per trace; in a narrow axes they wrapped to one chip per row and took nearly the whole
+  // cell, so a fresh run opened with every trace squeezed into a strip. Folded, the bar is one
+  // line, and any results already asked for still show under it.
+  const [collapsed, setCollapsed] = useState(true);
   const [table, setTable] = useState<MeasurementTable>({});
   const requestRef = useRef(0);
 
@@ -169,8 +173,8 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
           type="button"
           className="measurements-bar__collapse"
           aria-expanded={!collapsed}
-          title={collapsed ? "Show measurements" : "Hide measurements"}
-          aria-label={collapsed ? "Show measurements" : "Hide measurements"}
+          title={collapsed ? "Choose measurements" : "Hide the measurement choices"}
+          aria-label={collapsed ? "Choose measurements" : "Hide the measurement choices"}
           onClick={() => setCollapsed((value) => !value)}
         >
           {collapsed ? "▸" : "▾"}
@@ -205,47 +209,54 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
           and a half rows before it was clipped by the bar, which made
           choosing from it a scroll through a slot. These are the same list
           laid flat, matching the signal legend above the bar. */}
-      <div className="measurements-bar__grid" role="group" aria-label="Measurements">
-        {ALL_MEASUREMENTS.map((key) => (
-          <label
-            key={key}
-            className={`measurements-bar__chip${measurements.includes(key) ? " is-on" : ""}`}
-          >
-            <input
-              type="checkbox"
-              checked={measurements.includes(key)}
-              onChange={() => toggleMeasurement(key)}
-            />
-            {MEASUREMENT_LABELS[key]}
-          </label>
-        ))}
-      </div>
+      {collapsed ? null : (
+        <div className="measurements-bar__choices">
+          <div className="measurements-bar__grid" role="group" aria-label="Measurements">
+            {ALL_MEASUREMENTS.map((key) => (
+              <label
+                key={key}
+                className={`measurements-bar__chip${measurements.includes(key) ? " is-on" : ""}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={measurements.includes(key)}
+                  onChange={() => toggleMeasurement(key)}
+                />
+                {MEASUREMENT_LABELS[key]}
+              </label>
+            ))}
+          </div>
 
-      <div className="measurements-bar__grid" role="group" aria-label="Signals to measure">
-        {signals.map((sig) => {
-          const key = `${sig.simId}::${sig.name}`;
-          const on = measuredKeys.includes(key);
-          return (
-            <label key={key} className={`measurements-bar__chip${on ? " is-on" : ""}`}>
-              <input type="checkbox" checked={on} onChange={() => toggleSignal(key)} />
-              <span
-                className="measurements-bar__swatch"
-                style={{ background: colorOf.get(key) ?? "#94a3b8" }}
-                aria-hidden="true"
-              />
-              {sig.name}
-            </label>
-          );
-        })}
-      </div>
+          <div className="measurements-bar__grid" role="group" aria-label="Signals to measure">
+            {signals.map((sig) => {
+              const key = `${sig.simId}::${sig.name}`;
+              const on = measuredKeys.includes(key);
+              return (
+                <label key={key} className={`measurements-bar__chip${on ? " is-on" : ""}`}>
+                  <input type="checkbox" checked={on} onChange={() => toggleSignal(key)} />
+                  <span
+                    className="measurements-bar__swatch"
+                    style={{ background: colorOf.get(key) ?? "#94a3b8" }}
+                    aria-hidden="true"
+                  />
+                  {sig.name}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {collapsed ? (
         <p className="measurements-bar__collapsed-note">
           {selectedSignals.length} of {signals.length} {signals.length === 1 ? "signal" : "signals"}{" "}
           · {measurements.map((key) => MEASUREMENT_LABELS[key]).join(", ")}
         </p>
-      ) : selectedSignals.length === 0 ? (
-        <p className="measurements-bar__collapsed-note">Tick a signal above to measure it.</p>
+      ) : null}
+      {selectedSignals.length === 0 ? (
+        collapsed ? null : (
+          <p className="measurements-bar__collapsed-note">Tick a signal above to measure it.</p>
+        )
       ) : (
         <div className="measurements-bar__scroll">
           <table className="measurements-bar__table">

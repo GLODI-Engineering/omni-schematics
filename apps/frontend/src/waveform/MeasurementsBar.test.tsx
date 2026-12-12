@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { useWaveformStore } from "../store/waveform";
@@ -45,6 +45,11 @@ function seed(): string {
 
 beforeEach(seed);
 
+/** Opens the chooser, which is folded on first open (#506). */
+function unfold() {
+  fireEvent.click(screen.getByRole("button", { name: "Choose measurements" }));
+}
+
 describe("MeasurementsBar", () => {
   /**
    * The previous bar — and the whole measurement library behind it — was
@@ -61,6 +66,8 @@ describe("MeasurementsBar", () => {
   it("measures nothing until a signal is chosen", () => {
     render(<MeasurementsBar axesId={seed()} />);
     expect(screen.queryByRole("table")).toBeNull();
+    unfold();
+    expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getByText(/Tick a signal/)).toBeTruthy();
   });
 
@@ -69,6 +76,7 @@ describe("MeasurementsBar", () => {
     useWaveformStore.getState().cacheSignal("run-1", "V(b)", sine("V(b)"));
     useWaveformStore.getState().addSignalToAxes(axesId, "run-1", "V(b)");
     render(<MeasurementsBar axesId={axesId} />);
+    unfold();
     const group = screen.getByRole("group", { name: "Signals to measure" });
     expect(within(group).getByLabelText("V(a)")).toBeTruthy();
     expect(within(group).getByLabelText("V(b)")).toBeTruthy();
@@ -110,11 +118,43 @@ describe("MeasurementsBar", () => {
    */
   it("puts every measurement on the bar, with the defaults already on", () => {
     render(<MeasurementsBar axesId={seed()} />);
+    unfold();
     const group = screen.getByRole("group", { name: "Measurements" });
     const duty = within(group).getByLabelText("Duty cycle") as HTMLInputElement;
     const rms = within(group).getByLabelText("RMS") as HTMLInputElement;
     expect(duty.checked).toBe(false);
     expect(rms.checked).toBe(true);
+  });
+
+  /**
+   * #506: unfolded, the eleven measurement chips and the signal chips took nearly the whole axes
+   * in a 2x2 figure, and the old fold hid only the table, so every trace of a fresh run was a
+   * strip. The bar now opens folded to one line, and folding hides the chooser.
+   */
+  it("opens folded: no chips, one summary line", () => {
+    render(<MeasurementsBar axesId={seed()} />);
+    expect(screen.queryByRole("group", { name: "Measurements" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Signals to measure" })).toBeNull();
+    expect(screen.getByText(/0 of 1 signal · Mean, RMS, Peak-to-peak/)).toBeTruthy();
+    const fold = screen.getByRole("button", { name: "Choose measurements" });
+    expect(fold.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("folding again hides the chooser, not only the table", () => {
+    render(<MeasurementsBar axesId={seed()} />);
+    unfold();
+    expect(screen.getByRole("group", { name: "Measurements" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hide the measurement choices" }));
+    expect(screen.queryByRole("group", { name: "Measurements" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Signals to measure" })).toBeNull();
+  });
+
+  it("still shows the results already asked for while folded", () => {
+    const axesId = seed();
+    useWaveformStore.getState().setAxesMeasuredSignals(axesId, ["run-1::V(a)"]);
+    render(<MeasurementsBar axesId={axesId} />);
+    expect(screen.queryByRole("group", { name: "Measurements" })).toBeNull();
+    expect(screen.getByRole("rowheader", { name: "V(a)" })).toBeTruthy();
   });
 
   it("will not measure between cursors until both are placed", () => {
