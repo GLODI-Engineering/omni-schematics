@@ -10,6 +10,7 @@
  * the same fan-out the product uses.
  */
 import { getActiveDragBlock, setActiveDragBlock } from "../canvas/dnd";
+import { commitNodeName } from "../canvas/edges/commit-node-name";
 import { openBlockSource } from "../canvas/open-block-source";
 import { serialize } from "../file/serializer";
 import {
@@ -418,6 +419,14 @@ const PROBES: Record<string, Probe> = {
     node.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
     return { dispatched: id };
   },
+
+  /**
+   * The Label tool's commit on a wire (#501): the same function the gesture calls. Returns the
+   * refusal, or null when the wire's node now carries the name.
+   */
+  nameNode: (args) => ({
+    refusal: commitNodeName(String(args.wireId ?? ""), String(args.name ?? "")),
+  }),
 
   /** What the editor said about it, which is how a refusal reaches the user. */
   toasts: () => useToastStore.getState().toasts.map((toast) => toast.message),
