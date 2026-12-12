@@ -1,0 +1,512 @@
+/**
+ * The Measurements panel of the Simulation editor (#492): one row per `simulation.measurements`
+ * entry, and the same list as text, kept in step both ways.
+ *
+ * - A row has the name, the type (gsim-core's measurement table), a picker for the signal it
+ *   reads (gsim-core's `producedSignals` for this sheet), the window, the type's other fields,
+ *   and the last run's result.
+ * - The text view is the engine's own syntax, one measurement a line, written and read by
+ *   gsim-core. A line that does not read shows the engine's message and column; the rows of
+ *   every line that does are kept, and so is the row a bad line was editing.
+ */
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+
+import type { Measurement, MeasurementType, Simulation } from "../model/types";
+import { parseSpiceNumber } from "../netlist/spice-number";
+import { useParamEngine } from "../params/readout";
+import { useGraphStore, useIpcStore } from "../store";
+import {
+  MEASUREMENT_TYPES,
+  type MeasurementField,
+  type MeasurementTextError,
+  WINDOW_FIELDS,
+  freshMeasurementName,
+  measurementSpec,
+  measurementsToText,
+  parseMeasurementsText,
+  producedSignalsOf,
+} from "./measurements-text";
+
+function writeMeasurements(entries: Measurement[]): void {
+  const graph = useGraphStore.getState();
+  const current: Simulation = graph.document.model.simulation;
+  graph.transact("edit measurements", () => {
+    graph.setSimulation({ ...current, measurements: entries });
+  });
+}
+
+/** What a typed field value is stored as: a number when it reads as one, else the text. */
+/**
+ * What a typed field value is stored as. A measurement's values are plain numbers (format spec
+ * section 13.7), so `4m` is stored as 0.004, read with the netlist's own number grammar; text
+ * that is not a number is kept as typed, for the compile to name what is wrong with it.
+ */
+function fieldValue(field: MeasurementField, text: string): number | string {
+  const trimmed = text.trim();
+  if (field.form === "signal" || field.form === "choice") return trimmed;
+  return parseSpiceNumber(trimmed)?.value ?? trimmed;
+}
+
+function withField(entry: Measurement, name: string, value: number | string | null): Measurement {
+  const next: Measurement = { ...entry };
+  if (value === null || value === "") delete next[name];
+  else next[name] = value;
+  return next;
+}
+
+function formatResult(value: number | null, unit: string): string {
+  if (value === null) return "—";
+  const text =
+    Math.abs(value) >= 1e-3 && Math.abs(value) < 1e6
+      ? value.toPrecision(6)
+      : value.toExponential(4);
+  return unit ? `${Number(text)} ${unit}` : String(Number(text));
+}
+
+interface RowProps {
+  entry: Measurement;
+  signals: readonly string[] | null;
+  result: string | null;
+  onChange: (entry: Measurement) => void;
+  onDelete: () => void;
+}
+
+/**
+ * The signal a measurement reads: free text, with the sheet's produced signals (gsim-core's
+ * `producedSignals`) offered as a list under the field that narrows as you type. Drawn in the
+ * page rather than as a `<datalist>`, whose popup is the browser's own and differs between
+ * VS Code builds.
+ */
+function SignalPicker({
+  label,
+  title,
+  placeholder,
+  value,
+  signals,
+  onChange,
+}: {
+  label: string;
+  title: string;
+  placeholder: string;
+  value: string;
+  signals: readonly string[] | null;
+  onChange: (text: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const listId = useId();
+  const needle = value.trim().toLowerCase();
+  const all = signals ?? [];
+  const matches = all.filter((signal) => signal.toLowerCase().includes(needle));
+  // An exact match still shows the rest, so the list is a picker and not only a completion.
+  const offered = matches.length === 1 && matches[0] === value ? all : matches;
+  const shown = open && offered.length > 0;
+  const choose = (signal: string) => {
+    onChange(signal);
+    setOpen(false);
+  };
+  return (
+    <span className="signal-picker">
+      <input
+        aria-label={label}
+        title={title}
+        className="measurements-row__field measurements-row__field--signal"
+        placeholder={placeholder}
+        value={value}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onChange={(event) => {
+          onChange(event.target.value);
+          setActive(0);
+          setOpen(true);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            setOpen(true);
+            setActive((i) => Math.min(i + 1, offered.length - 1));
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            setActive((i) => Math.max(i - 1, 0));
+          } else if (event.key === "Enter" && shown) {
+            event.preventDefault();
+            const pick = offered[active];
+            if (pick) choose(pick);
+          } else if (event.key === "Escape") {
+            setOpen(false);
+          }
+        }}
+      />
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label={`${label}: show signals`}
+        className="signal-picker__toggle"
+        onMouseDown={(event) => {
+          event.preventDefault();
+          setOpen((o) => !o);
+        }}
+      >
+        ▾
+      </button>
+      {shown ? (
+        <ul id={listId} aria-label={`${label} signals`} className="signal-picker__list">
+          {offered.map((signal, index) => (
+            <li key={signal}>
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-selected={index === active}
+                className={
+                  index === active ? "signal-picker__option is-active" : "signal-picker__option"
+                }
+                onMouseDown={(event) => {
+                  // Before the input's blur closes the list.
+                  event.preventDefault();
+                  choose(signal);
+                }}
+              >
+                {signal}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </span>
+  );
+}
+
+function FieldInput({
+  entry,
+  field,
+  signals,
+  onChange,
+}: {
+  entry: Measurement;
+  field: MeasurementField;
+  signals: readonly string[] | null;
+  onChange: (entry: Measurement) => void;
+}) {
+  // What is being typed, shown as typed while the field has focus: `4m` is stored as 0.004,
+  // and the field must not turn into "0.004" under the cursor.
+  const [typing, setTyping] = useState<string | null>(null);
+  const value = entry[field.name];
+  const label = `${entry.name} ${field.name}`;
+  if (field.form === "choice") {
+    return (
+      <select
+        aria-label={label}
+        title={field.doc}
+        value={value === undefined ? "" : String(value)}
+        onChange={(event) => onChange(withField(entry, field.name, event.target.value || null))}
+      >
+        <option value="">—</option>
+        {(field.choices ?? []).map((choice) => (
+          <option key={choice} value={choice}>
+            {choice}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  if (field.form === "signal") {
+    return (
+      <SignalPicker
+        label={label}
+        title={field.doc}
+        placeholder={field.required ? `${field.name} (required)` : field.name}
+        value={value === undefined ? "" : String(value)}
+        signals={signals}
+        onChange={(text) => onChange(withField(entry, field.name, text.trim()))}
+      />
+    );
+  }
+  return (
+    <input
+      aria-label={label}
+      title={field.doc}
+      className={`measurements-row__field measurements-row__field--${field.form}`}
+      placeholder={field.required ? `${field.name} (required)` : field.name}
+      value={typing ?? (value === undefined ? "" : String(value))}
+      onChange={(event) => {
+        setTyping(event.target.value);
+        onChange(withField(entry, field.name, fieldValue(field, event.target.value)));
+      }}
+      onBlur={() => setTyping(null)}
+    />
+  );
+}
+
+function MeasurementRow({ entry, signals, result, onChange, onDelete }: RowProps) {
+  const spec = measurementSpec(entry.type);
+  const fields = spec?.fields ?? [];
+  const out = fields.find((field) => field.name === "out");
+  const windowFields = fields.filter((field) =>
+    (WINDOW_FIELDS as readonly string[]).includes(field.name),
+  );
+  const others = fields.filter(
+    (field) => field !== out && !(WINDOW_FIELDS as readonly string[]).includes(field.name),
+  );
+  const signalMissing =
+    typeof entry.out === "string" &&
+    signals !== null &&
+    entry.out !== "" &&
+    !signals.includes(entry.out);
+
+  return (
+    <tr className="measurements-row" data-measurement={entry.name}>
+      <td>
+        <input
+          aria-label="Measurement name"
+          className="measurements-row__name"
+          value={entry.name}
+          onChange={(event) => onChange({ ...entry, name: event.target.value })}
+        />
+      </td>
+      <td>
+        <select
+          aria-label={`${entry.name} type`}
+          title={spec?.doc}
+          value={entry.type}
+          onChange={(event) => {
+            // Keep only the fields the new type also takes.
+            const nextSpec = measurementSpec(event.target.value);
+            const keep = new Set(nextSpec?.fields.map((field) => field.name) ?? []);
+            const next: Measurement = {
+              name: entry.name,
+              type: event.target.value as MeasurementType,
+            };
+            for (const [key, value] of Object.entries(entry)) {
+              if (key !== "name" && key !== "type" && keep.has(key)) next[key] = value;
+            }
+            onChange(next);
+          }}
+        >
+          {MEASUREMENT_TYPES.map((type) => (
+            <option key={type.type} value={type.type} title={type.doc}>
+              {type.type}
+            </option>
+          ))}
+        </select>
+      </td>
+      <td>
+        {out ? (
+          <FieldInput entry={entry} field={out} signals={signals} onChange={onChange} />
+        ) : null}
+        {signalMissing ? (
+          <span className="measurements-row__warning" role="note">
+            not a signal this sheet produces
+          </span>
+        ) : null}
+      </td>
+      <td className="measurements-row__window">
+        {windowFields.map((field) => (
+          <FieldInput
+            key={field.name}
+            entry={entry}
+            field={field}
+            signals={signals}
+            onChange={onChange}
+          />
+        ))}
+      </td>
+      <td className="measurements-row__others">
+        {others.map((field) => (
+          <span key={field.name} className="measurements-row__other">
+            <span>{field.name}</span>
+            <FieldInput entry={entry} field={field} signals={signals} onChange={onChange} />
+          </span>
+        ))}
+      </td>
+      <td className="measurements-row__result" aria-label={`${entry.name} result`}>
+        {result ?? ""}
+      </td>
+      <td>
+        <button type="button" aria-label={`Delete ${entry.name}`} onClick={onDelete}>
+          ✕
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+/** Rows a bad line was editing stay: the line's first word names the row it was. */
+function keepEditedRows(
+  parsed: Measurement[],
+  errors: MeasurementTextError[],
+  text: string,
+  before: readonly Measurement[],
+): Measurement[] {
+  if (errors.length === 0) return parsed;
+  const lines = text.split("\n");
+  const out = [...parsed];
+  for (const error of errors) {
+    const name = lines[error.line - 1]?.trim().split(/\s+/)[0];
+    const previous = before.find((entry) => entry.name === name);
+    if (previous && !out.some((entry) => entry.name === previous.name)) out.push(previous);
+  }
+  // In the order the text has them, which is the order the engine runs them.
+  const order = (entry: Measurement) =>
+    lines.findIndex((line) => line.trim().split(/\s+/)[0] === entry.name);
+  return out.sort((a, b) => order(a) - order(b));
+}
+
+export function MeasurementsEditor() {
+  const engine = useParamEngine();
+  const model = useGraphStore((state) => state.document.model);
+  const entries: Measurement[] = useMemo(
+    () => model.simulation.measurements ?? [],
+    [model.simulation.measurements],
+  );
+  const runResults = useIpcStore((state) => state.runMeasurements);
+  const textId = useId();
+
+  // The sheet's own measurements are left out of `producedSignals`' compile, so editing a row
+  // does not change the picker; key it on the model without them.
+  const modelKey = useMemo(
+    () =>
+      JSON.stringify({
+        ...model,
+        simulation: { ...model.simulation, measurements: undefined },
+      }),
+    [model],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on modelKey on purpose.
+  const signals = useMemo(
+    () => (engine ? producedSignalsOf(engine, model) : null),
+    [engine, modelKey],
+  );
+
+  // The text view: the document's list as text, unless the person is mid-edit in it.
+  const [draft, setDraft] = useState<string | null>(null);
+  const committed = useRef(JSON.stringify(entries));
+  useEffect(() => {
+    const now = JSON.stringify(entries);
+    if (now !== committed.current) {
+      committed.current = now;
+      setDraft(null);
+    }
+  }, [entries]);
+
+  const text = draft ?? (engine ? measurementsToText(engine, entries) : "");
+  const errors = useMemo(
+    () => (engine && draft !== null ? parseMeasurementsText(engine, draft, signals).errors : []),
+    [engine, draft, signals],
+  );
+
+  const commit = (next: Measurement[]) => {
+    committed.current = JSON.stringify(next);
+    writeMeasurements(next);
+  };
+
+  const onText = (value: string) => {
+    setDraft(value);
+    if (!engine) return;
+    const parsed = parseMeasurementsText(engine, value, signals);
+    const next = keepEditedRows(parsed.entries, parsed.errors, value, entries);
+    if (JSON.stringify(next) !== committed.current) commit(next);
+  };
+
+  const onRow = (index: number, entry: Measurement) => {
+    setDraft(null);
+    commit(entries.map((current, i) => (i === index ? entry : current)));
+  };
+
+  const resultOf = (name: string): string | null => {
+    if (!runResults) return null;
+    const own = runResults.filter((r) => r.name === name || r.name.startsWith(`${name}_`));
+    if (own.length === 0) return null;
+    return own
+      .map(
+        (r) =>
+          (r.name === name ? "" : `${r.name.slice(name.length + 1)}: `) +
+          formatResult(r.value, r.unit),
+      )
+      .join(", ");
+  };
+
+  return (
+    <div className="measurements-editor">
+      <table className="measurements-editor__table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Signal</th>
+            <th>Window (s)</th>
+            <th>Fields</th>
+            <th>Result</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {entries.map((entry, index) => (
+            <MeasurementRow
+              // biome-ignore lint/suspicious/noArrayIndexKey: a row's name is what is being edited.
+              key={index}
+              entry={entry}
+              signals={signals}
+              result={resultOf(entry.name)}
+              onChange={(next) => onRow(index, next)}
+              onDelete={() => {
+                setDraft(null);
+                commit(entries.filter((_, i) => i !== index));
+              }}
+            />
+          ))}
+        </tbody>
+      </table>
+      {entries.length === 0 ? (
+        <p className="measurements-editor__empty">
+          No measurements. Add one here or type one in the text below.
+        </p>
+      ) : null}
+      <button
+        type="button"
+        aria-label="Add measurement"
+        onClick={() => {
+          setDraft(null);
+          const out = signals?.find((signal) => signal.startsWith("V(")) ?? "";
+          const entry: Measurement = { name: freshMeasurementName(entries), type: "avg" };
+          if (out) entry.out = out;
+          commit([...entries, entry]);
+        }}
+      >
+        Add measurement
+      </button>
+      {signals === null && engine ? (
+        <p className="measurements-editor__note" role="note">
+          The sheet does not compile yet, so the signal picker has no list; any name is taken and
+          checked at Run.
+        </p>
+      ) : null}
+
+      <label className="measurements-editor__text-label" htmlFor={textId}>
+        As text, one measurement a line
+      </label>
+      <textarea
+        id={textId}
+        aria-label="Measurements as text"
+        className="measurements-editor__text"
+        spellCheck={false}
+        rows={Math.max(4, text.split("\n").length + 1)}
+        value={text}
+        onChange={(event) => onText(event.target.value)}
+        onBlur={() => {
+          // Leaving the text with every line valid shows the engine's own spelling of it.
+          if (errors.length === 0) setDraft(null);
+        }}
+      />
+      {errors.length > 0 ? (
+        <ul className="measurements-editor__errors" role="alert">
+          {errors.map((error) => (
+            <li key={`${error.line}:${error.column}`}>
+              Line {error.line}
+              {error.column === null ? "" : `, column ${error.column}`}: {error.message}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}

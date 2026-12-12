@@ -89,6 +89,7 @@ vi.mock("../store", () => ({
       setActiveEditorTab: vi.fn(),
       appendOutput: vi.fn(),
       setRunStartedAt: vi.fn(),
+      setRunMeasurements: vi.fn(),
       setLastNetlist: vi.fn(),
       importedNetlist: null,
     }),
