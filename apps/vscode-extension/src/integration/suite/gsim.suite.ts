@@ -748,6 +748,58 @@ suite("Omni Schematics — VS Code integration", () => {
     });
 
     /**
+     * #492: a run's `kind=measure` results land in `<netlist stem>.log`, which nothing read. They
+     * now reach the result document and the waveform panel's Measurements table.
+     */
+    test("a sheet's measurement results reach the result document and the panel", async () => {
+      await api.probe(
+        "schematic",
+        "run",
+        {
+          tEnd: 1e-4,
+          tStep: 1e-7,
+          measurements: [
+            { name: "vout_avg", type: "avg", out: "V(n_cout_p)", from: 5e-5, to: 1e-4 },
+            { name: "il_max", type: "max", out: "I(l1)" },
+          ],
+        },
+        120_000,
+      );
+
+      const runsDir = path.join(workspaceDir(), ".gsim", "runs");
+      const runs = fs.readdirSync(runsDir).sort();
+      const run = path.join(runsDir, runs[runs.length - 1] as string);
+      const manifest = JSON.parse(
+        fs.readFileSync(path.join(run, "result.gsim_sim_result"), "utf8"),
+      );
+      const recorded = manifest.measurements as {
+        name: string;
+        value: number;
+        unit: string;
+        window: string;
+      }[];
+      assert.ok(Array.isArray(recorded), "the result document records the measurements");
+      const avg = recorded.find((m) => m.name === "vout_avg");
+      assert.ok(avg, `vout_avg is recorded, got ${JSON.stringify(recorded)}`);
+      assert.equal(avg.unit, "V");
+      assert.equal(avg.window, "5e-5 s to 0.0001 s");
+      assert.ok(Number.isFinite(avg.value), "the engine measured a number");
+      assert.equal(recorded.find((m) => m.name === "il_max")?.unit, "A");
+
+      let rows: string[][] = [];
+      const deadline = Date.now() + 30_000;
+      while (Date.now() < deadline) {
+        rows = await api.probe<string[][]>("waveform", "measurementsTable", {}, 10_000);
+        if (rows.some((row) => row[0] === "vout_avg")) break;
+        await sleep(250);
+      }
+      const shown = rows.find((row) => row[0] === "vout_avg");
+      assert.ok(shown, `the panel shows vout_avg, got ${JSON.stringify(rows)}`);
+      assert.equal(shown[2], "V", "with its unit");
+      assert.equal(shown[3], avg.window, "and its window");
+    });
+
+    /**
      * #501: the Label tool names the node, and the node's name is the run's column. Before, it
      * wrote `wire.label`, which the compiler never reads, so `vout` still ran as `V(n_cout_p)`.
      * The wire is found by its ends, L1.n -- C.p, rather than by id: ids are numbered in drawing
@@ -779,7 +831,9 @@ suite("Omni Schematics — VS Code integration", () => {
       const report = await api.probe<{ netlist: string | null }>(
         "schematic",
         "run",
-        { tEnd: 1e-4, tStep: 1e-7 },
+        // No measurements: the #492 test above leaves its own in the sheet, and they read
+        // V(n_cout_p), a column this rename removes.
+        { tEnd: 1e-4, tStep: 1e-7, measurements: [] },
         120_000,
       );
       assert.match(report.netlist ?? "", /^cout vout 0 /m, "the netlist names the node vout");

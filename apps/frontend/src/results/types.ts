@@ -80,4 +80,15 @@ export interface GsimSimResultDocument {
   sweep: GsimSimResultVector;
   signals: GsimSimResultSignal[];
   layout?: { figures: GsimSimResultFigureLayout[] };
+  /** The run's measurement results (#492). */
+  measurements?: GsimSimResultMeasurement[];
+}
+
+/** One recorded `kind=measure` result (#492): the same shape a run's reply carries. */
+export interface GsimSimResultMeasurement {
+  name: string;
+  value: number | null;
+  unit: string;
+  window: string;
+  type?: string;
 }

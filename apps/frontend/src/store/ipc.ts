@@ -1,4 +1,4 @@
-import type { RunRequest } from "@gensim/webview-protocol";
+import type { RunMeasurementResult, RunRequest } from "@gensim/webview-protocol";
 import { create } from "zustand";
 
 import type { DcOpEntry, SimulationManifest, WaveformSlice } from "../ipc/types";
@@ -22,6 +22,8 @@ export interface IpcStoreState {
   lastManifest: SimulationManifest | null;
   waveformSlice: WaveformSlice | null;
   dcOpTable: DcOpEntry[] | null;
+  /** The shown run's measurement results (#492), from its `.log`; null when it had none. */
+  runMeasurements: RunMeasurementResult[] | null;
   output: string[];
   problems: ProblemEntry[];
   activeEditorTabId: string;
@@ -61,6 +63,7 @@ export interface IpcStoreState {
   setLastManifest: (manifest: SimulationManifest | null) => void;
   setWaveformSlice: (slice: WaveformSlice | null) => void;
   setDcOpTable: (table: DcOpEntry[] | null) => void;
+  setRunMeasurements: (measurements: RunMeasurementResult[] | null) => void;
   appendOutput: (line: string) => void;
   setProblems: (problems: ProblemEntry[]) => void;
   setActiveEditorTab: (id: string) => void;
@@ -89,6 +92,7 @@ export const useIpcStore = create<IpcStoreState>((set) => ({
   lastManifest: null,
   waveformSlice: null,
   dcOpTable: null,
+  runMeasurements: null,
   output: [],
   problems: [],
   activeEditorTabId: "core.schematic",
@@ -120,6 +124,9 @@ export const useIpcStore = create<IpcStoreState>((set) => ({
   setDcOpTable: (dcOpTable) => {
     set({ dcOpTable });
   },
+  setRunMeasurements: (measurements) => {
+    set({ runMeasurements: measurements && measurements.length > 0 ? measurements : null });
+  },
   appendOutput: (line) => {
     set((state) => ({ output: [...state.output, line] }));
   },
@@ -149,6 +156,7 @@ export const useIpcStore = create<IpcStoreState>((set) => ({
       importedNetlist: null,
       importedNetlistName: null,
       dcOpTable: null,
+      runMeasurements: null,
       problems: [],
     });
   },

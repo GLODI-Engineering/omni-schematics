@@ -24,6 +24,8 @@
 
 import * as path from "node:path";
 
+import type { RunMeasurementResult } from "@gensim/webview-protocol";
+
 export interface ManifestVector {
   name: string;
   /** May be empty. A netlist has no units, so "" is honest, not missing. */
@@ -52,6 +54,8 @@ export interface ManifestRequest {
   signals: ManifestVector[];
   /** Defaults to now; injectable so a test can assert the whole document. */
   created?: string;
+  /** The run's measurement results (#492), recorded so a past run shows them again. */
+  measurements?: RunMeasurementResult[];
 }
 
 export interface GsimSimResultManifest {
@@ -60,6 +64,7 @@ export interface GsimSimResultManifest {
   data: { kind: "samples"; path: string; pyramid: true };
   sweep: Record<string, unknown>;
   signals: Record<string, unknown>[];
+  measurements?: RunMeasurementResult[];
 }
 
 /**
@@ -112,6 +117,9 @@ export function buildManifest(request: ManifestRequest): GsimSimResultManifest {
     data: { kind: "samples", path: relative, pyramid: true },
     sweep: vector(request.sweep),
     signals: request.signals.map(vector),
+    ...(request.measurements && request.measurements.length > 0
+      ? { measurements: request.measurements }
+      : {}),
   };
 }
 

@@ -50,6 +50,13 @@
         "$ref": "#/$defs/signal"
       }
     },
+    "measurements": {
+      "description": "The run's kind=measure results, as the engine wrote them to its .log, with the unit and window the deck's card gives each (#492). Recorded so a past run shows them again. Absent when the run had none.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/measurement"
+      }
+    },
     "layout": {
       "type": "object",
       "additionalProperties": false,
@@ -182,6 +189,34 @@
         "dataset": {
           "type": "string",
           "description": "Required when data.kind is hdf5: the dataset key inside the HDF5 file (`<block_id>__<port_id>`)."
+        }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "value", "unit", "window"],
+      "properties": {
+        "name": {
+          "description": "The .log key: the card's name, or NAME_suffix for a type with several results.",
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "description": "null when the engine wrote nan or inf: the measurement could not be taken over that window.",
+          "anyOf": [{ "type": "number" }, { "type": "null" }]
+        },
+        "unit": {
+          "description": "Empty when the measured signal is a block's output, which carries no unit.",
+          "type": "string"
+        },
+        "window": {
+          "description": "What the card's from/to/at say, for example \"0.02 s to 0.04 s\", \"at 0.01 s\" or \"whole run\". Empty when no card names the result.",
+          "type": "string"
+        },
+        "type": {
+          "description": "The card's type=, when a card names the result.",
+          "type": "string"
         }
       }
     },

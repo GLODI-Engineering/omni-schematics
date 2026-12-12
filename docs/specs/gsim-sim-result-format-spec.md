@@ -41,7 +41,8 @@ and it is the only field a reader must look at before anything else.
   "run":     { "id": "…", "analysis": "TRAN", "source": "buck.gsim_sch", "created": "…" },
   "sweep":   { "name": "time", "unit": "s", "domain": "time", "encoding": "f64-base64", "data": "…" },
   "signals": [ { "name": "V(out)", "unit": "V", "quantity": "voltage", "encoding": "f64-base64", "data": "…" } ],
-  "layout":  { "figures": [ … ] }
+  "layout":  { "figures": [ … ] },
+  "measurements": [ { "name": "vout_avg", "value": 2.538, "unit": "V", "window": "0.02 s to 0.04 s", "type": "avg" } ]
 }
 ```
 
@@ -53,6 +54,7 @@ and it is the only field a reader must look at before anything else.
 | `sweep` | yes | The shared x axis. `domain` decides the axis name and whether it is logarithmic. |
 | `signals` | yes | Each sampled at `sweep`, in the same order. `quantity` groups signals onto a shared y-axis. |
 | `layout` | no | How the viewer had them arranged. Without it, the reader puts one axes per quantity. |
+| `measurements` | no | The run's `kind=measure` results (#492). The engine writes them to `<netlist stem>.log` as `NAME = value`. The host reads that file against the deck's cards: `unit` comes from the card's type and signal (`V(…)` gives V, `I(…)` gives A, a block's output gives none), and `window` from its `from`/`to`/`at`. `value` is `null` when the engine wrote `nan` or `inf`. A type with several results, such as `four`, has one entry per `.log` key (`NAME_dc`, `NAME_h1_mag`, …). |
 
 ### Why one axes per quantity by default
 

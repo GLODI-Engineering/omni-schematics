@@ -5,6 +5,7 @@
  * — it is the piece worth unit-testing hard, and it should not need a store
  * to run.
  */
+import { useIpcStore } from "../store/ipc";
 import { useWaveformStore } from "../store/waveform";
 import type { LoadedResult } from "./document";
 
@@ -27,6 +28,8 @@ export function applyResult(result: LoadedResult): void {
     runHistory: [],
     currentSimId: result.signals[0]?.simId ?? result.run.id,
   });
+  // #492: what the run measured, recorded in the document so a past run shows it again.
+  useIpcStore.getState().setRunMeasurements(result.measurements ?? null);
 
   const store = useWaveformStore.getState();
   for (const signal of result.signals) {

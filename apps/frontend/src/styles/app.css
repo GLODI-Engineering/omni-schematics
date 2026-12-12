@@ -4200,3 +4200,26 @@ textarea:focus-visible {
   cursor: pointer;
   font: inherit;
 }
+
+/* #492: the run's measurement results, above the figures. */
+.run-measurements {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--wave-border, rgba(127, 127, 127, 0.3));
+  font-size: 0.85rem;
+}
+.run-measurements__title {
+  margin: 2px 0 4px;
+  font-size: 0.85rem;
+}
+.run-measurements__table {
+  border-collapse: collapse;
+}
+.run-measurements__table th,
+.run-measurements__table td {
+  padding: 1px 12px 1px 0;
+  text-align: left;
+}
+.run-measurements__value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
