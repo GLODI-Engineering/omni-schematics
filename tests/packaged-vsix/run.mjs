@@ -16,9 +16,15 @@
  * Environment:
  *   GSIM_GENERAL_SIMULATOR_PATH  a general-simulator binary; when set, the probe also presses Run
  *   VSCODE_TEST_CACHE            where VS Code is downloaded (default apps/vscode-extension/.vscode-test)
+ *   PACKAGED_VSIX_ARTIFACTS      where a failed or hung run leaves VS Code's logs (the Output
+ *                                channels among them) and a screenshot (default: in the scratch dir)
+ *   PACKAGED_VSIX_TIMEOUT_S      the whole run's deadline in seconds (default 480)
+ *
+ * Each stage is logged with the time it started, and every stage has a deadline (#547): a run
+ * that hangs fails, names the stage it stopped in, and leaves the evidence behind.
  */
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -63,6 +69,42 @@ writeFileSync(
   ),
 );
 
+const artifacts = resolve(process.env.PACKAGED_VSIX_ARTIFACTS ?? join(scratch, "artifacts"));
+const started = Date.now();
+let stage = "start";
+function enter(name) {
+  stage = name;
+  console.log(`[packaged-vsix] +${((Date.now() - started) / 1000).toFixed(1)} s ${name}`);
+}
+
+/** VS Code's logs (window, extension host, every Output channel) and a screenshot of the display. */
+function saveEvidence(why) {
+  mkdirSync(artifacts, { recursive: true });
+  writeFileSync(join(artifacts, "why.txt"), `${why}\nstage: ${stage}\n`);
+  const logs = join(userDataDir, "logs");
+  if (existsSync(logs)) cpSync(logs, join(artifacts, "vscode-logs"), { recursive: true });
+  if (process.env.DISPLAY) {
+    const shot = spawnSync(
+      "import",
+      ["-display", process.env.DISPLAY, "-window", "root", join(artifacts, "screen.png")],
+      { encoding: "utf8", timeout: 20_000 },
+    );
+    if (shot.status !== 0) {
+      console.error(`packaged-vsix: no screenshot (${shot.error?.message ?? shot.stderr.trim()})`);
+    }
+  }
+  console.error(`packaged-vsix: logs and screenshot saved in ${artifacts}`);
+}
+
+const deadlineSeconds = Number(process.env.PACKAGED_VSIX_TIMEOUT_S ?? 480);
+setTimeout(() => {
+  const why = `packaged-vsix: no result after ${deadlineSeconds} s, stopped in stage "${stage}"`;
+  console.error(why);
+  saveEvidence(why);
+  process.exit(1);
+}, deadlineSeconds * 1000).unref();
+
+enter("download VS Code");
 const vscodeExecutablePath = await downloadAndUnzipVSCode({
   cachePath: process.env.VSCODE_TEST_CACHE ?? join(EXTENSION, ".vscode-test"),
 });
@@ -71,6 +113,7 @@ const vscodeExecutablePath = await downloadAndUnzipVSCode({
 // are replaced with this run's own, so nothing already installed on the machine takes part.
 const [cli, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(vscodeExecutablePath);
 const own = cliArgs.filter((arg) => !/^--(extensions-dir|user-data-dir)/.test(arg));
+enter("install the .vsix");
 const install = spawnSync(
   cli,
   [
@@ -80,15 +123,18 @@ const install = spawnSync(
     "--install-extension",
     vsix,
   ],
-  { encoding: "utf8", shell: process.platform === "win32" },
+  { encoding: "utf8", shell: process.platform === "win32", timeout: 120_000 },
 );
 process.stdout.write(install.stdout ?? "");
 process.stderr.write(install.stderr ?? "");
 if (install.status !== 0) {
-  console.error(`packaged-vsix: --install-extension exited ${install.status}`);
+  console.error(
+    `packaged-vsix: --install-extension exited ${install.status}${install.error ? ` (${install.error.message})` : ""}`,
+  );
   process.exit(1);
 }
 
+enter("launch VS Code and run the probe");
 try {
   await runTests({
     vscodeExecutablePath,
@@ -112,9 +158,13 @@ try {
     ],
   });
 } catch (error) {
-  console.error(`packaged-vsix: the installed extension failed in ${scratch}:`, error);
+  const why = `packaged-vsix: the installed extension failed in ${scratch}: ${error}`;
+  console.error(why);
+  saveEvidence(why);
   process.exit(1);
 }
+enter("done");
 console.log(
   `packaged-vsix: ${basename(vsix)} installed, activated and opened ${basename(example)}.`,
 );
+process.exit(0);
