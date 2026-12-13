@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-12-13 — Omni Schematics (0.21.0)
+
+**Right-click a wire, a part, a probe or a trace to add a measurement, a located block is brought into view, and the waveform list is grouped and leads back to the sheet.**
+
+### The engine and the solver
+
+The engine in this package is gsim-core 0.20.0 plus one catalogue change, the PID clamp pins below. It was built from
+[gsim-core master at 300927e](https://github.com/GLODI-Engineering/gsim-core/commit/300927e2874d8e8a1a7a1b97b34274c490c305a8),
+the merge of gsim-core#297. The solver it was tested with is
+[general-simulator 0.19.0](https://github.com/GLODI-Engineering/general-simulator/releases/tag/v0.19.0).
+
+### Drawing
+
+- **A block's name and value are placed clear of the wires** (#151). They go on the first side of the block whose text no wire or other symbol covers. The sheet metrics count any label still covered, and every shipped example reads 0.
+- **A variant change renames the block** (#487). A DC source switched to SIN becomes `source-voltage-sin-…`, keeping its wires, probes and selection; an id you chose yourself is kept.
+  - The dialog title is readable inside a dark VS Code theme.
+  - Every waveform voltage source marks its `+` lead.
+- **A port can depend on a parameter** (#510). A PID with a fixed clamp no longer draws its `hi`/`lo` pins; they appear when the clamp is a signal.
+- **Every example names its main nodes** (#531), so a run lists `V(out)` and `V(sw)` rather than generated names.
+
+### Measuring
+
+- **Right-click to add a measurement** (#503). The context menu of a wire, a part, a probe, a trace in the legend, or a signal in the Waveforms list offers *Measure*: RMS, average, minimum, maximum, peak-to-peak, THD, and the rest. The row is added to the Measurements tab and highlighted, with the field still to fill (such as THD's fundamental) focused. When the viewer is zoomed, the visible window is used.
+  - A part's current is the solver's own `I(name)`. A transformer or coupled inductor offers one entry per winding, and a subcircuit instance offers the currents inside it.
+  - No block is ever added to your drawing. When the solver records no current for a part, the entry is greyed out and says what to measure instead.
+
+### Navigating
+
+- **A located block is brought into view** (#568). Clicking a signal in the Waveforms list or a finding moves the view to its block. A sheet opens framed whole.
+- **A finding in VS Code's Problems panel selects its block** (#555). Click the finding's code link, the underlined code after the message.
+
+### Waveforms
+
+- **The signal list is grouped and searchable** (#531, #561). It has four groups (voltages, currents, power and other signals) and a search box. A crowded name no longer covers pin labels.
+- **A signal clicked in the list is shown on the schematic** (#531).
+- **A rebuilt chart keeps a zoom set while it was being rebuilt** (#559).
+
+Distributed as a `.vsix` on the GitHub release; not published to the VS Code Marketplace.
+
 ## 2026-12-13 — Omni Schematics (0.20.0)
 
 **Probe a wire or a part and its trace lands on the axes you chose, nodes are named from the drawing, and the waveform viewer has a real plot toolbar.**
