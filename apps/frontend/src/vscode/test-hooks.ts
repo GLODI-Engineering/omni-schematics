@@ -779,6 +779,36 @@ const PROBES: Record<string, Probe> = {
    * keys that used to open it (F7, and Ctrl+` for its Output tab), which now ask the host for
    * VS Code's own panel and the Omni Schematics channel instead.
    */
+  /** #531: click a signal's row in the viewer's list, by its engine name. */
+  clickSignalRow: async (args) => {
+    const signal = String(args.signal ?? "");
+    const rows = [...document.querySelectorAll<HTMLElement>(".signal-row")];
+    const row = rows.find((candidate) => {
+      const title = candidate.getAttribute("title") ?? "";
+      return title.split("\n")[0] === signal || title.includes(`engine name: ${signal}\n`);
+    });
+    if (!row) throw new Error(`no row for ${signal} among ${rows.length}`);
+    row.click();
+    return true;
+  },
+
+  /** #531: what the last locate asked this editor to show, and what is selected now. */
+  locateRequest: async (args) => {
+    const ui = useUiStore.getState();
+    if (args.clear) {
+      ui.clearSelection();
+      ui.clearLocate();
+    }
+    return {
+      request: ui.locateRequest,
+      selection: [...ui.selection],
+      wires: [...ui.selectedWireIds],
+      highlighted: [...document.querySelectorAll("g.wire-edge.is-located")].map(
+        (edge) => edge.getAttribute("data-wire-id") ?? "",
+      ),
+    };
+  },
+
   bottomSurfaces: async () => {
     const drawn = () => document.querySelector('[aria-label="Bottom panel"]') !== null;
     const before = drawn();

@@ -4646,3 +4646,14 @@ textarea:focus-visible {
 .signal-browser__group .signal-browser__signal-item {
   padding-left: 16px;
 }
+
+/* #531: between "Show on schematic" and the axes a signal can be added to. */
+.signal-browser__context-menu-separator {
+  margin: 3px 0;
+  border: 0;
+  border-top: 1px solid var(--wave-border);
+}
+
+.signal-row {
+  cursor: pointer;
+}

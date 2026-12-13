@@ -314,6 +314,11 @@ export type HostBoundMessage =
    * and writes `base64`. It answers with `gsim/saveExportResult`.
    */
   | { type: "gsim/saveExport"; fileName: string; mime: string; base64: string }
+  /**
+   * #531: the viewer asks to show one of the run's signals on the sheet that ran. The host
+   * forwards it to that schematic's editor, bringing its tab forward without taking the focus.
+   */
+  | { type: "gsim/locateSignal"; signalName: string }
   | { type: "gsim/log"; level: "info" | "warn" | "error"; message: string }
   /**
    * The webview was handed a document it could not read.
@@ -800,6 +805,8 @@ export type WebviewBoundMessage =
   | { type: "gsim/showSimulation"; simId: string }
   /** #502: a probe's request, forwarded to the viewer. */
   | { type: "gsim/plotSignals"; request: PlotSignalsRequest }
+  /** #531: the viewer's request, forwarded to the editor of the sheet that ran. */
+  | { type: "gsim/locateSignal"; signalName: string }
   /** #535: where an export was saved, or why not; `path` null when the user cancelled. */
   | { type: "gsim/saveExportResult"; path: string | null; error?: string }
   /**

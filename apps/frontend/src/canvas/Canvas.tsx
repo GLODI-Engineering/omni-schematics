@@ -520,6 +520,46 @@ function CanvasSurface() {
     return () => cancelAnimationFrame(frame);
   }, [levelKey, fitSchematic]);
 
+  // #531: a signal clicked in the Waveforms list is shown here: its wires or its part selected,
+  // and framed with some room around them. On the top sheet, where the run's names live.
+  const locateRequest = useUiStore((state) => state.locateRequest);
+  useEffect(() => {
+    if (!locateRequest) return;
+    const ui = useUiStore.getState();
+    if (ui.hierarchyPath.length > 0) ui.popHierarchyTo(0);
+    const frame = requestAnimationFrame(() => {
+      // A part is selected, as a click would select it. A node is not a thing React Flow can
+      // select (its wires are controlled edges), so its wires are drawn highlighted instead, from
+      // the request itself (`WireEdge`), until the next locate or a click on the empty sheet.
+      const flow = storeApi.getState();
+      flow.unselectNodesAndEdges();
+      if (locateRequest.blocks.length > 0) flow.addSelectedNodes(locateRequest.blocks);
+      ui.setSelection(locateRequest.blocks);
+      const top = useGraphStore.getState().document.model;
+      const catalogNow = useLibraryStore.getState().catalog;
+      const inFrame = new Set(locateRequest.frame);
+      const onNode = new Set(locateRequest.wires);
+      const bounds = schematicBounds(
+        top.blocks.filter((block) => inFrame.has(block.id)),
+        top.wires.filter((wire) => onNode.has(wire.id)),
+        (block) => resolveBlockMetadata(block, catalogNow, activeSubcktDefsFromStore()),
+      );
+      if (!bounds) return;
+      // Room around it, so a single part is not blown up to fill the editor.
+      const margin = Math.max(120, Math.max(bounds.width, bounds.height) * 0.4);
+      fitBounds(
+        {
+          x: bounds.x - margin,
+          y: bounds.y - margin,
+          width: bounds.width + 2 * margin,
+          height: bounds.height + 2 * margin,
+        },
+        { duration: 250 },
+      );
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [locateRequest, storeApi, fitBounds]);
+
   // Expose the real ReactFlow zoom/fit API on window so App.tsx's
   // module-level handleAction (outside the ReactFlowProvider tree, so it
   // cannot call useReactFlow() itself) can drive the toolbar's Zoom In/
@@ -1427,6 +1467,8 @@ function CanvasSurface() {
             return;
           }
           setSelection([]);
+          // #531: a click on the empty sheet also puts down a located node's highlight.
+          if (useUiStore.getState().locateRequest) useUiStore.getState().clearLocate();
         }}
         proOptions={{ hideAttribution: true }}
       >
