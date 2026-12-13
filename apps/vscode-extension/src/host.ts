@@ -1287,6 +1287,16 @@ export class GsimHost implements vscode.Disposable {
         void vscode.commands.executeCommand("workbench.actions.view.problems");
         return true;
 
+      // #526: the editor's Output tab and its bottom-panel key, inside VS Code, are the window's
+      // own channel and panel.
+      case "gsim/showRunOutput":
+        this.runOutput.show?.(true);
+        return true;
+
+      case "gsim/togglePanel":
+        void vscode.commands.executeCommand("workbench.action.togglePanel");
+        return true;
+
       case "gsim/ready":
         this.readyRoles.add(message.role);
         // The first schematic of a session brings the run channel forward (#525). On its ready,

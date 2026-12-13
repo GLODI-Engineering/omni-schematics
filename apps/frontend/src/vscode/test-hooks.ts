@@ -28,6 +28,7 @@ import {
 } from "../results/container-plot";
 import { type RunOutputLine, reportRunOutput } from "../shell/run-output";
 import { useGraphStore, useIpcStore, useLibraryStore, useUiStore } from "../store";
+import { portCenterForWireEndpoint } from "../store/graph";
 import { useToastStore } from "../store/toast";
 import { useWaveformStore } from "../store/waveform";
 
@@ -694,6 +695,58 @@ const PROBES: Record<string, Probe> = {
     [...document.querySelectorAll(".run-measurements__table tbody tr")].map((row) =>
       [...row.querySelectorAll("td")].map((cell) => cell.textContent ?? ""),
     ),
+
+  /**
+   * #526: lay a text note that reads as a name on a wire's middle, or take it off again
+   * (`remove`). The canvas raises its #532 warning, which inside VS Code must reach the window's
+   * Problems panel now that the editor has no Problems tab of its own.
+   */
+  textOnWire: async (args) => {
+    const id = "probe-526-note";
+    const graph = useGraphStore.getState();
+    if (args.remove === true) {
+      graph.mutateModelAtPath([], (model) => {
+        model.lines = (model.lines ?? []).filter((line) => line.id !== id);
+      });
+      return { removed: id };
+    }
+    const model = graph.document.model;
+    const wire = model.wires.find((candidate) => candidate.id === String(args.wireId ?? ""));
+    if (!wire) throw new Error(`no wire ${String(args.wireId)}`);
+    const from = portCenterForWireEndpoint(model, wire.from);
+    const to = portCenterForWireEndpoint(model, wire.to);
+    if (!from || !to) throw new Error(`wire ${wire.id} has no drawn ends`);
+    const position: [number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    const note = { id, kind: "text", text: String(args.text ?? "Vout"), position } as never;
+    // In place: the store's mutators change the model they are handed and ignore a return.
+    graph.mutateModelAtPath([], (current) => {
+      current.lines = [...(current.lines ?? []).filter((line) => line.id !== id), note];
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return {
+      added: id,
+      position,
+      problems: useIpcStore.getState().problems.map((problem) => problem.id),
+    };
+  },
+
+  /**
+   * The editor's bottom panel inside VS Code (#526): whether it is drawn, before and after the
+   * keys that used to open it (F7, and Ctrl+` for its Output tab), which now ask the host for
+   * VS Code's own panel and the Omni Schematics channel instead.
+   */
+  bottomSurfaces: async () => {
+    const drawn = () => document.querySelector('[aria-label="Bottom panel"]') !== null;
+    const before = drawn();
+    const press = (init: KeyboardEventInit) =>
+      window.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, ...init }));
+    press({ key: "`", code: "Backquote", ctrlKey: true });
+    press({ key: "F7", code: "F7" });
+    // And F7 back, so the window's panel is as it was.
+    press({ key: "F7", code: "F7" });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return { before, after: drawn() };
+  },
 
   /**
    * The Simulation editor's Measurements panel as drawn (#492): opens it the way a person does

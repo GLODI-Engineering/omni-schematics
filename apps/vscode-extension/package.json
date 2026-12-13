@@ -245,7 +245,8 @@
         "omniSchematics.problems.showEditorTab": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show the schematic editor's own **Problems** tab. Every finding is in VS Code's Problems panel either way; turn this off to give the tab's space to the canvas."
+          "markdownDescription": "Show the schematic editor's own **Problems** tab. Every finding is in VS Code's Problems panel either way; turn this off to give the tab's space to the canvas.",
+          "markdownDeprecationMessage": "Inside VS Code the schematic editor no longer draws a bottom panel of its own: every finding is in VS Code's **Problems** panel and every run in the **Omni Schematics** output channel."
         },
         "omniSchematics.overrideVsCodeKeybindings": {
           "type": "boolean",

@@ -55,6 +55,11 @@ import { MainToolbar } from "./shell/MainToolbar";
 import { ShellDialogs } from "./shell/ShellDialogs";
 import { StartupModal } from "./shell/StartupModal";
 import { ToastHost } from "./shell/ToastHost";
+import {
+  hasOwnBottomPanel,
+  revealBottomSurface,
+  toggleBottomSurface,
+} from "./shell/bottom-surface";
 import { useGraphStore, useIpcStore, useLibraryStore, useToastStore, useUiStore } from "./store";
 
 import "./styles/app.css";
@@ -342,10 +347,10 @@ function handleAction(actionId: string, event?: KeyboardEvent): void {
       globalThis.dispatchEvent(new CustomEvent("gensim:open-shortcuts"));
       break;
     case "shell.toggle-bottom":
-      ui.toggleBottomPanel();
+      toggleBottomSurface();
       break;
     case "shell.focus-output":
-      ui.focusBottomTab("core.output");
+      revealBottomSurface("core.output");
       break;
     case "shell.toggle-secondary":
     case "inspector.toggle":
@@ -374,7 +379,11 @@ function handleAction(actionId: string, event?: KeyboardEvent): void {
       const position = Number(actionId.slice(-1)) - 1;
       const target = shownBottomTabs(ui.problemsTabShown)[position];
       if (target) {
-        ui.focusBottomTab(target.id);
+        // Inside VS Code, the same tab's place in the window (#526).
+        if (hasOwnBottomPanel()) ui.focusBottomTab(target.id);
+        else if (target.id === "core.output" || target.id === "core.problems") {
+          revealBottomSurface(target.id);
+        }
       }
       break;
     }
@@ -1440,7 +1449,8 @@ export default function App() {
             </aside>
           ) : null}
         </div>
-        <BottomPanel />
+        {/* Not inside VS Code, whose own panel holds the same tabs (#526). */}
+        {hasOwnBottomPanel() ? <BottomPanel /> : null}
         <ToastHost />
         <ShellDialogs />
         {paramPanelBlockId && modalStack.includes("component-params") ? (

@@ -214,6 +214,13 @@ export type HostBoundMessage =
    */
   | { type: "gsim/showProblems" }
   /**
+   * Bring the Omni Schematics output channel forward (#526). Inside VS Code the editor has no
+   * Output tab of its own; the run log is the channel (#525).
+   */
+  | { type: "gsim/showRunOutput" }
+  /** Show or hide VS Code's own panel, which is what the editor's bottom-panel key does there (#526). */
+  | { type: "gsim/togglePanel" }
+  /**
    * What the webview itself found wrong with the sheet (#409): the canvas port check, the
    * compiler's notes, a run's rule events -- every entry of its Problems list that the host did
    * not send it. The host publishes them on the `.gsim_sch` in VS Code's Problems panel, so the
