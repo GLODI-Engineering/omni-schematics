@@ -4,6 +4,7 @@ import { refdesPrefix } from "../library/refdes";
 import type { BlockMetadata } from "../model/types";
 import type { Block, Wire } from "../model/types";
 import { useLibraryStore } from "../store";
+import type { NetTag } from "./edges/net-display";
 import type { WireEnds, WireTips } from "./edges/wire-path";
 import { activeSubcktDefsFromStore } from "./model-mutation";
 import { SYMBOL_SCALE } from "./nodes/port-hit-test";
@@ -142,6 +143,7 @@ export function deriveFlowEdges(
   hops?: Map<string, Array<{ at: [number, number] }>>,
   ends?: Map<string, WireEnds>,
   tips?: Map<string, WireTips>,
+  netTags?: Map<string, NetTag>,
 ): Edge[] {
   return wires.map((wire) => ({
     id: wire.id,
@@ -158,6 +160,7 @@ export function deriveFlowEdges(
       hops: hops?.get(wire.id) ?? [],
       ends: ends?.get(wire.id),
       tips: tips?.get(wire.id),
+      netTag: netTags?.get(wire.id),
     },
     label: wire.pinned ? "pinned" : undefined,
   }));

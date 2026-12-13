@@ -782,8 +782,10 @@ export async function runSimulation(
     // Only the unambiguous case is written: the document has one `block`/`port` per signal.
     signals: index.signals.map((signal) => {
       const { block, port } = originFieldsOf(origins, signal.name);
+      const label = request.signalLabels?.[signal.name.toLowerCase()];
       return {
         name: signal.name,
+        ...(label ? { label } : {}),
         unit: signal.unit,
         ...(signal.quantity ? { quantity: signal.quantity } : {}),
         ...(block ? { block, ...(port ? { port } : {}) } : {}),
@@ -855,6 +857,7 @@ export async function runSimulation(
     // store, and `gsim/runResult` is the only message that reaches it — and that the host
     // replays to a panel opened afterwards. So carrying it is the host's whole part in this.
     ...(request.provenance === undefined ? {} : { provenance: request.provenance }),
+    ...(request.signalLabels === undefined ? {} : { signalLabels: request.signalLabels }),
     // So the webview's own Problems tab lists what VS Code's does (#404); it reads no event
     // stream of its own.
     ...(records.length === 0 ? {} : { diagnostics: records }),

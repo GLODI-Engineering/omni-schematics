@@ -14,10 +14,12 @@
 
 import type { BlockMetadata } from "../model/types";
 import { useGraphStore, useIpcStore, useLibraryStore } from "../store";
+import { portCenterForWireEndpoint } from "../store/graph";
+import { textsOnWires } from "./text-on-wire";
 import { findUnknownPortRefs } from "./topology";
 
 /** Problems this module owns; everything else in the panel is left alone. */
-const OWNED = /^unknown-(port|block):/;
+const OWNED = /^(unknown-(port|block)|text-on-wire):/;
 
 export function portProblemsFor(
   model: { blocks: Array<{ id: string; type: string }>; wires: unknown[] },
@@ -39,7 +41,19 @@ export function publishPortProblems(): void {
   const catalog = useLibraryStore.getState().catalog;
   const ipc = useIpcStore.getState();
   const others = ipc.problems.filter((problem) => !OWNED.test(problem.id));
-  const mine = portProblemsFor(model as never, catalog);
+  const mine = [
+    ...portProblemsFor(model as never, catalog),
+    // #532: a note that reads as a node's name names nothing; say so, with the gesture that does.
+    ...textsOnWires(model.lines ?? [], model.wires, (wire) => {
+      const from = portCenterForWireEndpoint(model, wire.from);
+      const to = portCenterForWireEndpoint(model, wire.to);
+      return from && to ? [from, to] : null;
+    }).map((found) => ({
+      id: `text-on-wire:${found.annotationId}`,
+      severity: "warning" as const,
+      message: `"${found.text}" is a text note on a wire, so it names nothing: the run still uses the node's generated name. Double-click the wire (or use the Label tool) to name its node "${found.text}".`,
+    })),
+  ];
 
   // Setting unconditionally would make every keystroke a store write; the
   // panel is usually empty and usually stays empty.

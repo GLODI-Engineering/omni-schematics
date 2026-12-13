@@ -25,12 +25,18 @@ import { AnnotationLayer } from "./AnnotationLayer";
 import { Breadcrumb } from "./Breadcrumb";
 import { CanvasOverlay, ProbeOverlay } from "./CanvasOverlay";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
-import { type FlowBlockData, deriveFlowEdges, deriveFlowNodes } from "./derive-flow-state";
+import {
+  type FlowBlockData,
+  deriveDisplayLabels,
+  deriveFlowEdges,
+  deriveFlowNodes,
+} from "./derive-flow-state";
 import { resolveDroppedBlock, screenToModelCoords, setActiveDragBlock } from "./dnd";
 import WireEdge from "./edges/WireEdge";
 import { wireEndTips } from "./edges/end-tips";
 import { computeHops } from "./edges/hops";
 import { type Junction, computeJunctions } from "./edges/junctions";
+import { netTags } from "./edges/net-display";
 import { applySegDrag } from "./edges/segment-drag";
 import {
   type PinSide,
@@ -915,9 +921,28 @@ function CanvasSurface() {
     };
   }, [wires, blocks, catalog]);
 
+  // #532: every named node shows its name, and with "Net names" on (and after a run) every
+  // other node shows the part and pin it is on.
+  const showNetNames = useUiStore((state) => state.showNetNames);
+  const tags = useMemo(() => {
+    const lengthOf = (wire: (typeof wires)[number]) => {
+      const tip = junctions.at.get(wire.id);
+      if (!tip?.from || !tip.to) return 0;
+      const points = [tip.from, ...wire.waypoints, tip.to];
+      let length = 0;
+      for (let i = 1; i < points.length; i += 1) {
+        const a = points[i - 1] as [number, number];
+        const b = points[i] as [number, number];
+        length += Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
+      }
+      return length;
+    };
+    return netTags(wires, blocks, deriveDisplayLabels(blocks), { auto: showNetNames, lengthOf });
+  }, [wires, blocks, showNetNames, junctions.at]);
+
   const edges = useMemo(
-    () => deriveFlowEdges(wires, junctions.hops, junctions.ends, junctions.at),
-    [wires, junctions.hops, junctions.ends, junctions.at],
+    () => deriveFlowEdges(wires, junctions.hops, junctions.ends, junctions.at, tags),
+    [wires, junctions.hops, junctions.ends, junctions.at, tags],
   );
 
   const applySelection = (updater: (selection: Set<string>) => Set<string>) => {

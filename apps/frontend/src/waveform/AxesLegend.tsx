@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { labelOf } from "../results/signal-labels";
 import { useWaveformStore } from "../store/waveform";
 import { ColorSwatch } from "./ColorSwatch";
 import { GainControl } from "./GainControl";
@@ -29,6 +30,9 @@ export function AxesLegend({ axesId }: AxesLegendProps) {
   const [editingGain, setEditingGain] = useState<string | null>(null);
 
   const runHistory = useWaveformStore((s) => s.runHistory);
+  const signalLabels = useWaveformStore((s) => s.signalLabels);
+  // #531, #532: the drawing's words, with the engine's name as the tooltip.
+  const nameOf = (simId: string, name: string) => labelOf(signalLabels.get(simId), name);
   const ownSignals = axesEntry?.signals ?? [];
   // The legend lists what is drawn, history included — otherwise four
   // traces of one colour appear with one name between them.
@@ -61,7 +65,9 @@ export function AxesLegend({ axesId }: AxesLegendProps) {
                 style={{ background: sig.color, opacity: historyOpacity(age) }}
                 aria-hidden="true"
               />
-              <span className="axes-legend__name">{sig.signalName}</span>
+              <span className="axes-legend__name" title={sig.signalName}>
+                {nameOf(sig.simId, sig.signalName)}
+              </span>
               <span
                 className="axes-legend__age"
                 title={`${age} ${age === 1 ? "run" : "runs"} before the current one`}
@@ -75,10 +81,12 @@ export function AxesLegend({ axesId }: AxesLegendProps) {
           <div key={key} className="axes-legend__row">
             <ColorSwatch
               color={sig.color}
-              label={sig.signalName}
+              label={nameOf(sig.simId, sig.signalName)}
               onChange={(color) => setSignalColor(axesId, sig.simId, sig.signalName, color)}
             />
-            <span className="axes-legend__name">{sig.signalName}</span>
+            <span className="axes-legend__name" title={sig.signalName}>
+              {nameOf(sig.simId, sig.signalName)}
+            </span>
             {/* A capture is not a result. The chart draws it dashed; this says
                 so in words, because a dash on its own is only a style. */}
             {measured && (

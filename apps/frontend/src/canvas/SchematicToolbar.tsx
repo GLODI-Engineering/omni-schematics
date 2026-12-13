@@ -259,6 +259,7 @@ export interface SchematicToolbarProps {
 export function SchematicToolbar({ onAction }: SchematicToolbarProps) {
   const canvasTool = useUiStore((state) => state.canvasTool);
   const annotationTool = useUiStore((state) => state.annotationTool);
+  const showNetNames = useUiStore((state) => state.showNetNames);
   const inspectorVisible = useUiStore((state) => state.secondarySideBarVisible);
   const [wireColorsOpen, setWireColorsOpen] = useState(false);
 
@@ -383,6 +384,15 @@ export function SchematicToolbar({ onAction }: SchematicToolbarProps) {
           }}
         >
           Label
+        </button>
+        <button
+          type="button"
+          title="Net names: show every node's name on the sheet. A node nobody named shows the part and pin it is on, such as C1.p. Double-click a wire to name its node."
+          aria-pressed={showNetNames}
+          className={showNetNames ? "is-active" : undefined}
+          onClick={() => useUiStore.getState().setShowNetNames(!showNetNames)}
+        >
+          Net names
         </button>
         <button
           type="button"

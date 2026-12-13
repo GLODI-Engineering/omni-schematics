@@ -522,6 +522,14 @@ export interface RunRequest {
    */
   provenance?: RunProvenance;
   /**
+   * What each signal is shown as, keyed by its engine name in lower case (#531, #532): a node
+   * nobody named as the part and pin it is on, `V(C1.p)`, a branch current by its designator,
+   * `I(L1)`. Built by the webview that compiled, which is the one that knows the drawing; the
+   * host writes it into the result document and echoes it to the viewer. A name with no entry
+   * is shown as it is. Absent for an imported `.cir`.
+   */
+  signalLabels?: Record<string, string>;
+  /**
    * The notes the same `compile()` call returned (#525): the DC references it added, a
    * deprecated gate drive (#518). The host writes them to the Omni Schematics channel as the
    * run's compile stage. Absent for an imported `.cir`, which was not compiled here.
@@ -650,6 +658,8 @@ export type RunResult =
        * names rather than guessing.
        */
       provenance?: RunProvenance;
+      /** `RunRequest.signalLabels`, echoed for the viewer (#531, #532). */
+      signalLabels?: Record<string, string>;
       /** The run's measurement results (#492), from its `.log`. Absent when it has none. */
       measurements?: RunMeasurementResult[];
     }

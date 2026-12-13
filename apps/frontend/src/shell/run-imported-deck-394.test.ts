@@ -49,7 +49,7 @@ vi.mock("../store", () => ({
     }),
   },
   useLibraryStore: { getState: () => ({ activeSimulator: "all" }) },
-  useUiStore: { getState: () => ({ focusBottomTab: vi.fn() }) },
+  useUiStore: { getState: () => ({ focusBottomTab: vi.fn(), setShowNetNames: vi.fn() }) },
 }));
 
 async function run(text: string): Promise<void> {

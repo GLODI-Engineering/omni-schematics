@@ -61,6 +61,7 @@ function load(text: string, root: HTMLElement, render: () => void): void {
         // The run resolved its signals when it wrote this document (#360); nothing compiled
         // now, so the document's own record is the answer.
         recorded: parsed.external.recorded,
+        labels: parsed.external.labels,
       }).catch((error: unknown) => {
         const message =
           `This result's samples are in "${parsed.external.samplesPath}", ` +

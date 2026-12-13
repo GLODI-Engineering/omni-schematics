@@ -83,12 +83,22 @@ export interface ExternalResult {
    * that name one are here; the run wrote nothing for the rest, and nothing is invented.
    */
   recorded: Map<string, RecordedOrigin>;
+  /** What each signal is shown as, by engine name in lower case, as the run wrote it (#531). */
+  labels: Record<string, string>;
 }
 
 /** Where a signal's record says it came from. */
 export interface RecordedOrigin {
   block: string;
   port?: string;
+}
+
+function recordedLabels(doc: GsimSimResultDocument): Record<string, string> {
+  const labels: Record<string, string> = {};
+  for (const signal of doc.signals) {
+    if (signal.label) labels[signal.name.toLowerCase()] = signal.label;
+  }
+  return labels;
 }
 
 function recordedOrigins(doc: GsimSimResultDocument): Map<string, RecordedOrigin> {
@@ -127,6 +137,7 @@ export function readGsimSimResult(text: string, simId?: string): ParsedResult {
         samplesPath: doc.data.path,
         layout: doc.layout?.figures ?? [],
         recorded: recordedOrigins(doc),
+        labels: recordedLabels(doc),
       },
     };
   }

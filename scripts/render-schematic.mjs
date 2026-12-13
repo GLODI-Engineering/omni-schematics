@@ -21,6 +21,7 @@
  *   --keep-server    leave the preview server running for a follow-up render
  *   --no-build       skip the bundle rebuild (only when you just built)
  *   --base <url>     use an already-running server instead of starting one
+ *   --net-names      turn on the toolbar's Net names, so every node shows its name (#532)
  */
 
 import { execFileSync, spawn } from "node:child_process";
@@ -77,6 +78,9 @@ function parseArgs(argv) {
         break;
       case "--no-build":
         args.noBuild = true;
+        break;
+      case "--net-names":
+        args.netNames = true;
         break;
       default:
         if (flag.startsWith("--")) throw new Error(`unknown flag: ${flag}`);
@@ -239,6 +243,10 @@ async function main() {
 
     // Let React commit the new graph before asking the canvas to frame it.
     await page.waitForTimeout(400);
+    if (args.netNames) {
+      await page.getByRole("button", { name: "Net names", exact: true }).click();
+      await page.waitForTimeout(200);
+    }
     await page.evaluate(() => window.__gensim_canvasFitView?.());
     await page.waitForTimeout(400);
 

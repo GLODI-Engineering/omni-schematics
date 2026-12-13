@@ -42,6 +42,7 @@ import { publishCompilerNotes } from "../problems/compiler-notes";
 import { publishRunEvents } from "../problems/run-events";
 import { publishRunRecords } from "../problems/run-records";
 import { plotRunContainer } from "../results/container-plot";
+import { signalLabelsFor } from "../results/signal-labels";
 import { useGraphStore, useIpcStore, useUiStore } from "../store";
 import { useFaultStore } from "../store/faults";
 import { useSimSettingsStore } from "../store/sim-settings";
@@ -405,6 +406,9 @@ async function runOnHost(request: RunRequest): Promise<void> {
   // samples were in a file the webview could not open, so the result said
   // where it was and nothing drew it.
   await plotRunResult(result);
+  // #532: after a run every node shows the name its column has, so the plot can be read
+  // against the drawing.
+  useUiStore.getState().setShowNetNames(true);
 
   const bad = result.worstSeverity === "error" || result.worstSeverity === "fatal";
   // A severity with no rule event behind it is the engine's own record (#390) -- a
@@ -594,6 +598,12 @@ async function runRequestFor(analysisId?: string): Promise<RunRequest | null> {
     // from (#70). `null` for an imported deck, which has no document behind it and therefore
     // no map at all -- a run with none shows names and claims no component.
     ...(provenance === null ? {} : { provenance }),
+    // What each signal is shown as, in the drawing's words (#531, #532), from the same map.
+    ...(provenance === null
+      ? {}
+      : {
+          signalLabels: signalLabelsFor(useGraphStore.getState().document.model, provenance),
+        }),
     // The compile's notes, for the host's compile line (#525). None for an imported deck.
     ...(compileNotes === null ? {} : { compileNotes }),
   };

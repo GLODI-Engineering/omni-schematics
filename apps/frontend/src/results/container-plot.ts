@@ -326,12 +326,15 @@ export function plotRunContainer(result: {
    * compile, so the reply is the only place it can arrive from.
    */
   provenance?: RunProvenance;
+  /** What each signal is shown as (#531, #532), built by the webview that compiled. */
+  signalLabels?: Record<string, string>;
 }): Promise<ContainerPlotReport> {
   return plotContainer({
     simId: runIdOf(result.resultPath),
     target: { path: result.samplesPath },
     maxPoints: FIRST_WINDOW_POINTS,
     provenance: result.provenance,
+    ...(result.signalLabels ? { labels: result.signalLabels } : {}),
   });
 }
 
@@ -368,8 +371,11 @@ export async function plotContainer(options: {
    * compile behind it (#360). Ignored when `provenance` is given: the map is the fuller answer.
    */
   recorded?: ReadonlyMap<string, RecordedOrigin>;
+  /** What each signal is shown as, by engine name in lower case (#531, #532). */
+  labels?: Record<string, string>;
 }): Promise<ContainerPlotReport> {
   const { simId, target, maxPoints, provenance, recorded } = options;
+  useWaveformStore.getState().setSignalLabels(simId, options.labels);
 
   const source = await ContainerSource.open(hostFetcher(target));
   sources.get(simId)?.close();

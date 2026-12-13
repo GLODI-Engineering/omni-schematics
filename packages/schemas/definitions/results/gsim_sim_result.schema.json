@@ -229,6 +229,11 @@
           "type": "string",
           "minLength": 1
         },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The name a reader is shown, in the drawing's words: a node nobody named as the part and pin it is on (`V(C1.p)`), a branch current by its designator (`I(L1)`). `name` stays the engine's and is what a consumer looks a signal up by."
+        },
         "unit": {
           "type": "string"
         },

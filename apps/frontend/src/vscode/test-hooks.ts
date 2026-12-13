@@ -521,6 +521,54 @@ const PROBES: Record<string, Probe> = {
     refusal: commitNodeName(String(args.wireId ?? ""), String(args.name ?? "")),
   }),
 
+  /**
+   * #532: name a node the way a person does, by double-clicking one of its wires on the canvas
+   * and typing into the editor that opens. Real DOM events on the drawn wire, not the commit
+   * function; returns the toasts the attempt left (a refusal is one).
+   */
+  doubleClickWire: async (args) => {
+    const id = String(args.wireId ?? "");
+    let edge: Element | null = null;
+    for (let i = 0; i < 100 && !edge?.querySelector(".wire-edge__hit"); i += 1) {
+      edge = document.querySelector(`g.wire-edge[data-wire-id="${id}"]`);
+      if (!edge) await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const hit = edge?.querySelector(".wire-edge__hit");
+    if (!hit) throw new Error(`no drawn wire ${id}`);
+    useToastStore.setState({ toasts: [] });
+    hit.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+    let input: HTMLInputElement | null = null;
+    for (let i = 0; i < 50 && !input; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      input = edge?.querySelector<HTMLInputElement>(".wire-edge__label-input") ?? null;
+    }
+    if (!input) throw new Error(`double-clicking wire ${id} opened no name editor`);
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    setValue?.call(input, String(args.name ?? ""));
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return { toasts: useToastStore.getState().toasts.map((toast) => toast.message) };
+  },
+
+  /** How many wires the canvas has drawn: none while the webview is hidden. */
+  drawnWireCount: () => document.querySelectorAll("g.wire-edge[data-wire-id]").length,
+
+  /** #532: every node name drawn on the sheet, and whether the editor chose it. */
+  netNames: () =>
+    [...document.querySelectorAll<SVGTextElement>("[data-net-name]")].map((tag) => ({
+      text: tag.textContent ?? "",
+      auto: tag.classList.contains("is-auto"),
+    })),
+
+  /** #531, #532: the signal list's and the legends' names, as drawn in the viewer. */
+  signalNames: () => ({
+    list: [...document.querySelectorAll(".signal-row__name")].map((row) => row.textContent ?? ""),
+    legend: [...document.querySelectorAll(".axes-legend__name")].map(
+      (row) => row.textContent ?? "",
+    ),
+  }),
+
   /** The measurement results table as drawn (#492): one row of cell texts per result. */
   measurementsTable: () =>
     [...document.querySelectorAll(".run-measurements__table tbody tr")].map((row) =>
