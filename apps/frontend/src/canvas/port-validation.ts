@@ -30,6 +30,8 @@ export function portProblemsFor(
     // A wire to a hidden port (#510) is a warning: the sheet still runs, without it.
     severity: issue.severity === "warning" ? ("warning" as const) : ("error" as const),
     message: issue.summary,
+    // #555: the block the wire lands on, so a click on the finding selects it.
+    blockId: issue.blockId,
   }));
 }
 

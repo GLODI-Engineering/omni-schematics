@@ -14,6 +14,31 @@ export interface EditorProblem {
   id: string;
   severity: "error" | "warning" | "info";
   message: string;
+  /** The top-level block the finding is about (#555); a click on it in Problems selects it. */
+  blockId?: string;
+}
+
+/** What a block id looks like; anything else is not put into a link. */
+const BLOCK_ID = /^[A-Za-z0-9_.-]{1,128}$/;
+
+/** The path of the link a finding about a block carries in VS Code's Problems panel (#555). */
+export const REVEAL_PATH = "/reveal";
+
+/**
+ * The query of that link: the sheet, as a URI string, and the block. Read back by `readReveal`.
+ */
+export function revealQuery(sheet: string, blockId: string): string {
+  return new URLSearchParams({ sheet, block: blockId }).toString();
+}
+
+/** The sheet and block of a reveal link, or null when the link is not one. */
+export function readReveal(path: string, query: string): { sheet: string; blockId: string } | null {
+  if (path !== REVEAL_PATH) return null;
+  const params = new URLSearchParams(query);
+  const sheet = params.get("sheet");
+  const blockId = params.get("block");
+  if (!sheet || !blockId || !BLOCK_ID.test(blockId)) return null;
+  return { sheet, blockId };
 }
 
 /** The setting that shows or hides the webview's own Problems tab. */
@@ -31,12 +56,14 @@ export function readEditorProblems(raw: unknown): EditorProblem[] {
   const out: EditorProblem[] = [];
   for (const entry of raw) {
     if (typeof entry !== "object" || entry === null) continue;
-    const { id, severity, message } = entry as Record<string, unknown>;
+    const { id, severity, message, blockId } = entry as Record<string, unknown>;
     if (typeof message !== "string" || message.trim() === "") continue;
     out.push({
       id: typeof id === "string" ? id : "",
       severity: severity === "warning" || severity === "info" ? severity : "error",
       message,
+      // A block id goes into a link the user follows, so only the shape a block id has.
+      ...(typeof blockId === "string" && BLOCK_ID.test(blockId) ? { blockId } : {}),
     });
   }
   return out;

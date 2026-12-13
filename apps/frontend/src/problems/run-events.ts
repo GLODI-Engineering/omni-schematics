@@ -78,13 +78,20 @@ export function describeRunEvent(
 export function runEventProblems(
   events: readonly RunEventSummary[],
   options: { total?: number; provenance?: RunProvenance | null } = {},
-): Array<{ id: string; severity: Severity; message: string }> {
+): Array<{ id: string; severity: Severity; message: string; blockId?: string }> {
   const origins = indexProvenance(options.provenance);
-  const problems = events.map((event, index) => ({
-    id: `run-event:${index}`,
-    severity: severityFor(event.severity),
-    message: describeRunEvent(event, origins),
-  }));
+  const problems: Array<{ id: string; severity: Severity; message: string; blockId?: string }> =
+    events.map((event, index) => {
+      // #555: a target that resolves to one top-level block is the block a click selects. A
+      // nested one is not on the sheet that is open, so it is named but not selected.
+      const blocks = event.target ? blocksOfTarget(origins, event.target) : null;
+      return {
+        id: `run-event:${index}`,
+        severity: severityFor(event.severity),
+        message: describeRunEvent(event, origins),
+        ...(blocks?.length === 1 ? { blockId: blocks[0] } : {}),
+      };
+    });
   const total = options.total ?? events.length;
   if (total > events.length) {
     // A truncated list presented as complete is worse than a short one, which

@@ -22,7 +22,9 @@ const FROM_HOST = /^(run-record:|solver-1$)/;
 export function editorOwnProblems(problems: readonly ProblemEntry[]): ProblemEntry[] {
   return problems
     .filter((problem) => !FROM_HOST.test(problem.id))
-    .map(({ id, severity, message }) => ({ id, severity, message }));
+    .map(({ id, severity, message, blockId }) =>
+      blockId ? { id, severity, message, blockId } : { id, severity, message },
+    );
 }
 
 /**

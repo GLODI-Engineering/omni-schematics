@@ -26,9 +26,18 @@ describe("runRecordProblems", () => {
         severity: "warning",
         message:
           "table-input-out-of-range: block 'lut' was read at x = 4\n\nAffects block lut, element lut.",
+        blockId: "lut",
       },
       expect.objectContaining({ id: "run-record:1", severity: "error" }),
     ]);
+  });
+
+  it("names the block a click selects only when the record is about one block (#555)", () => {
+    const pair = { ...warning, where: { blocks: ["a", "b"] } };
+    const none = { ...warning, where: { element: "lut" } };
+    const [twoBlocks, noBlocks] = runRecordProblems([pair, none]);
+    expect(twoBlocks).not.toHaveProperty("blockId");
+    expect(noBlocks).not.toHaveProperty("blockId");
   });
 });
 

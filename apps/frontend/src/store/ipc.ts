@@ -12,6 +12,11 @@ export interface ProblemEntry {
   id: string;
   severity: "error" | "warning" | "info";
   message: string;
+  /**
+   * The top-level block the finding is about, when it is about one (#555): the editor's
+   * Problems tab and VS Code's Problems panel select it on a click.
+   */
+  blockId?: string;
 }
 
 /** A run's analysis as the request put it: a transient's window, or an operating point. */

@@ -231,7 +231,13 @@ export type HostBoundMessage =
    */
   | {
       type: "gsim/editorProblems";
-      problems: { id: string; severity: "error" | "warning" | "info"; message: string }[];
+      /** `blockId`: the top-level block the finding is about, when there is one (#555). */
+      problems: {
+        id: string;
+        severity: "error" | "warning" | "info";
+        message: string;
+        blockId?: string;
+      }[];
     }
   /**
    * Persist an authored component to `.gsim/symbols/<name>.gsim_sym` in the
@@ -807,6 +813,8 @@ export type WebviewBoundMessage =
   | { type: "gsim/plotSignals"; request: PlotSignalsRequest }
   /** #531: the viewer's request, forwarded to the editor of the sheet that ran. */
   | { type: "gsim/locateSignal"; signalName: string }
+  /** #555: a finding followed from VS Code's Problems panel: select its block and frame it. */
+  | { type: "gsim/revealBlock"; blockId: string }
   /** #535: where an export was saved, or why not; `path` null when the user cancelled. */
   | { type: "gsim/saveExportResult"; path: string | null; error?: string }
   /**

@@ -271,6 +271,8 @@ describe("Simulate flow", () => {
       message: expect.stringMatching(
         /^table-input-out-of-range: block 'lut' was read at x = 4\n\nAffects block lut, element lut\.$/,
       ),
+      // #555: the record is about one drawn block, so a click on it selects that block.
+      blockId: "lut",
     });
   });
 

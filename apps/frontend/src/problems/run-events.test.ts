@@ -131,6 +131,20 @@ describe("an event's target, resolved to the block the user drew (#70)", () => {
     expect(describeRunEvent(event({ target: "D1" }), null)).toContain("on D1:");
   });
 
+  it("names the block a click selects when the target is one top-level block (#555)", () => {
+    const nested = {
+      elements: [{ element: "Dq", blocks: ["sub", "q"], role: "element_and_block" }],
+    };
+    expect(runEventProblems([event({ target: "Dsw" })], { provenance })[0]?.blockId).toBe("sw");
+    expect(runEventProblems([event({ target: "D1" })], { provenance })[0]).not.toHaveProperty(
+      "blockId",
+    );
+    // A block inside a subsystem is not on the sheet that is open: named, not selected.
+    expect(
+      runEventProblems([event({ target: "Dq" })], { provenance: nested })[0],
+    ).not.toHaveProperty("blockId");
+  });
+
   it("reaches the panel through publishRunEvents", () => {
     publishRunEvents([event({ target: "Dsw" })], { provenance });
     expect(useIpcStore.getState().problems[0]?.message).toContain("on Dsw (sw)");

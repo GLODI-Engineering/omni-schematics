@@ -207,6 +207,9 @@ function waveformReport(): unknown {
   };
 }
 
+/** The port `misportWire` replaced, to put back (#555). */
+let misported: { wireId: string; end: "from" | "to"; port: string } | null = null;
+
 const PROBES: Record<string, Probe> = {
   /**
    * What the viewer is drawing, from the live charts (#157).
@@ -774,6 +777,35 @@ const PROBES: Record<string, Probe> = {
    * keys that used to open it (F7, and Ctrl+` for its Output tab), which now ask the host for
    * VS Code's own panel and the Omni Schematics channel instead.
    */
+  /**
+   * #555: point one end of a wire at a port its block does not have, so the canvas raises a
+   * finding about that block; `{ restore: true }` puts the port back.
+   */
+  misportWire: async (args) => {
+    const graph = useGraphStore.getState();
+    if (args.restore === true) {
+      const saved = misported;
+      misported = null;
+      if (saved) {
+        graph.mutateModelAtPath([], (model) => {
+          const wire = model.wires.find((candidate) => candidate.id === saved.wireId);
+          if (wire) wire[saved.end].port = saved.port;
+        });
+      }
+      return { restored: saved?.wireId ?? null };
+    }
+    const wireId = String(args.wireId ?? "");
+    const end = args.end === "to" ? "to" : "from";
+    const wire = graph.document.model.wires.find((candidate) => candidate.id === wireId);
+    if (!wire) throw new Error(`no wire ${wireId}`);
+    misported = { wireId, end, port: wire[end].port };
+    graph.mutateModelAtPath([], (model) => {
+      const target = model.wires.find((candidate) => candidate.id === wireId);
+      if (target) target[end].port = "no_such_port";
+    });
+    return { block: wire[end].block };
+  },
+
   /** #531: click a signal's row in the viewer's list, by its engine name. */
   clickSignalRow: async (args) => {
     const signal = String(args.signal ?? "");

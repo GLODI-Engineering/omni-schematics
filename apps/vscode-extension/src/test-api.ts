@@ -12,6 +12,7 @@ import * as vscode from "vscode";
 
 import type { GsimHost } from "./host";
 import type { WebviewRole } from "./protocol";
+import { type SchematicEditorProvider, followRevealLink } from "./schematicEditor";
 
 /**
  * `publisher.name` from package.json. Kept in one place: when the manifest
@@ -59,6 +60,15 @@ export interface GsimTestApi {
   /** Every signal the viewer asked to show on a sheet, as forwarded (#531). */
   locatedSignals(): string[];
 
+  /**
+   * Follow a finding's link as the extension's `UriHandler` does when VS Code opens it (#555).
+   * The handler itself, called with the link: VS Code's own routing to it is not under test.
+   */
+  followRevealLink(link: string): Promise<void>;
+
+  /** Every block a followed link asked a sheet to select, in order (#555). */
+  revealedBlocks(): string[];
+
   /** What the status bar's running item says now, or undefined before the first run (#525). */
   runStatusText(): string | undefined;
 
@@ -80,7 +90,7 @@ function timeout(ms: number, what: string): Promise<never> {
   );
 }
 
-export function createTestApi(host: GsimHost): GsimTestApi {
+export function createTestApi(host: GsimHost, schematics: SchematicEditorProvider): GsimTestApi {
   let sequence = 0;
 
   return {
@@ -171,6 +181,10 @@ export function createTestApi(host: GsimHost): GsimTestApi {
     savedExports: () => [...host.savedExports],
 
     locatedSignals: () => [...host.locatedSignals],
+
+    followRevealLink: (link) => followRevealLink(schematics, vscode.Uri.parse(link, true)),
+
+    revealedBlocks: () => [...schematics.revealedBlocks],
 
     runStatusText: () => host.runStatusText(),
     refusalNotice: () => host.refusalNotice(),
