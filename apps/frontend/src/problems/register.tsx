@@ -1,7 +1,8 @@
 import { registerActivity } from "../shell/registries/ActivityRegistry";
 import { registerBottomTab } from "../shell/registries/BottomTabRegistry";
-import { useIpcStore, useUiStore } from "../store";
+import { useIpcStore } from "../store";
 import { ProblemsView } from "./ProblemsView";
+import { revealBlock } from "./reveal-block";
 
 let registered = false;
 
@@ -11,18 +12,12 @@ function SharedProblemsPanel() {
       id: problem.id,
       severity: problem.severity,
       summary: problem.message,
-      blockId: problem.id,
+      // #555: the block the finding is about. It was the problem's id, which is never a block's.
+      blockId: problem.blockId,
     })),
   );
 
-  return (
-    <ProblemsView
-      problems={problems}
-      onReveal={(blockId) => {
-        useUiStore.getState().setSelection([blockId]);
-      }}
-    />
-  );
+  return <ProblemsView problems={problems} onReveal={(blockId) => revealBlock(blockId)} />;
 }
 
 export function registerProblemsSurface(): void {

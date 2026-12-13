@@ -20,6 +20,7 @@ import { followVsCodeTheme } from "../ipc/vscode-theme";
 import { loadCatalogFromManifest } from "../library/catalog";
 import { insertCatalogBlock } from "../library/insert";
 import { forwardEditorProblems } from "../problems/forward-to-host";
+import { revealBlock } from "../problems/reveal-block";
 import { locateSignalOnSheet } from "../results/locate-on-sheet";
 import { ErrorBoundary } from "../shell/ErrorBoundary";
 import { useGraphStore, useIpcStore, useLibraryStore, useUiStore } from "../store";
@@ -127,6 +128,9 @@ function boot(): void {
       void locateSignalOnSheet(message.signalName);
     }
     // A refused run's notification button (#539): the fix, or the place to look.
+    if (message.type === "gsim/revealBlock") {
+      revealBlock(message.blockId);
+    }
     if (message.type === "gsim/refusalAction") {
       applyRefusalAction(message.action);
     }

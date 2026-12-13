@@ -20,14 +20,20 @@ import { buildRootFor } from "./build-root";
 import { DIAGNOSTIC_SOURCE } from "./code-diagnostics";
 import {
   type EditorProblem,
+  REVEAL_PATH,
   SHOW_EDITOR_TAB_SETTING,
   producerOf,
   readEditorProblems,
+  readReveal,
+  revealQuery,
 } from "./editor-problems";
 import type { GsimHost } from "./host";
 import { renderWebview } from "./webview-content";
 
 export const SCHEMATIC_VIEW_TYPE = "omniSchematics.schematic";
+
+/** This extension's id, the authority of the links it handles (#555). */
+const THIS_EXTENSION = "GLODI-Engineering.omni-schematics";
 
 class SchematicDocument implements vscode.CustomDocument {
   /** Latest text the webview reported; what Save writes out. */
@@ -65,10 +71,50 @@ function showProblemsTab(): boolean {
 }
 
 /**
- * One finding on the `.gsim_sch`. Line 0: the sheet is JSON whose lines are no place a user
- * reads, and the entry's job is to be counted and to open the sheet.
+ * The link a finding about a block carries (#555). VS Code tells a custom editor nothing about
+ * which entry of the Problems panel was clicked, but it opens an entry's code link, and a link to
+ * this extension's own scheme and id reaches its `UriHandler`, which selects the block.
  */
-function toDiagnostic(problem: EditorProblem): vscode.Diagnostic {
+export function revealLink(sheet: vscode.Uri, blockId: string): vscode.Uri {
+  return vscode.Uri.from({
+    scheme: vscode.env.uriScheme,
+    authority: THIS_EXTENSION,
+    path: REVEAL_PATH,
+    query: revealQuery(sheet.toString(), blockId),
+  });
+}
+
+/**
+ * Follow a link made by `revealLink` (#555). Anything else that reaches the handler, or a link
+ * that names no sheet of this editor, is refused with a word rather than acted on: the handler is
+ * reachable from outside VS Code too.
+ */
+export async function followRevealLink(
+  provider: SchematicEditorProvider,
+  uri: vscode.Uri,
+): Promise<void> {
+  const reveal = readReveal(uri.path, uri.query);
+  let sheet: vscode.Uri | null = null;
+  try {
+    sheet = reveal ? vscode.Uri.parse(reveal.sheet, true) : null;
+  } catch {
+    sheet = null;
+  }
+  if (!reveal || !sheet || !sheet.path.endsWith(".gsim_sch")) {
+    void vscode.window.showWarningMessage(
+      "Omni Schematics cannot follow this link: it does not name a block on a schematic.",
+    );
+    return;
+  }
+  await provider.revealBlock(sheet, reveal.blockId);
+}
+
+/**
+ * One finding on the `.gsim_sch`. Line 0: the sheet is JSON whose lines are no place a user
+ * reads, and the entry's job is to be counted and to open the sheet. A finding about a block
+ * also carries the link that selects it (#555), on its code.
+ */
+function toDiagnostic(problem: EditorProblem, sheet: vscode.Uri): vscode.Diagnostic {
   const severity =
     problem.severity === "warning"
       ? vscode.DiagnosticSeverity.Warning
@@ -78,7 +124,11 @@ function toDiagnostic(problem: EditorProblem): vscode.Diagnostic {
   const diagnostic = new vscode.Diagnostic(new vscode.Range(0, 0, 0, 0), problem.message, severity);
   diagnostic.source = DIAGNOSTIC_SOURCE;
   const code = producerOf(problem.id);
-  if (code !== "") diagnostic.code = code;
+  if (problem.blockId) {
+    diagnostic.code = { value: code || "block", target: revealLink(sheet, problem.blockId) };
+  } else if (code !== "") {
+    diagnostic.code = code;
+  }
   return diagnostic;
 }
 
@@ -90,6 +140,15 @@ export class SchematicEditorProvider implements vscode.CustomEditorProvider<Sche
 
   /** Live panels per document uri, so revert can push to all of them. */
   private readonly panels = new Map<string, Set<vscode.WebviewPanel>>();
+
+  /** Panels whose webview has mounted, so a message to it is not lost (#555). */
+  private readonly readyPanels = new WeakSet<vscode.WebviewPanel>();
+
+  /** A block to select once the sheet's editor has mounted, per document uri (#555). */
+  private readonly pendingReveals = new Map<string, string>();
+
+  /** The blocks a followed link asked to select, in order: read by the integration tests. */
+  readonly revealedBlocks: string[] = [];
 
   /**
    * What each open sheet's webview found wrong with it (#409), on the `.gsim_sch`.
@@ -149,12 +208,23 @@ export class SchematicEditorProvider implements vscode.CustomEditorProvider<Sche
     });
 
     panel.webview.onDidReceiveMessage((message: unknown) => {
+      const typed = message as { type?: string; text?: string; problems?: unknown };
+      if (typed?.type === "gsim/ready") {
+        this.readyPanels.add(panel);
+        const pending = this.pendingReveals.get(key);
+        if (pending !== undefined) {
+          this.pendingReveals.delete(key);
+          this.postReveal(panel, pending);
+        }
+      }
       if (this.host.handleCommonMessage(panel.webview, message)) {
         return;
       }
-      const typed = message as { type?: string; text?: string; problems?: unknown };
       if (typed?.type === "gsim/editorProblems") {
-        this.editorProblems.set(document.uri, readEditorProblems(typed.problems).map(toDiagnostic));
+        this.editorProblems.set(
+          document.uri,
+          readEditorProblems(typed.problems).map((problem) => toDiagnostic(problem, document.uri)),
+        );
         return;
       }
       if (typed?.type === "gsim/documentChanged" && typeof typed.text === "string") {
@@ -176,6 +246,24 @@ export class SchematicEditorProvider implements vscode.CustomEditorProvider<Sche
       },
       this.host.log,
     );
+  }
+
+  /**
+   * Open `sheet` in this editor and select `blockId` on it (#555): what a finding's link in VS
+   * Code's Problems panel does. A sheet opened by this call has no webview to receive the request
+   * yet, so it waits for that webview's `gsim/ready`.
+   */
+  async revealBlock(sheet: vscode.Uri, blockId: string): Promise<void> {
+    await vscode.commands.executeCommand("vscode.openWith", sheet, SCHEMATIC_VIEW_TYPE);
+    const key = sheet.toString();
+    const panel = [...(this.panels.get(key) ?? [])].find((open) => this.readyPanels.has(open));
+    if (panel) this.postReveal(panel, blockId);
+    else this.pendingReveals.set(key, blockId);
+  }
+
+  private postReveal(panel: vscode.WebviewPanel, blockId: string): void {
+    this.revealedBlocks.push(blockId);
+    void panel.webview.postMessage({ type: "gsim/revealBlock", blockId });
   }
 
   async saveCustomDocument(document: SchematicDocument): Promise<void> {

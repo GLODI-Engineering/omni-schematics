@@ -14,6 +14,11 @@ describe("editorOwnProblems (#409)", () => {
     expect(editorOwnProblems([wire, record, note, failure, event])).toEqual([wire, note, event]);
   });
 
+  it("carries the block a finding is about to the host, so VS Code's entry can select it (#555)", () => {
+    const onBlock: ProblemEntry = { ...wire, blockId: "GND" };
+    expect(editorOwnProblems([onBlock, note])).toEqual([onBlock, note]);
+  });
+
   it("keeps the refusal to run a sheet whose ports disagree, which only the webview knows", () => {
     const refusal: ProblemEntry = { id: "validation-1", severity: "error", message: "ports" };
     expect(editorOwnProblems([refusal])).toEqual([refusal]);

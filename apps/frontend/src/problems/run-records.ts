@@ -25,12 +25,18 @@ const OWNED = /^run-record:/;
  */
 export function runRecordProblems(
   records: readonly Diagnostic[],
-): Array<{ id: string; severity: "error" | "warning"; message: string }> {
-  return records.map((record, index) => ({
-    id: `run-record:${index}`,
-    severity: record.severity,
-    message: `${record.code}: ${describeDiagnostic(record)}`,
-  }));
+): Array<{ id: string; severity: "error" | "warning"; message: string; blockId?: string }> {
+  return records.map((record, index) => {
+    // #555: a record about one drawn block selects it; one about several (a relationship) is
+    // about none of them alone.
+    const blocks = record.where?.blocks;
+    return {
+      id: `run-record:${index}`,
+      severity: record.severity,
+      message: `${record.code}: ${describeDiagnostic(record)}`,
+      ...(blocks?.length === 1 && blocks[0] ? { blockId: blocks[0] } : {}),
+    };
+  });
 }
 
 /**

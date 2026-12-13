@@ -1545,6 +1545,61 @@ suite("Omni Schematics — VS Code integration", () => {
       assert.equal(findings().length, 0, "and withdrawn once the note is gone");
     });
 
+    /**
+     * #555: a finding about a block carries a link on its code in VS Code's Problems panel, and
+     * following it selects that block on the sheet. The link is followed through the extension's
+     * handler: VS Code's routing of it (and the once-only "allow this extension to open the
+     * link?" it may ask first) is VS Code's.
+     */
+    test("a finding's link in VS Code's Problems panel selects its block (#555)", async () => {
+      const findings = () =>
+        vscode.languages
+          .getDiagnostics()
+          .flatMap(([uri, list]) => list.map((diagnostic) => ({ uri, diagnostic })))
+          .filter(({ diagnostic }) => /no_such_port/.test(diagnostic.message));
+      await showSheet();
+      const broken = await api.probe<{ block: string }>("schematic", "misportWire", {
+        wireId: "wire9",
+        end: "from",
+      });
+      assert.equal(broken.block, "l1", "the wire out of L1.n");
+      let found = findings();
+      const deadline = Date.now() + 10_000;
+      while (found.length === 0 && Date.now() < deadline) {
+        await sleep(100);
+        found = findings();
+      }
+      assert.equal(found.length, 1, "the finding is published");
+      const code = (found[0] as (typeof found)[number]).diagnostic.code;
+      assert.ok(
+        code && typeof code === "object",
+        `its code is a link, got ${JSON.stringify(code)}`,
+      );
+      const target = (code as { value: string | number; target: vscode.Uri }).target;
+      assert.equal(target.path, "/reveal");
+      assert.equal(target.authority.toLowerCase(), "glodi-engineering.omni-schematics");
+      assert.equal(new URLSearchParams(target.query).get("block"), "l1");
+
+      await api.probe("schematic", "locateRequest", { clear: true });
+      await api.followRevealLink(target.toString(true));
+      const selected = Date.now() + 10_000;
+      let selection: string[] = [];
+      while (Date.now() < selected) {
+        selection = (await api.probe<{ selection: string[] }>("schematic", "locateRequest", {}))
+          .selection;
+        if (selection.includes("l1")) break;
+        await sleep(100);
+      }
+      assert.deepEqual(selection, ["l1"], "the block the finding is about is selected");
+      assert.ok(api.revealedBlocks().includes("l1"), "the sheet's editor was asked for it");
+
+      await api.probe("schematic", "misportWire", { restore: true });
+      await api.probe("schematic", "locateRequest", { clear: true });
+      const gone = Date.now() + 10_000;
+      while (findings().length > 0 && Date.now() < gone) await sleep(100);
+      assert.equal(findings().length, 0, "and withdrawn once the wire is mended");
+    });
+
     test("a failing run still reveals the channel, with its reason (#159, #525)", async () => {
       // A solver that exits 1 at once. The setting is the first rung `resolveSolver` tries, so
       // this binary is the one that runs.

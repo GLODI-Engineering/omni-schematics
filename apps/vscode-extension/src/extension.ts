@@ -31,7 +31,7 @@ import {
 } from "./new-schematic";
 import { RESULTS_VIEW_TYPE, ResultsEditorProvider } from "./resultsEditor";
 import { createRecordingRunOutput, createRunOutputChannel } from "./run-output";
-import { SCHEMATIC_VIEW_TYPE, SchematicEditorProvider } from "./schematicEditor";
+import { SCHEMATIC_VIEW_TYPE, SchematicEditorProvider, followRevealLink } from "./schematicEditor";
 import { symbolWatchPattern } from "./symbolLibrary";
 import { type GsimTestApi, createTestApi } from "./test-api";
 import { isIntegrationTest } from "./test-mode";
@@ -88,6 +88,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<GsimTe
       // switch would be visibly slow.
       webviewOptions: { retainContextWhenHidden: true },
       supportsMultipleEditorsPerDocument: false,
+    }),
+  );
+
+  // #555: a finding about a block carries a link to this extension (`revealLink`); following it
+  // from VS Code's Problems panel arrives here, and selects the block on its sheet.
+  context.subscriptions.push(
+    vscode.window.registerUriHandler({
+      handleUri: (uri) => followRevealLink(schematicProvider, uri),
     }),
   );
 
@@ -211,7 +219,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<GsimTe
   );
 
   // Only the @vscode/test-electron harness gets a handle on the live host.
-  return isIntegrationTest() ? createTestApi(host) : undefined;
+  return isIntegrationTest() ? createTestApi(host, schematicProvider) : undefined;
 }
 
 /** True when something is already at this path. */
