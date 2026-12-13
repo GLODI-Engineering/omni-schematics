@@ -62,6 +62,14 @@ export interface UiStoreState {
   selectedProbeIds: Set<string>;
   toggleProbeSelection: (probeId: string) => void;
   clearProbeSelection: () => void;
+  /**
+   * #531: show these parts and wires on the top sheet, selected and in view. `seq` makes a second
+   * request for the same signal a change the canvas sees.
+   */
+  locateRequest: { blocks: string[]; wires: string[]; frame: string[]; seq: number } | null;
+  requestLocate: (located: { blocks: string[]; wires: string[]; frame: string[] }) => void;
+  /** Put the located node's highlight down. */
+  clearLocate: () => void;
   hierarchyPath: string[];
   hierarchyHistory: string[][];
   hierarchyHistoryIndex: number;
@@ -159,6 +167,12 @@ export const useUiStore = create<UiStoreState>((set) => ({
       return { selectedProbeIds: next };
     }),
   clearProbeSelection: () => set({ selectedProbeIds: new Set<string>() }),
+  locateRequest: null,
+  requestLocate: (located) =>
+    set((state) => ({
+      locateRequest: { ...located, seq: (state.locateRequest?.seq ?? 0) + 1 },
+    })),
+  clearLocate: () => set({ locateRequest: null }),
   hierarchyPath: [],
   hierarchyHistory: [[]],
   hierarchyHistoryIndex: 0,

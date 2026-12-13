@@ -818,6 +818,68 @@ suite("Omni Schematics — VS Code integration", () => {
     });
 
     /**
+     * #531: clicking a signal in the viewer's list shows it on the sheet that ran: a current's
+     * part selected, a node's wires drawn highlighted.
+     */
+    test("a signal clicked in the viewer is shown on the schematic (#531)", async () => {
+      await api.probe("schematic", "run", { tEnd: 1e-4, tStep: 1e-7 }, 120_000);
+      await vscode.commands.executeCommand("omniSchematics.showWaveforms");
+      await api.waitForWebview("waveform");
+      type Located = {
+        request: { blocks: string[]; wires: string[]; seq: number } | null;
+        selection: string[];
+        wires: string[];
+        highlighted: string[];
+      };
+      const click = async (signal: string) => {
+        const ready = Date.now() + 20_000;
+        while (Date.now() < ready) {
+          try {
+            await api.probe("waveform", "clickSignalRow", { signal });
+            return;
+          } catch {
+            await sleep(200);
+          }
+        }
+        assert.fail(`the list offered ${signal}`);
+      };
+      const shown = async (until: (got: Located) => boolean) => {
+        const deadline = Date.now() + 10_000;
+        let got: Located | undefined;
+        while (Date.now() < deadline) {
+          got = await api.probe<Located>("schematic", "locateRequest", {});
+          if (until(got)) return got;
+          await sleep(100);
+        }
+        return got as Located;
+      };
+
+      await click("I(l1)");
+      const part = await shown((got) => got.selection.includes("l1"));
+      assert.ok(api.locatedSignals().includes("I(l1)"), "the host forwarded the request");
+      assert.deepEqual(part.request?.blocks, ["l1"], JSON.stringify(part));
+      assert.deepEqual(part.selection, ["l1"], "the inductor is selected on the sheet");
+
+      await click("V(n_cout_p)");
+      const node = await shown((got) => got.highlighted.length > 0 && got.selection.length === 0);
+      assert.ok(
+        node.highlighted.length >= 3,
+        `the output node's wires are drawn highlighted: ${JSON.stringify(node)}`,
+      );
+      assert.deepEqual(new Set(node.highlighted), new Set(node.request?.wires));
+      assert.deepEqual(
+        node.selection,
+        [],
+        `a node selects its wires, not its parts: ${JSON.stringify(node)}`,
+      );
+      // The highlight and the selection are put down so later tests start from a plain sheet; and the
+      // sheet came to the front of the group the viewer shares with it, so the viewer goes back.
+      await api.probe("schematic", "locateRequest", { clear: true });
+      await vscode.commands.executeCommand("omniSchematics.showWaveforms");
+      await api.waitForWebview("waveform");
+    });
+
+    /**
      * #535: a figure exported from the viewer's right-click menu is saved by the host beside the
      * sheet, named `<sheet>-<figure>`, since a webview cannot download.
      */

@@ -56,6 +56,9 @@ export interface GsimTestApi {
   /** Every figure or table the viewer exported, as the paths written (#535). */
   savedExports(): string[];
 
+  /** Every signal the viewer asked to show on a sheet, as forwarded (#531). */
+  locatedSignals(): string[];
+
   /** What the status bar's running item says now, or undefined before the first run (#525). */
   runStatusText(): string | undefined;
 
@@ -166,6 +169,8 @@ export function createTestApi(host: GsimHost): GsimTestApi {
     },
 
     savedExports: () => [...host.savedExports],
+
+    locatedSignals: () => [...host.locatedSignals],
 
     runStatusText: () => host.runStatusText(),
     refusalNotice: () => host.refusalNotice(),

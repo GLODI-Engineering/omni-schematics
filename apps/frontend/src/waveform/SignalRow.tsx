@@ -2,6 +2,7 @@ import type { DragEvent } from "react";
 
 import { labelOf } from "../results/signal-labels";
 import { useWaveformStore } from "../store/waveform";
+import { requestLocate } from "./locate-request";
 
 export interface SignalMeta {
   quantity: string;
@@ -58,7 +59,14 @@ export function SignalRow({ simId, signalName, meta, onContextMenu }: SignalRowP
       draggable
       onDragStart={handleDragStart}
       onContextMenu={handleContextMenu}
-      title={label === signalName ? signalName : `${label}\nengine name: ${signalName}`}
+      // #531: a click, or Enter on the focused row, shows where the signal is on the schematic.
+      role="button"
+      tabIndex={0}
+      onClick={() => requestLocate(signalName)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") requestLocate(signalName);
+      }}
+      title={`${label === signalName ? signalName : `${label}\nengine name: ${signalName}`}\nClick to show it on the schematic`}
     >
       <span className="signal-row__icon" aria-label={`quantity: ${quantity}`}>
         {icon}

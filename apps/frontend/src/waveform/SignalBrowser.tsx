@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useIpcStore } from "../store/ipc";
 import { useWaveformStore } from "../store/waveform";
 import { SignalRow } from "./SignalRow";
+import { requestLocate } from "./locate-request";
 import { groupSignals } from "./signal-groups";
 
 interface ContextMenuState {
@@ -249,6 +250,18 @@ export function SignalBrowser() {
           style={{ position: "fixed", left: contextMenu.x, top: contextMenu.y }}
           role="menu"
         >
+          <button
+            type="button"
+            className="signal-browser__context-menu-item"
+            role="menuitem"
+            onClick={() => {
+              requestLocate(contextMenu.signalName);
+              setContextMenu(null);
+            }}
+          >
+            Show on schematic
+          </button>
+          <hr className="signal-browser__context-menu-separator" />
           {axesEntries.length === 0 && (
             <span className="signal-browser__context-menu-empty">No axes available</span>
           )}

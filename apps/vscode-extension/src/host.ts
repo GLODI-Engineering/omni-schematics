@@ -226,6 +226,9 @@ export class GsimHost implements vscode.Disposable {
   /** Every export written, newest last: what the integration suite reads (#535). */
   readonly savedExports: string[] = [];
 
+  /** Every signal forwarded to a sheet to locate, newest last: for the integration suite (#531). */
+  readonly locatedSignals: string[] = [];
+
   /**
    * Solver processes in flight, by the request id the webview is waiting on.
    *
@@ -1263,6 +1266,24 @@ export class GsimHost implements vscode.Disposable {
       case "gsim/saveExport":
         void this.saveExport(source, message.fileName, message.mime, message.base64);
         return true;
+
+      // #531: a signal clicked in the viewer is shown on the sheet that ran, in that editor.
+      case "gsim/locateSignal": {
+        const panel = this.lastSchematicPanel;
+        if (!panel) {
+          void vscode.window.showInformationMessage(
+            `Open the schematic that ran to see where ${message.signalName} is.`,
+          );
+          return true;
+        }
+        panel.reveal(panel.viewColumn, true);
+        this.locatedSignals.push(message.signalName);
+        void panel.webview.postMessage({
+          type: "gsim/locateSignal",
+          signalName: message.signalName,
+        });
+        return true;
+      }
 
       case "gsim/log":
         this.log.appendLine(`[webview:${message.level}] ${message.message}`);

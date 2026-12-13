@@ -20,6 +20,7 @@ import { followVsCodeTheme } from "../ipc/vscode-theme";
 import { loadCatalogFromManifest } from "../library/catalog";
 import { insertCatalogBlock } from "../library/insert";
 import { forwardEditorProblems } from "../problems/forward-to-host";
+import { locateSignalOnSheet } from "../results/locate-on-sheet";
 import { ErrorBoundary } from "../shell/ErrorBoundary";
 import { useGraphStore, useIpcStore, useLibraryStore, useUiStore } from "../store";
 import { useFaultStore } from "../store/faults";
@@ -120,6 +121,10 @@ function boot(): void {
     // run clears the previous run's marks.
     if (message.type === "gsim/codeBlockFaults") {
       useFaultStore.getState().setFaults(message.blocks);
+    }
+    // #531: a signal clicked in the viewer, shown here.
+    if (message.type === "gsim/locateSignal") {
+      void locateSignalOnSheet(message.signalName);
     }
     // A refused run's notification button (#539): the fix, or the place to look.
     if (message.type === "gsim/refusalAction") {

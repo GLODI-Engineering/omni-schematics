@@ -41,6 +41,11 @@ export function WireEdge({
   const wire = data?.wire;
   const netTag = data?.netTag;
   const canvasTool = useUiStore((state) => state.canvasTool);
+  // #531: a node located from the Waveforms list is drawn highlighted, as a selection is.
+  const located = useUiStore(
+    (state) => !!wire && (state.locateRequest?.wires.includes(wire.id) ?? false),
+  );
+  const marked = selected || located;
   const wireColorOverrides = useWireColorStore((state) => state.overrides);
   const [editingLabel, setEditingLabel] = useState(false);
   const [draftLabel, setDraftLabel] = useState("");
@@ -144,7 +149,7 @@ export function WireEdge({
 
   return (
     <g
-      className={`wire-edge${selected ? " is-selected" : ""}${showReject ? " is-invalid" : ""}`}
+      className={`wire-edge${marked ? " is-selected" : ""}${located ? " is-located" : ""}${showReject ? " is-invalid" : ""}`}
       data-wire-id={wire?.id}
       data-orthogonal={orthogonal ? "true" : "false"}
     >
@@ -227,7 +232,7 @@ export function WireEdge({
         markerEnd={isSignalWire && !showReject ? "url(#gensim-signal-arrow)" : undefined}
         style={{
           stroke: showReject ? REJECT_COLOR : domainColor,
-          strokeWidth: selected ? WIRE_STROKE * 1.5 : WIRE_STROKE,
+          strokeWidth: marked ? WIRE_STROKE * 1.5 : WIRE_STROKE,
           strokeDasharray: showReject ? "5 3" : undefined,
         }}
       />
