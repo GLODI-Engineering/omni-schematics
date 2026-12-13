@@ -187,6 +187,11 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
   // instance) on every zoom change — that's the second effect's job.
   const axesEntryRef = useRef(axesEntry);
   axesEntryRef.current = axesEntry;
+  // #559: a chart just built, until its first scales have been reported. uPlot reports them from
+  // a microtask, and a zoom set in the store before that runs (a probe click and a zoom close
+  // together) must not be overwritten by the autoscaled range the new chart started from.
+  const freshChartRef = useRef<uPlot | null>(null);
+  const freshZoomPutRef = useRef(false);
 
   /** What a click on a trace reported, and where to pin the badge. */
   const [reading, setReading] = useState<{ point: PointReading; left: number; top: number } | null>(
@@ -482,6 +487,42 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
             const firstYKey = spines[0]?.scaleKey ?? "y";
             const yMin = u.scales[firstYKey]?.min ?? 0;
             const yMax = u.scales[firstYKey]?.max ?? 0;
+            // #559: the first scales of a new chart give way to a zoom the store has taken
+            // since the chart was built: it is put on the chart, and reported from there.
+            if (freshChartRef.current === u) {
+              const stored = useWaveformStore.getState().axes.get(axesId);
+              if (
+                stored?.xMin === undefined ||
+                stored.xMax === undefined ||
+                (stored.xMin === xMin && stored.xMax === xMax)
+              ) {
+                freshChartRef.current = null;
+              } else {
+                // uPlot reports each changed scale in turn, in the same pass, and a scale set
+                // inside that pass does not take; so the guard holds for the whole pass, and the
+                // stored zoom is put on once, after it, which reports it the usual way.
+                if (!freshZoomPutRef.current) {
+                  freshZoomPutRef.current = true;
+                  queueMicrotask(() => {
+                    if (freshChartRef.current !== u) return;
+                    freshChartRef.current = null;
+                    const now = useWaveformStore.getState().axes.get(axesId);
+                    if (now?.xMin === undefined || now.xMax === undefined) return;
+                    appliedZoomRef.current = {
+                      xMin: now.xMin,
+                      xMax: now.xMax,
+                      yMin: now.yMin,
+                      yMax: now.yMax,
+                    };
+                    u.setScale("x", { min: now.xMin, max: now.xMax });
+                    if (now.yMin !== undefined && now.yMax !== undefined) {
+                      u.setScale(firstYKey, { min: now.yMin, max: now.yMax });
+                    }
+                  });
+                }
+                return;
+              }
+            }
             // Propagate through coupling group (also calls onZoomChange via store subscriber).
             propagateZoom(axesId, xMin, xMax, yMin, yMax);
             if (onZoomChange) {
@@ -631,7 +672,10 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
     // Reapply any zoom already recorded for this axes (e.g. surviving a
     // spine-set change that forced the reinit above) instead of dropping
     // back to a full autoscale.
-    const currentEntry = axesEntryRef.current;
+    // From the store, not the last render: a zoom set since that render is the one to keep.
+    const currentEntry = useWaveformStore.getState().axes.get(axesId) ?? axesEntryRef.current;
+    freshChartRef.current = uplotRef.current;
+    freshZoomPutRef.current = false;
     if (currentEntry?.xMin !== undefined && currentEntry?.xMax !== undefined) {
       uplotRef.current.setScale("x", { min: currentEntry.xMin, max: currentEntry.xMax });
     }

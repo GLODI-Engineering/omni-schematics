@@ -271,22 +271,17 @@ const PROBES: Record<string, Probe> = {
     const axesId = [...store.axes.keys()][0];
     if (!axesId) throw new Error("no axes");
     store.resetAxesSignals(axesId, [{ simId, signalName: name }]);
-    // The chart is rebuilt for the new signal, and the rebuilt chart's autoscale writes the whole
-    // run back into the store. On a slow runner that lands after a zoom set too early and undoes
-    // it, so zoom, then wait until the store has kept the zoom for 600 ms; re-zoom at most 5 times.
+    // The chart is rebuilt for the new signal. The zoom is set at once, before the rebuild has
+    // reported its own range: since #559 the rebuilt chart keeps it rather than writing the whole
+    // run back over it, so it must hold without being set again.
+    useWaveformStore.getState().setAxesZoom(axesId, from, to);
     const kept = () => {
       const axes = useWaveformStore.getState().axes.get(axesId);
       return axes?.xMin === from && axes?.xMax === to;
     };
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      useWaveformStore.getState().setAxesZoom(axesId, from, to);
-      let held = true;
-      for (let tick = 0; tick < 6 && held; tick += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        held = kept();
-      }
-      if (held) break;
+    for (let tick = 0; tick < 10; tick += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      if (!kept()) throw new Error("the zoom was undone by the rebuilt chart (#559)");
     }
 
     const whole = await exactSamples(simId, [name], null);
