@@ -6,7 +6,8 @@ import { assignRefdes } from "./refdes";
 
 export { assignRefdes } from "./refdes";
 
-function sanitizeId(value: string): string {
+/** A type name as it starts a block id: `source.voltage.dc` -> `source-voltage-dc`. */
+export function sanitizeId(value: string): string {
   return value
     .replace(/[^a-z0-9_]+/gi, "-")
     .replace(/^-+|-+$/g, "")

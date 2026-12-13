@@ -1227,11 +1227,36 @@ function hysteresisRender(ctx: SymbolContext): ReactNode {
 // that are pure artwork ignore the second argument.
 type SourceGlyph = (y: number, ctx: SymbolContext) => ReactNode;
 
+/**
+ * A waveform voltage source: its pictogram in the circle, and a `+` outside it by the `p` lead
+ * (#487). The circle is the waveform's, so the mark cannot sit inside as the DC source's does.
+ * It sits above the left lead and turns with the part, as a terminal mark must (#380), with its
+ * lettering held upright.
+ */
 function voltageSource(glyph: SourceGlyph): SchematicSymbol {
   return {
     valueParam: "V",
     unit: "V",
-    render: (ctx) => sourceCircle(ctx, glyph(ctx.height / 2, ctx)),
+    render: (ctx) => {
+      const y = ctx.height / 2;
+      return sourceCircle(
+        ctx,
+        glyph(y, ctx),
+        <g data-polarity="waveform">
+          <UprightText
+            ctx={ctx}
+            x={13}
+            y={y - 6}
+            fontSize={8}
+            fill={STROKE}
+            textAnchor="middle"
+            dominantBaseline="central"
+          >
+            +
+          </UprightText>
+        </g>,
+      );
+    },
   };
 }
 
