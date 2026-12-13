@@ -1,5 +1,8 @@
 import type { DragEvent } from "react";
 
+import { labelOf } from "../results/signal-labels";
+import { useWaveformStore } from "../store/waveform";
+
 export interface SignalMeta {
   quantity: string;
   unit: string;
@@ -26,6 +29,9 @@ function quantityIcon(quantity: string): string {
 }
 
 export function SignalRow({ simId, signalName, meta, onContextMenu }: SignalRowProps) {
+  // #531, #532: shown in the drawing's words; the engine's name is the tooltip and stays the
+  // signal's identity for dragging and plotting.
+  const label = useWaveformStore((s) => labelOf(s.signalLabels.get(simId), signalName));
   const quantity = meta?.quantity ?? "–";
   const unit = meta?.unit ?? "–";
   const icon = quantity !== "–" ? quantityIcon(quantity) : "~";
@@ -52,12 +58,12 @@ export function SignalRow({ simId, signalName, meta, onContextMenu }: SignalRowP
       draggable
       onDragStart={handleDragStart}
       onContextMenu={handleContextMenu}
-      title={signalName}
+      title={label === signalName ? signalName : `${label}\nengine name: ${signalName}`}
     >
       <span className="signal-row__icon" aria-label={`quantity: ${quantity}`}>
         {icon}
       </span>
-      <span className="signal-row__name">{signalName}</span>
+      <span className="signal-row__name">{label}</span>
       <span className="signal-row__unit">{unit}</span>
     </div>
   );

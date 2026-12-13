@@ -7,6 +7,8 @@ import { useWireColorStore } from "../../store/wire-colors";
 import { commitNodeName } from "./commit-node-name";
 import { HOP_RADIUS } from "./hops";
 import { type Junction, computeJunctions } from "./junctions";
+import type { NetTag } from "./net-display";
+import { isNodeWire } from "./net-name";
 import { REJECT_COLOR, isCausalDomain, wireColorForDomain } from "./wire-color";
 import {
   type WireEnds,
@@ -24,6 +26,8 @@ export const WIRE_STROKE = 2.4 * 1.6; // ≈ 3.84 px at zoom 1
 
 interface WireEdgeData {
   wire: Wire;
+  /** #532: the node's name, when this is the wire that shows it. */
+  netTag?: NetTag;
 }
 
 export function WireEdge({
@@ -35,6 +39,7 @@ export function WireEdge({
   selected,
 }: EdgeProps<WireEdgeData>) {
   const wire = data?.wire;
+  const netTag = data?.netTag;
   const canvasTool = useUiStore((state) => state.canvasTool);
   const wireColorOverrides = useWireColorStore((state) => state.overrides);
   const [editingLabel, setEditingLabel] = useState(false);
@@ -43,6 +48,15 @@ export function WireEdge({
   // #501: the name is the node's, where the compiler reads it (`wire.net`), not a caption on one
   // wire. A name the netlist would change, ground's name, or another node's name is refused here
   // rather than compiled into something the author did not write.
+  // #532: a double-click on a wire names its node, whatever the tool: the Label tool's editor,
+  // where the user is looking.
+  const openNameEditor = (event: { stopPropagation: () => void }) => {
+    if (!wire) return;
+    event.stopPropagation();
+    setDraftLabel(wire.net ?? wire.label ?? "");
+    setEditingLabel(true);
+  };
+
   const commitLabel = () => {
     if (wire) commitNodeName(wire.id, draftLabel);
     setEditingLabel(false);
@@ -119,11 +133,11 @@ export function WireEdge({
   // FE-157: anchor the name label/edit-input at the midpoint of the wire's
   // longest segment — avoids landing exactly on a corner bend, which the
   // simpler "midpoint of the whole polyline" would risk for an L-shaped wire.
-  let labelAnchor: { mx: number; my: number } | null = null;
+  let labelAnchor: { mx: number; my: number; axis: "h" | "v" } | null = null;
   let labelAnchorLen = -1;
   for (const seg of segments) {
     if (seg.len > labelAnchorLen) {
-      labelAnchor = { mx: seg.mx, my: seg.my };
+      labelAnchor = { mx: seg.mx, my: seg.my, axis: seg.axis };
       labelAnchorLen = seg.len;
     }
   }
@@ -172,10 +186,9 @@ export function WireEdge({
         }}
         onClick={(event) => {
           if (!wire || canvasTool !== "label") return;
-          event.stopPropagation();
-          setDraftLabel(wire.net ?? wire.label ?? "");
-          setEditingLabel(true);
+          openNameEditor(event);
         }}
+        onDoubleClick={openNameEditor}
       />
       {/* Visible wire stroke.
           FE-156: color/width set via `style`, not SVG presentation attributes
@@ -228,7 +241,19 @@ export function WireEdge({
             onClick={(event) => event.stopPropagation()}
           />
         </foreignObject>
-      ) : wire?.label && labelAnchor ? (
+      ) : netTag && labelAnchor ? (
+        // Above a horizontal run, beside a vertical one: never across the line (#532).
+        <text
+          x={labelAnchor.axis === "v" ? labelAnchor.mx + 6 : labelAnchor.mx}
+          y={labelAnchor.axis === "v" ? labelAnchor.my + 4 : labelAnchor.my - 6}
+          textAnchor={labelAnchor.axis === "v" ? "start" : "middle"}
+          className={netTag.auto ? "wire-edge__net-name is-auto" : "wire-edge__net-name"}
+          data-net-name={netTag.text}
+          onDoubleClick={openNameEditor}
+        >
+          {netTag.text}
+        </text>
+      ) : wire?.label && labelAnchor && !isNodeWire(wire) ? (
         <text
           x={labelAnchor.mx}
           y={labelAnchor.my - 6}
@@ -256,6 +281,7 @@ export function WireEdge({
             // handler below. Let clicks pass through in Label mode instead.
             pointerEvents: canvasTool === "label" ? "none" : "all",
           }}
+          onDoubleClick={openNameEditor}
           onMouseDown={(event) => {
             if (!wire) return;
             event.preventDefault();

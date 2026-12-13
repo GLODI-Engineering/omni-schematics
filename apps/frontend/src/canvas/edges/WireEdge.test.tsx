@@ -322,7 +322,8 @@ describe("FE-157: wire naming via the Label tool", () => {
           sourceY={0}
           targetX={100}
           targetY={0}
-          data={{ wire: updatedWire }}
+          // A node's name is drawn as its tag (#532), which Canvas.tsx derives from the model.
+          data={{ wire: updatedWire, netTag: { text: updatedWire.net ?? "", auto: false } }}
           selected={false}
           // biome-ignore lint/suspicious/noExplicitAny: EdgeProps has many required fields irrelevant here
           {...({} as any)}
@@ -330,7 +331,8 @@ describe("FE-157: wire naming via the Label tool", () => {
       </svg>,
     );
 
-    expect(container.querySelector(".wire-edge__label")?.textContent).toBe("Vin");
+    expect(updatedWire.net).toBe("Vin");
+    expect(container.querySelector("[data-net-name]")?.textContent).toBe("Vin");
   });
 
   it("clicking a wire NOT in Label mode does not open the name input", () => {

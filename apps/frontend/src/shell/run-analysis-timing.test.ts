@@ -71,7 +71,9 @@ vi.mock("../store", () => ({
     }),
   },
   useLibraryStore: { getState: () => ({ activeSimulator: "all" }) },
-  useUiStore: { getState: () => ({ focusBottomTab: mockOpenDiagnostics }) },
+  useUiStore: {
+    getState: () => ({ focusBottomTab: mockOpenDiagnostics, setShowNetNames: vi.fn() }),
+  },
 }));
 
 /** Every message Run pushed into the Problems panel, flattened. */

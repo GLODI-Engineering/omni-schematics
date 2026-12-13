@@ -720,6 +720,27 @@ textarea:focus-visible {
   user-select: none;
 }
 
+/* #532: a node's name, drawn once per node. A name the user gave is bold; a node nobody named
+   shows its part-and-pin name, lighter and in italics, so it reads as the editor's suggestion. */
+.wire-edge__net-name {
+  font-size: 12px;
+  font-weight: 600;
+  font-family: ui-monospace, "JetBrains Mono", monospace;
+  fill: #0f766e;
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  cursor: text;
+  user-select: none;
+}
+
+.wire-edge__net-name.is-auto {
+  font-weight: 400;
+  font-style: italic;
+  fill: #0d9488;
+}
+
 .wire-edge__label-editor {
   overflow: visible;
 }

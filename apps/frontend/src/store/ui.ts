@@ -94,6 +94,8 @@ export interface UiStoreState {
   canvasTool: CanvasTool;
   /** FE-65: whether the signal-dimension overlay is visible */
   showDimLabels: boolean;
+  /** #532: whether nodes nobody named show their part-and-pin name on the sheet. */
+  showNetNames: boolean;
   canvasBackground: CanvasBackground;
   /** Block id whose parameter panel is currently open (double-click target). */
   paramPanelBlockId: string | null;
@@ -128,6 +130,7 @@ export interface UiStoreState {
   setCanvasTool: (tool: CanvasTool) => void;
   /** FE-65: toggle the signal-dimension overlay */
   toggleDimLabels: () => void;
+  setShowNetNames: (show: boolean) => void;
   setCanvasBackground: (bg: CanvasBackground) => void;
   openParamPanel: (blockId: string) => void;
   closeParamPanel: () => void;
@@ -190,6 +193,7 @@ export const useUiStore = create<UiStoreState>((set) => ({
   annotationTool: null,
   canvasTool: "select",
   showDimLabels: false,
+  showNetNames: false,
   canvasBackground: loadCanvasBackground(),
   paramPanelBlockId: null,
   addSelection: (id) => {
@@ -358,6 +362,9 @@ export const useUiStore = create<UiStoreState>((set) => ({
   },
   toggleDimLabels: () => {
     set((state) => ({ showDimLabels: !state.showDimLabels }));
+  },
+  setShowNetNames: (show) => {
+    set({ showNetNames: show });
   },
   setCanvasBackground: (bg) => {
     persistCanvasBackground(bg);

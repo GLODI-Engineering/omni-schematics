@@ -674,6 +674,68 @@ suite("Omni Schematics — VS Code integration", () => {
      * its samples, and the next run replaces it; the history under `.gsim/runs/` keeps both.
      */
     /**
+     * Bring the sheet's tab to the front: a run opens the viewer as a tab in the sheet's group
+     * (#529), and a hidden webview draws nothing a DOM probe could read.
+     */
+    const showSheet = async () => {
+      // The last run's viewer may still be opening, and would take the tab back; so the sheet is
+      // brought forward until it has been in front, drawn, for a moment.
+      let drawnInARow = 0;
+      const deadline = Date.now() + 20_000;
+      while (drawnInARow < 3 && Date.now() < deadline) {
+        await vscode.commands.executeCommand(
+          "vscode.openWith",
+          vscode.Uri.file(example),
+          SCHEMATIC_VIEW_TYPE,
+        );
+        await sleep(300);
+        const drawn = await api.probe<number>("schematic", "drawnWireCount");
+        drawnInARow = drawn > 0 ? drawnInARow + 1 : 0;
+      }
+      assert.ok(drawnInARow >= 3, "the sheet came to the front and drew its wires");
+    };
+
+    /**
+     * #532, #531: after a run every node shows a name on the sheet; a node nobody named shows the
+     * part and pin it is on, the same name the list shows, and the names do not move between
+     * two runs of the same wiring.
+     */
+    test("after a run every node has a name, the list uses it, and it is stable (#532)", async () => {
+      const autoNames = async () =>
+        (await api.probe<Array<{ text: string; auto: boolean }>>("schematic", "netNames"))
+          .filter((tag) => tag.auto)
+          .map((tag) => tag.text)
+          .sort();
+      await api.probe("schematic", "run", { tEnd: 1e-4, tStep: 1e-7 }, 120_000);
+      await showSheet();
+      const first = await autoNames();
+      assert.ok(first.length >= 3, `unnamed nodes show names after a run: ${first.join(", ")}`);
+      for (const name of first) assert.match(name, /^[A-Za-z]+\d*\.[A-Za-z0-9_]+$/, name);
+
+      await api.probe("schematic", "run", { tEnd: 1e-4, tStep: 1e-7 }, 120_000);
+      await showSheet();
+      assert.deepEqual(await autoNames(), first, "the same names after a second run");
+
+      await vscode.commands.executeCommand("omniSchematics.showWaveforms");
+      await api.waitForWebview("waveform");
+      let list: string[] = [];
+      const deadline = Date.now() + 30_000;
+      while (Date.now() < deadline) {
+        list = (await api.probe<{ list: string[] }>("waveform", "signalNames")).list;
+        if (list.length > 0 && !list.some((name) => /^V\(n_/.test(name))) break;
+        await sleep(200);
+      }
+      assert.ok(
+        !list.some((name) => /^V\(n_/.test(name)),
+        `no generated node name reaches the list: ${list.join(", ")}`,
+      );
+      for (const name of first) {
+        assert.ok(list.includes(`V(${name})`), `the list has V(${name}): ${list.join(", ")}`);
+      }
+      assert.ok(list.includes("I(L1)"), `a branch current reads by designator: ${list.join(", ")}`);
+    });
+
+    /**
      * #529: the viewer a run opens is a tab in the schematic's own group, so neither loses half
      * its width; `omniSchematics.waveforms.openIn: beside` puts it in the next group instead.
      */
@@ -1046,6 +1108,7 @@ suite("Omni Schematics — VS Code integration", () => {
         (wire) => wire.from.block === "l1" && wire.from.port === "n",
       );
       assert.ok(output, "the buck has a wire out of L1.n");
+      await showSheet();
       const named = await api.probe<{ refusal: string | null }>("schematic", "nameNode", {
         wireId: output.id,
         name: "vout",
@@ -1137,6 +1200,58 @@ suite("Omni Schematics — VS Code integration", () => {
       assert.ok(
         rerun.toasts.some((toast) => toast.startsWith("Simulation finished")),
         `the next run works, got ${JSON.stringify(rerun.toasts)}`,
+      );
+    });
+
+    /**
+     * #532: a node is named by double-clicking one of its wires, and the run's list, the legend
+     * and the sheet then all read that name.
+     */
+    test("a node named by double-clicking its wire is the name in the list, the legend and on the sheet (#532)", async () => {
+      const sheet = JSON.parse(await api.probe<string>("schematic", "documentText")) as {
+        model: { wires: Array<{ id: string; from: { block: string; port: string } }> };
+      };
+      const output = sheet.model.wires.find(
+        (wire) => wire.from.block === "l1" && wire.from.port === "n",
+      );
+      assert.ok(output, "the buck has a wire out of L1.n");
+      await showSheet();
+      const named = await api.probe<{ toasts: string[] }>("schematic", "doubleClickWire", {
+        wireId: output.id,
+        name: "Vout",
+      });
+      // The example already calls this node `vout`, so its measurements are rewritten to follow
+      // the new spelling (#538), which is said; nothing else may be.
+      assert.ok(
+        named.toasts.every((toast) => /now read V\(Vout\)/.test(toast)),
+        `the name was accepted: ${JSON.stringify(named.toasts)}`,
+      );
+      const tags = await api.probe<Array<{ text: string; auto: boolean }>>("schematic", "netNames");
+      assert.ok(
+        tags.some((tag) => tag.text === "Vout" && !tag.auto),
+        `the name is drawn on the sheet, got ${JSON.stringify(tags)}`,
+      );
+
+      const report = await api.probe<{ toasts: string[]; netlist: string | null }>(
+        "schematic",
+        "run",
+        { tEnd: 1e-4, tStep: 1e-7 },
+        120_000,
+      );
+      assert.match(report.netlist ?? "", /^cout Vout 0 /m, "the netlist names the node Vout");
+      await vscode.commands.executeCommand("omniSchematics.showWaveforms");
+      await api.waitForWebview("waveform");
+      let names = { list: [] as string[], legend: [] as string[] };
+      const deadline = Date.now() + 30_000;
+      while (Date.now() < deadline) {
+        names = await api.probe<typeof names>("waveform", "signalNames");
+        if (names.list.includes("V(Vout)") && names.legend.includes("V(Vout)")) break;
+        await sleep(200);
+      }
+      assert.ok(names.list.includes("V(Vout)"), `the list reads V(Vout): ${names.list.join(", ")}`);
+      assert.ok(
+        names.legend.includes("V(Vout)"),
+        `the legend reads V(Vout): ${names.legend.join(", ")}`,
       );
     });
 

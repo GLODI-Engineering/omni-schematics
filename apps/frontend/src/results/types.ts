@@ -46,6 +46,8 @@ export interface GsimSimResultVector {
 }
 
 export interface GsimSimResultSignal extends GsimSimResultVector {
+  /** The name a reader is shown (#531, #532); `name` stays the engine's. */
+  label?: string;
   analysis?: string;
   block?: string;
   port?: string;

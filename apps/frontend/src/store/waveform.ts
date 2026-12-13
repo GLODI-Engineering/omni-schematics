@@ -89,6 +89,12 @@ export interface WaveformState {
   historyLimit: number;
   couplingGroups: Map<string, CouplingGroup>;
   signalCache: Map<string, WaveformSignal>;
+  /**
+   * What each run's signals are shown as, by run, keyed by engine name in lower case (#531,
+   * #532). The engine name stays the signal's identity everywhere else.
+   */
+  signalLabels: Map<string, Record<string, string>>;
+  setSignalLabels: (simId: string, labels: Record<string, string> | undefined) => void;
 
   // Figure actions
   createFigure: (name: string, rows: number, cols: number) => string;
@@ -199,6 +205,16 @@ export const useWaveformStore = create<WaveformState>((set, get) => ({
   historyLimit: DEFAULT_HISTORY_LIMIT,
   couplingGroups: new Map(),
   signalCache: new Map(),
+  signalLabels: new Map(),
+
+  setSignalLabels: (simId, labels) => {
+    set((state) => {
+      const signalLabels = new Map(state.signalLabels);
+      if (labels && Object.keys(labels).length > 0) signalLabels.set(simId, labels);
+      else signalLabels.delete(simId);
+      return { signalLabels };
+    });
+  },
 
   createFigure: (name, rows, cols) => {
     const id = _uuid();

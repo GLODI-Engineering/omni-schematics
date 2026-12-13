@@ -38,6 +38,8 @@ export interface ManifestVector {
   block?: string;
   /** The block's port, when the signal names one. Only ever beside `block`. */
   port?: string;
+  /** The name a reader is shown, in the drawing's words (#531, #532). Absent when it is `name`. */
+  label?: string;
 }
 
 export interface ManifestRequest {
@@ -85,6 +87,9 @@ export function buildManifest(request: ManifestRequest): GsimSimResultManifest {
 
   const vector = (v: ManifestVector & { domain?: string }) => {
     const out: Record<string, unknown> = { name: v.name, unit: v.unit };
+    if (v.label && v.label !== v.name) {
+      out.label = v.label;
+    }
     if (v.quantity) {
       out.quantity = v.quantity;
     }
