@@ -899,13 +899,17 @@ textarea:focus-visible {
   background: #f8fafc;
 }
 
+/* #487: the title's colour is set, not inherited. Inside VS Code it inherited the dark theme's
+   light foreground and drew light grey on this light header. #0f172a on #f8fafc is 17:1, and
+   #475569 for the id is 7.2:1, both above WCAG AA's 4.5:1. */
 .params-modal__header strong {
+  color: #0f172a;
   font-size: 16px;
 }
 
 .params-modal__id {
   margin-left: 8px;
-  color: #64748b;
+  color: #475569;
   font-size: 12px;
 }
 

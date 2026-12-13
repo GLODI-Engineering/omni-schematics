@@ -8,6 +8,7 @@ import { useGraphStore, useLibraryStore, useUiStore } from "../store";
 import { BusInspector, isBusBlockType } from "./BusInspector";
 import { commitParam as commitParams, renderParamEditor } from "./param-editors";
 import { visibleParams } from "./param-visibility";
+import { idForVariant, renameBlockId } from "./variant-id";
 
 interface Props {
   blockId: string;
@@ -115,6 +116,13 @@ export function ComponentParamsPanel({ blockId, onClose }: Props) {
       return;
     }
     const graph = useGraphStore.getState();
+    // #487: named after its new type, with the sheet's wires and probes following the rename.
+    const nextId = idForVariant(
+      blockId,
+      block.type,
+      nextMeta.name,
+      new Set(activeModel.blocks.map((candidate) => candidate.id)),
+    );
     graph.transact("set variant", () => {
       graph.mutateModelAtPath(hierarchyPath, (model) => {
         model.blocks = model.blocks.map((candidate) => {
@@ -136,8 +144,14 @@ export function ComponentParamsPanel({ blockId, onClose }: Props) {
             params: mergedParams,
           };
         });
+        renameBlockId(model, blockId, nextId);
       });
     });
+    if (nextId !== blockId) {
+      const ui = useUiStore.getState();
+      ui.setSelection([...ui.selection].map((id) => (id === blockId ? nextId : id)));
+      ui.openParamPanel(nextId);
+    }
   };
 
   return (
