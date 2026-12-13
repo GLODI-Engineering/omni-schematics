@@ -70,6 +70,12 @@ export interface UiStoreState {
   requestLocate: (located: { blocks: string[]; wires: string[]; frame: string[] }) => void;
   /** Put the located node's highlight down. */
   clearLocate: () => void;
+  /**
+   * #568: a count of requests to frame the whole sheet once the canvas has its size: what an
+   * editor opening a sheet asks for, so the sheet is not opened cut off.
+   */
+  fitRequest: number;
+  requestFit: () => void;
   hierarchyPath: string[];
   hierarchyHistory: string[][];
   hierarchyHistoryIndex: number;
@@ -173,6 +179,8 @@ export const useUiStore = create<UiStoreState>((set) => ({
       locateRequest: { ...located, seq: (state.locateRequest?.seq ?? 0) + 1 },
     })),
   clearLocate: () => set({ locateRequest: null }),
+  fitRequest: 0,
+  requestFit: () => set((state) => ({ fitRequest: state.fitRequest + 1 })),
   hierarchyPath: [],
   hierarchyHistory: [[]],
   hierarchyHistoryIndex: 0,

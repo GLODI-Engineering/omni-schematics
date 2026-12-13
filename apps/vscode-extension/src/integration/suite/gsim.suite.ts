@@ -514,6 +514,28 @@ suite("Omni Schematics — VS Code integration", () => {
       await api.waitForWebview("schematic");
     });
 
+    /**
+     * #568: a sheet opens framed whole. It opened at the origin at 100 %, so on a window smaller
+     * than the sheet its right-hand side was cut off before anyone touched it.
+     */
+    test("the example opens with every block in view (#568)", async () => {
+      const deadline = Date.now() + 10_000;
+      let seen: Record<string, boolean> = {};
+      while (Date.now() < deadline) {
+        seen = await api.probe<Record<string, boolean>>("schematic", "sheetOnScreen", {});
+        const ids = Object.keys(seen);
+        if (ids.length > 0 && ids.every((id) => seen[id])) break;
+        await sleep(200);
+      }
+      const off = Object.keys(seen).filter((id) => !seen[id]);
+      assert.ok(Object.keys(seen).length > 0, "the sheet has blocks");
+      assert.deepEqual(
+        off,
+        [],
+        `every block is in view when the sheet opens: ${JSON.stringify(seen)}`,
+      );
+    });
+
     test("pressing Run leaves a complete result on disk", async () => {
       const before = api.runOutput().length;
       const report = await api.probe<{
@@ -695,6 +717,18 @@ suite("Omni Schematics — VS Code integration", () => {
       assert.ok(drawnInARow >= 3, "the sheet came to the front and drew its wires");
     };
 
+    /** #568: the locate probe, polled until `id` is drawn inside the canvas or 5 s pass. */
+    const onScreenSoon = async (id: string) => {
+      type Seen = { onScreen: Record<string, boolean>; viewport: string };
+      const deadline = Date.now() + 5000;
+      let seen = await api.probe<Seen>("schematic", "locateRequest", {});
+      while (!seen.onScreen[id] && Date.now() < deadline) {
+        await sleep(100);
+        seen = await api.probe<Seen>("schematic", "locateRequest", {});
+      }
+      return seen;
+    };
+
     /**
      * #532, #531: after a run every node shows a name on the sheet; a node nobody named shows the
      * part and pin it is on, the same name the list shows, and the names do not move between
@@ -866,8 +900,15 @@ suite("Omni Schematics — VS Code integration", () => {
         return got as Located;
       };
 
+      // #568: the view is moved off L1 first, so showing it has to bring it back.
+      await api.probe("schematic", "setView", { x: 2000, y: 2000, zoom: 1 });
       await click("I(l1)");
       const part = await shown((got) => got.selection.includes("l1"));
+      const framed = await onScreenSoon("l1");
+      assert.ok(
+        framed.onScreen.l1,
+        `the inductor is brought into view (#568): ${JSON.stringify(framed)}`,
+      );
       assert.ok(api.locatedSignals().includes("I(l1)"), "the host forwarded the request");
       assert.deepEqual(part.request?.blocks, ["l1"], JSON.stringify(part));
       assert.deepEqual(part.selection, ["l1"], "the inductor is selected on the sheet");
@@ -1581,6 +1622,8 @@ suite("Omni Schematics — VS Code integration", () => {
       assert.equal(new URLSearchParams(target.query).get("block"), "l1");
 
       await api.probe("schematic", "locateRequest", { clear: true });
+      // #568: the view is moved off L1 first, so following the link has to bring it back.
+      await api.probe("schematic", "setView", { x: 2000, y: 2000, zoom: 1 });
       await api.followRevealLink(target.toString(true));
       const selected = Date.now() + 10_000;
       let selection: string[] = [];
@@ -1592,6 +1635,8 @@ suite("Omni Schematics — VS Code integration", () => {
       }
       assert.deepEqual(selection, ["l1"], "the block the finding is about is selected");
       assert.ok(api.revealedBlocks().includes("l1"), "the sheet's editor was asked for it");
+      const framed = await onScreenSoon("l1");
+      assert.ok(framed.onScreen.l1, `and brought into view (#568): ${JSON.stringify(framed)}`);
 
       await api.probe("schematic", "misportWire", { restore: true });
       await api.probe("schematic", "locateRequest", { clear: true });

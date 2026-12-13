@@ -207,6 +207,25 @@ function waveformReport(): unknown {
   };
 }
 
+/** For each block id, whether its node is drawn wholly inside the canvas (#568). */
+function blocksOnScreen(ids: readonly string[]): Record<string, boolean> {
+  const pane = document.querySelector(".react-flow")?.getBoundingClientRect();
+  const out: Record<string, boolean> = {};
+  for (const id of ids) {
+    const node = document
+      .querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`)
+      ?.getBoundingClientRect();
+    out[id] =
+      !!pane &&
+      !!node &&
+      node.left >= pane.left &&
+      node.right <= pane.right &&
+      node.top >= pane.top &&
+      node.bottom <= pane.bottom;
+  }
+  return out;
+}
+
 /** The port `misportWire` replaced, to put back (#555). */
 let misported: { wireId: string; end: "from" | "to"; port: string } | null = null;
 
@@ -820,6 +839,18 @@ const PROBES: Record<string, Probe> = {
   },
 
   /** #531: what the last locate asked this editor to show, and what is selected now. */
+  /** #568: move the view, as the store's zoom-100 does: `{ x, y, zoom }`. */
+  setView: async (args) => {
+    useUiStore.getState().setPan({ x: Number(args.x ?? 0), y: Number(args.y ?? 0) });
+    useUiStore.getState().setZoom(Number(args.zoom ?? 1));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return document.querySelector<HTMLElement>(".react-flow__viewport")?.style.transform ?? "";
+  },
+
+  /** #568: which of the open level's blocks are drawn wholly inside the canvas. */
+  sheetOnScreen: async () =>
+    blocksOnScreen(useGraphStore.getState().document.model.blocks.map((block) => block.id)),
+
   locateRequest: async (args) => {
     const ui = useUiStore.getState();
     if (args.clear) {
@@ -833,6 +864,10 @@ const PROBES: Record<string, Probe> = {
       highlighted: [...document.querySelectorAll("g.wire-edge.is-located")].map(
         (edge) => edge.getAttribute("data-wire-id") ?? "",
       ),
+      // #568: whether each located block is drawn inside the canvas, and the view's transform:
+      // a selection the view does not show is not "shown on the schematic".
+      onScreen: blocksOnScreen(ui.locateRequest?.frame ?? []),
+      viewport: document.querySelector<HTMLElement>(".react-flow__viewport")?.style.transform ?? "",
     };
   },
 

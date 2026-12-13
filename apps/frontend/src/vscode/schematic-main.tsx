@@ -155,6 +155,8 @@ function boot(): void {
   const init = getWebviewInit();
   if (typeof init?.documentText === "string" && init.documentText.trim().length > 0) {
     loadDocumentTextOrReport(init.documentText);
+    // #568: the sheet opens framed whole, not at the origin at 100 %.
+    useUiStore.getState().requestFit();
   }
 
   installTestHooks();
