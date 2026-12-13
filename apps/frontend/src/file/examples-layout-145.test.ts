@@ -89,6 +89,8 @@ describe("every example is laid out so it can be read", () => {
     // Without this, a block type missing from the committed catalogue silently
     // gets the [96, 48] fallback and the overlap check above measures a fiction.
     for (const { id, type } of boxesOf(name)) {
+      // A junction dot is the editor's own block and has no catalogue entry (#536).
+      if (type === "routing.junction") continue;
       expect(catalog[type], `${id}: ${type} is not in engine-catalog.json`).toBeDefined();
     }
   });

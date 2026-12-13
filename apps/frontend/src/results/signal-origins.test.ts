@@ -67,9 +67,12 @@ describe("the compiler's map, as the engine emits it", () => {
   it("resolves a node voltage to every drawn port on that node", () => {
     // `n_cout_p` is where the inductor, the output capacitor and the load meet — three ports of
     // three different blocks, which is why a node voltage gets no single `block`.
+    // The example is drawn with junction dots (#536), and the dot where the output rail meets
+    // the capacitor is a drawn point of this node too: the map lists it by its one port, `node`.
     const origins = originsOfSignal(index, "V(n_cout_p)");
     expect(origins.length).toBeGreaterThan(1);
-    expect(new Set(origins.map((origin) => origin.blocks.join(".")))).toEqual(
+    const parts = origins.filter((origin) => origin.port !== "node");
+    expect(new Set(parts.map((origin) => origin.blocks.join(".")))).toEqual(
       new Set(["l1", "cout", "rload"]),
     );
     for (const origin of origins) {

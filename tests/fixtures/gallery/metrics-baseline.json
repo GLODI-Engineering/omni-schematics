@@ -15,39 +15,39 @@
   },
   "examples": {
     "boost_converter.gsim_sch": {
-      "bodyCrossings": 2,
-      "wrongWayLeads": 7,
+      "bodyCrossings": 0,
+      "wrongWayLeads": 0,
       "unmergedRuns": 0,
       "crossings": 0,
       "overlaps": 0
     },
     "buck_converter.gsim_sch": {
-      "bodyCrossings": 1,
-      "wrongWayLeads": 4,
+      "bodyCrossings": 0,
+      "wrongWayLeads": 0,
+      "unmergedRuns": 0,
+      "crossings": 0,
+      "overlaps": 0
+    },
+    "llc_converter.gsim_sch": {
+      "bodyCrossings": 0,
+      "wrongWayLeads": 0,
       "unmergedRuns": 0,
       "crossings": 1,
       "overlaps": 0
     },
-    "llc_converter.gsim_sch": {
-      "bodyCrossings": 7,
-      "wrongWayLeads": 4,
-      "unmergedRuns": 4,
-      "crossings": 5,
+    "pfc_boost.gsim_sch": {
+      "bodyCrossings": 0,
+      "wrongWayLeads": 0,
+      "unmergedRuns": 0,
+      "crossings": 1,
       "overlaps": 0
     },
-    "pfc_boost.gsim_sch": {
-      "bodyCrossings": 8,
-      "wrongWayLeads": 10,
-      "unmergedRuns": 1,
-      "crossings": 2,
-      "overlaps": 3
-    },
     "psfb_converter.gsim_sch": {
-      "bodyCrossings": 14,
-      "wrongWayLeads": 8,
-      "unmergedRuns": 6,
-      "crossings": 23,
-      "overlaps": 1
+      "bodyCrossings": 0,
+      "wrongWayLeads": 0,
+      "unmergedRuns": 0,
+      "crossings": 2,
+      "overlaps": 0
     },
     "signal_controlled_source.gsim_sch": {
       "bodyCrossings": 0,

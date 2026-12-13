@@ -971,8 +971,9 @@ suite("Omni Schematics — VS Code integration", () => {
     /**
      * #501: the Label tool names the node, and the node's name is the run's column. Before, it
      * wrote `wire.label`, which the compiler never reads, so `vout` still ran as `V(n_cout_p)`.
-     * The wire is found by its ends, L1.n -- C.p, rather than by id: ids are numbered in drawing
-     * order, and #518's gate reference wire renumbered every one after it.
+     * The wire is found by its end at L1.n rather than by id: ids are numbered in drawing order,
+     * and #518's gate reference wire renumbered every one after it. Its other end is the output
+     * rail's junction since the example was redrawn (#536), not C.p, so only L1.n is asked for.
      */
     test("a node named with the Label tool is the run's column", async () => {
       const sheet = JSON.parse(fs.readFileSync(example, "utf8")) as {
@@ -985,13 +986,9 @@ suite("Omni Schematics — VS Code integration", () => {
         };
       };
       const output = sheet.model.wires.find(
-        (wire) =>
-          wire.from.block === "l1" &&
-          wire.from.port === "n" &&
-          wire.to.block === "cout" &&
-          wire.to.port === "p",
+        (wire) => wire.from.block === "l1" && wire.from.port === "n",
       );
-      assert.ok(output, "the buck has its L1.n -- C.p wire");
+      assert.ok(output, "the buck has a wire out of L1.n");
       const named = await api.probe<{ refusal: string | null }>("schematic", "nameNode", {
         wireId: output.id,
         name: "vout",

@@ -570,6 +570,13 @@ for (const file of files) {
   }
 
   for (const type of types) {
+    // A junction dot is the editor's own block: its wire tap inserts one where a wire is
+    // tapped, the engine compiles it as the node it is, and it has no catalogue entry. The
+    // examples are drawn with them (#536); arm 5 still compiles every sheet that has one.
+    if (type === "routing.junction") {
+      console.log(`  ✓ ${type} (a junction dot, the editor's own)`);
+      continue;
+    }
     const hit = canonical.get(normalise(type));
     if (hit) {
       if (hit.compilable) {

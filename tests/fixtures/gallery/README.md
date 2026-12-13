@@ -35,10 +35,10 @@ The rules every drawing follows:
 | forward | later | as the flyback, with a reset winding and the output inductor on the top rail |
 | half bridge | later | two switches stacked between the rails; split capacitors stacked beside them; the transformer between the two midpoints |
 | full bridge | later | two legs, each vertical between the rails; the load or transformer between the two midpoints |
-| phase-shifted full bridge | later | the full bridge, with the resonant inductor in series with the primary; the output rectifier and filter on the right |
-| LLC | later | half or full bridge, then Lr, Cr and the transformer in series; the rectifier and filter on the right |
+| phase-shifted full bridge | `examples/psfb_converter.gsim_sch` | the full bridge, the primary between the two midpoints (with the resonant inductor in series where there is one); the output rectifier and filter on the right |
+| LLC | `examples/llc_converter.gsim_sch` | half or full bridge, then Lr, Cr and the transformer in series; the rectifier and filter on the right |
 | totem-pole PFC | later | the fast leg and the slow leg, each vertical between the rails; the boost inductor from the AC source to the fast leg's midpoint |
 
 Two crossings in the DAB are part of the topology, one in each bridge. A leg's midpoint has to reach the series inductor or the transformer, and on the way it crosses a wire of the bridge's other leg.
 
-The four drawn here are the hand-drawn sheets used to find the router's faults; the findings are in a comment on #536. The rest are drawn as the router fixes reach them.
+The four drawn here are the hand-drawn sheets used to find the router's faults; the findings are in a comment on #536. The shipped examples are drawn to the same rules by their generators (`examples/build_*.py`, through `examples/_layout.py`): the buck, boost, LLC, phase-shifted full bridge and the diode-bridge boost PFC (`examples/pfc_boost.gsim_sch`). Each crossing they keep is one their topology needs: a winding's or a source's lower end passing a bridge's first leg, and in the full bridge one leg's midpoint passing the other leg. The flyback, forward, half bridge, full bridge and totem-pole PFC are still to be drawn.
