@@ -312,7 +312,22 @@ export class SchematicPage {
    */
   async insertFromToolbar(title: string): Promise<BlockHandle> {
     const before = await this.blockCount();
-    await this.probe.click(this.page.getByRole("button", { name: `Insert ${title}` }));
+    const button = this.page.getByRole("button", {
+      name: `Insert ${title}`,
+      exact: true,
+      includeHidden: true,
+    });
+    // A narrow window moves the last quick-insert symbols behind the "More tools" menu (#502
+    // put the probe tools ahead of them), and fonts differ enough between machines that which
+    // ones go is not fixed. A person then takes it from the menu, and so does this.
+    if ((await button.getAttribute("data-overflowed")) !== null) {
+      await this.probe.click(this.page.getByRole("button", { name: "More tools", exact: true }));
+      await this.probe.click(
+        this.page.getByRole("menuitem", { name: `Insert ${title}`, exact: true }),
+      );
+    } else {
+      await this.probe.click(button);
+    }
     await this.waitForBlockCount(before + 1, `inserting ${title} from the toolbar`);
     return await this.lastBlock();
   }
