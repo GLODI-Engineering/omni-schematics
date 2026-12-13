@@ -149,6 +149,8 @@ async function fileExists(uri: vscode.Uri): Promise<boolean> {
 interface RegisteredWebview {
   role: WebviewRole;
   webview: vscode.Webview;
+  /** The panel the webview is in, when it has one: where its tab sits (#529). */
+  panel?: vscode.WebviewPanel;
 }
 
 /** Beside `.gsim/symbols/`, so a workspace has one directory to know about. */
@@ -199,6 +201,11 @@ export class GsimHost implements vscode.Disposable {
 
   /** sim id of the most recent finished simulation, for the waveform panel. */
   lastSimId: string | null = null;
+  /**
+   * The schematic panel that last finished a run or asked for its waveforms (#529). The viewer
+   * opens beside that tab, in its group, rather than wherever focus happens to be.
+   */
+  lastSchematicPanel: vscode.WebviewPanel | null = null;
 
   /**
    * The last run that produced a result, kept so a waveform panel opened
@@ -290,13 +297,28 @@ export class GsimHost implements vscode.Disposable {
     );
   }
 
-  register(role: WebviewRole, webview: vscode.Webview): vscode.Disposable {
-    const entry: RegisteredWebview = { role, webview };
+  register(
+    role: WebviewRole,
+    webview: vscode.Webview,
+    panel?: vscode.WebviewPanel,
+  ): vscode.Disposable {
+    const entry: RegisteredWebview = { role, webview, ...(panel ? { panel } : {}) };
     this.webviews.add(entry);
     return new vscode.Disposable(() => {
       this.webviews.delete(entry);
+      if (panel && this.lastSchematicPanel === panel) this.lastSchematicPanel = null;
       this.readyRoles.delete(role);
     });
+  }
+
+  /** Note which schematic panel `source` is, if it is one (#529). */
+  private rememberSchematicPanel(source: vscode.Webview): void {
+    for (const entry of this.webviews) {
+      if (entry.webview === source && entry.role === "schematic" && entry.panel) {
+        this.lastSchematicPanel = entry.panel;
+        return;
+      }
+    }
   }
 
   /** First live webview for a role, if any. */
@@ -1152,10 +1174,12 @@ export class GsimHost implements vscode.Disposable {
 
       case "gsim/simulationFinished":
         this.lastSimId = message.simId;
+        this.rememberSchematicPanel(source);
         this.broadcast({ type: "gsim/showSimulation", simId: message.simId }, { role: "waveform" });
         return true;
 
       case "gsim/showWaveforms":
+        this.rememberSchematicPanel(source);
         this.onShowWaveformsEmitter.fire();
         return true;
 
