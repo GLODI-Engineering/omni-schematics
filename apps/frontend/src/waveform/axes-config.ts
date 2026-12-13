@@ -177,6 +177,8 @@ export function buildAxes(
   spines: SpineSpec[],
   domain: XAxisDomain = "time",
   theme: ChartTheme = CHART_THEME_FALLBACK,
+  /** #528: the plot toolbar's Grid toggle. */
+  grid = true,
 ): uPlot.Axis[] {
   const common = {
     // Minimum pixels between y ticks. Tight enough that a short pane — one
@@ -190,7 +192,7 @@ export function buildAxes(
     labelGap: 2,
     gap: 6,
     ticks: { show: true, stroke: theme.tick, width: 1, size: 4 },
-    grid: { show: true, stroke: theme.grid, width: 1 },
+    grid: { show: grid, stroke: theme.grid, width: 1 },
     border: { show: true, stroke: theme.border, width: 1 },
   } satisfies Partial<uPlot.Axis>;
 
@@ -275,6 +277,8 @@ export function buildSeries(
   refs: SignalRef[],
   cache: Map<string, WaveformSignal>,
   spines: SpineSpec[],
+  /** #528: the plot toolbar's Sample markers, which draws every sample's dot. */
+  markers = false,
 ): uPlot.Series[] {
   const series: uPlot.Series[] = [{}]; // x-axis placeholder
   for (const ref of refs) {
@@ -299,7 +303,9 @@ export function buildSeries(
       // A point marker per sample is meaningless at simulation densities —
       // uPlot shows them automatically once zoomed past roughly one sample
       // per 10px, which is exactly where they start to carry information.
-      points: { show: (u, seriesIdx) => _pointsWorthShowing(u, seriesIdx) },
+      points: markers
+        ? { show: true, size: 5 }
+        : { show: (u, seriesIdx) => _pointsWorthShowing(u, seriesIdx) },
     });
   }
   return series;
@@ -455,9 +461,12 @@ export function makePanAwareMousedown(
   getPrimaryYScaleKey: () => string,
 ): uPlot.Cursor.MouseListenerFactory {
   return (u, _targ, handler) => (e: MouseEvent) => {
-    if (!getPanMode() || e.button !== 0) {
+    // #528: the middle button pans in any mode, as it does in most plotting tools.
+    const pan = e.button === 1 || (getPanMode() === true && e.button === 0);
+    if (!pan) {
       return handler(e);
     }
+    e.preventDefault();
 
     const startX = e.clientX;
     const startY = e.clientY;

@@ -666,6 +666,35 @@ const PROBES: Record<string, Probe> = {
     };
   },
 
+  /**
+   * #535: export the viewer's first figure through its menu, the way a right-click does: open
+   * the menu on the plot and press the item named `item`. The host writes the file.
+   */
+  exportFromMenu: async (args) => {
+    const over = document.querySelector<HTMLElement>(".u-over");
+    if (!over) throw new Error("no plot to right-click");
+    const box = over.getBoundingClientRect();
+    over.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        button: 2,
+        clientX: box.left + box.width / 2,
+        clientY: box.top + box.height / 2,
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const name = String(args.item ?? "Export figure as PNG at 1x");
+    const item = [
+      ...document.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]'),
+    ].find(
+      (button) => (button.getAttribute("aria-label") ?? button.textContent ?? "").trim() === name,
+    );
+    if (!item) throw new Error(`no menu item "${name}"`);
+    item.click();
+    return { clicked: name };
+  },
+
   /** #502: the signals on one axes, by engine name and as shown. */
   axesSignals: (args) => {
     const axes = useWaveformStore.getState().axes.get(String(args.axesId ?? ""));

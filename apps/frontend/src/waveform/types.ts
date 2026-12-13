@@ -21,6 +21,15 @@ export interface Figure {
    */
   rowSizes?: number[];
   colSizes?: number[];
+  /**
+   * #528, the plot toolbar's figure-wide toggles. Each absent means the default: a grid, sample
+   * dots only once there is room for them, and time linked across the figure's axes.
+   */
+  showGrid?: boolean;
+  /** True: draw every sample's dot. Absent: only when zoomed in far enough to see them. */
+  showMarkers?: boolean;
+  /** False: each axes keeps its own time range; the figure's auto X coupling is undone. */
+  timeLinked?: boolean;
 }
 
 export interface SignalRef {
@@ -103,6 +112,12 @@ export interface Axes {
    * shape if the only way to get one out of the way is to delete it.
    */
   collapsed?: boolean;
+  /**
+   * Which window the measurement strip measures (#528): the visible one, the whole run, or
+   * between cursors A and B. Absent is the visible one. In the store, not the strip, so the plot
+   * toolbar's Cursors button can switch it.
+   */
+  measureMode?: "view" | "full" | "cursors";
 }
 
 export interface CouplingGroup {

@@ -220,6 +220,12 @@ export class GsimHost implements vscode.Disposable {
    */
   lastRunResult: { requestId: string; result: RunResult } | null = null;
 
+  /** The sheet the last successful run came from, as a URI string: where exports go (#535). */
+  private lastRunSheet: string | undefined;
+
+  /** Every export written, newest last: what the integration suite reads (#535). */
+  readonly savedExports: string[] = [];
+
   /**
    * Solver processes in flight, by the request id the webview is waiting on.
    *
@@ -315,6 +321,56 @@ export class GsimHost implements vscode.Disposable {
       if (panel && this.lastSchematicPanel === panel) this.lastSchematicPanel = null;
       this.readyRoles.delete(role);
     });
+  }
+
+  /**
+   * #535: save an export from the viewer, which cannot download. The dialog opens in the folder
+   * of the sheet the run came from, on `<sheet>-<fileName>`; under the integration harness,
+   * where nobody can answer it, the file is written there directly.
+   */
+  private async saveExport(
+    source: vscode.Webview,
+    fileName: string,
+    mime: string,
+    base64: string,
+  ): Promise<void> {
+    const reply = (path: string | null, error?: string) =>
+      void source.postMessage({
+        type: "gsim/saveExportResult",
+        path,
+        ...(error === undefined ? {} : { error }),
+      });
+    try {
+      const safe = fileName.replace(/[\\/:*?"<>|]+/g, "-");
+      const sheet = this.lastRunSheet ? vscode.Uri.parse(this.lastRunSheet) : undefined;
+      const folder = sheet
+        ? vscode.Uri.joinPath(sheet, "..")
+        : vscode.workspace.workspaceFolders?.[0]?.uri;
+      const stem = sheet ? (sheet.path.split("/").pop() ?? "").replace(/\.gsim_sch$/, "") : "";
+      const name = stem ? `${stem}-${safe}` : safe;
+      const extension = name.includes(".") ? (name.split(".").pop() ?? "") : "";
+      const target = folder ? vscode.Uri.joinPath(folder, name) : undefined;
+      const uri = isIntegrationTest()
+        ? target
+        : await vscode.window.showSaveDialog({
+            ...(target ? { defaultUri: target } : {}),
+            ...(extension ? { filters: { [mime]: [extension] } } : {}),
+            title: "Export",
+            saveLabel: "Export",
+          });
+      if (!uri) {
+        reply(null);
+        return;
+      }
+      await vscode.workspace.fs.writeFile(uri, Buffer.from(base64, "base64"));
+      this.savedExports.push(uri.fsPath);
+      this.log.appendLine(`[export] wrote ${uri.fsPath}`);
+      reply(uri.fsPath);
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      this.log.appendLine(`[export] failed: ${text}`);
+      reply(null, text);
+    }
   }
 
   /** Note which schematic panel `source` is, if it is one (#529). */
@@ -1015,6 +1071,7 @@ export class GsimHost implements vscode.Disposable {
     const wallMs = Date.now() - startedAt;
     this.showRunStatus(undefined);
     if (result.ok) {
+      if (request.source !== undefined) this.lastRunSheet = request.source;
       this.runOutput.info(
         finishLine({
           wallMs,
@@ -1202,6 +1259,10 @@ export class GsimHost implements vscode.Disposable {
         }
         return true;
       }
+
+      case "gsim/saveExport":
+        void this.saveExport(source, message.fileName, message.mime, message.base64);
+        return true;
 
       case "gsim/log":
         this.log.appendLine(`[webview:${message.level}] ${message.message}`);

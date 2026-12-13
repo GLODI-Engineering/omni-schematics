@@ -7,7 +7,6 @@ import { reportRunLine } from "../shell/run-output";
 import { useToastStore } from "../store/toast";
 import { useWaveformStore } from "../store/waveform";
 import { AxesLegend } from "./AxesLegend";
-import { ExportDialog, type ExportSubject } from "./ExportDialog";
 import { MeasurementsBar } from "./MeasurementsBar";
 import {
   MAX_RENDER_POINTS,
@@ -30,8 +29,8 @@ import { buildBodeAnnotations } from "./bode-annotations";
 import type { AnnotationSpec, BodeMargins, MarginBadgeSpec } from "./bode-annotations";
 import { copyText } from "./copy-text";
 import { decimatorLoaded, initDecimator } from "./decimator";
-import { axesExportSubject } from "./export-subjects";
 import { withHistory } from "./history";
+import { home } from "./plot-actions";
 import { type PointReading, formatReading, pickNearestTrace } from "./point-reading";
 import { formatValue, readChartTheme } from "./theme";
 import type { SignalRef, WaveformSignal } from "./types";
@@ -116,6 +115,13 @@ function _registerChart(axesId: string, chart: uPlot | null): void {
 
 export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesProps) {
   const axesEntry = useWaveformStore((s) => s.axes.get(axesId));
+  // #528: the plot toolbar's figure-wide Grid and Sample markers.
+  const showGrid = useWaveformStore(
+    (s) => s.figures.get(axesEntry?.figureId ?? "")?.showGrid !== false,
+  );
+  const showMarkers = useWaveformStore(
+    (s) => s.figures.get(axesEntry?.figureId ?? "")?.showMarkers === true,
+  );
   const signalCache = useWaveformStore((s) => s.signalCache);
   const couplingGroups = useWaveformStore((s) => s.couplingGroups);
   const assignAxesToGroup = useWaveformStore((s) => s.assignAxesToGroup);
@@ -188,7 +194,6 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
   );
   const [annotationLines, setAnnotationLines] = useState<AnnotationSpec[]>([]);
   const [marginBadge, setMarginBadge] = useState<MarginBadgeSpec | null>(null);
-  const [exportSubject, setExportSubject] = useState<ExportSubject | null>(null);
   // FE-165: pixel positions for the visible cursor lines (A/B vertical,
   // AH/BH horizontal). Recomputed whenever the chart's scale changes (the
   // `setScale` hook below) and whenever the cursor values themselves change
@@ -397,7 +402,15 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
 
     // What the hooks below close over besides the spines. A change in any of them needs a chart
     // built with the new values; anything else (a new window of samples, above all) does not.
-    const config: unknown[] = [bodeMode, xDomain, magSpineKey, bodeMargins, onZoomChange];
+    const config: unknown[] = [
+      bodeMode,
+      xDomain,
+      magSpineKey,
+      bodeMargins,
+      onZoomChange,
+      showGrid,
+      showMarkers,
+    ];
     const configChanged =
       config.length !== configRef.current.length ||
       config.some((value, index) => value !== configRef.current[index]);
@@ -421,9 +434,14 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
       uplotRef.current = null;
     }
 
-    const series = buildSeries(refs, signalCache, spines);
+    const series = buildSeries(refs, signalCache, spines, showMarkers);
     const scales = buildScales(spines, xDomain === "frequency");
-    const axes = buildAxes(spines, xDomain, readChartTheme(containerRef.current ?? undefined));
+    const axes = buildAxes(
+      spines,
+      xDomain,
+      readChartTheme(containerRef.current ?? undefined),
+      showGrid,
+    );
 
     const opts: uPlot.Options = {
       width: sizeRef.current.width,
@@ -550,12 +568,10 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
               });
             });
 
-            // Double-click resets the x-range to the full data extent —
-            // matches the toolbar's "Fit" button (mirrors common
-            // oscilloscope-tool convention).
+            // Double-click is Home (#528): the whole run, start to end, autoscaled -- the
+            // toolbar's Home button and its H key.
             u.over.addEventListener("dblclick", () => {
-              const ext = dataExtents(latestRef.current.refs, latestRef.current.signalCache);
-              if (ext) setAxesZoom(axesId, ext[0], ext[1]);
+              home([axesId]);
             });
 
             // Wheel zooms in/out on the x-range, centred on the cursor's
@@ -652,6 +668,8 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
     magSpineKey,
     annotationLines,
     marginBadge,
+    showGrid,
+    showMarkers,
   ]);
 
   useEffect(
@@ -813,13 +831,23 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Right-click on axes header → "Export axes…"
-  // ---------------------------------------------------------------------------
-  function handleHeaderContextMenu(e: React.MouseEvent<HTMLDivElement>) {
-    e.preventDefault();
-    if (!containerRef.current) return;
-    setExportSubject(axesExportSubject(axesId, containerRef.current, () => latestRef.current));
+  /** #528: drag a time cursor by its tag; the value is the time under the pointer. */
+  function dragCursor(event: React.PointerEvent<HTMLElement>, which: "A" | "B") {
+    const chart = uplotRef.current;
+    if (!chart) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const over = chart.over.getBoundingClientRect();
+    const move = (ev: PointerEvent) => {
+      const x = Math.max(0, Math.min(over.width, ev.clientX - over.left));
+      useWaveformStore.getState().setAxesCursor(axesId, which, chart.posToVal(x, "x"));
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
   }
 
   // ---------------------------------------------------------------------------
@@ -875,12 +903,7 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
         onDrop={handleDrop}
       >
         {/* Axes header: draggable, shows coupling-group badge; right-click to export */}
-        <div
-          className="axes-header"
-          draggable
-          onContextMenu={handleHeaderContextMenu}
-          onDragStart={handleDragStart}
-        >
+        <div className="axes-header" draggable onDragStart={handleDragStart}>
           {/* The axes' own title is the signals it carries, which the legend
               below already spells out — so the header shows the thing the
               legend cannot: which coupling group this axes zooms with. It
@@ -1006,7 +1029,14 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
                 aria-label={`Cursor ${line.label}`}
                 style={{ left: line.px }}
               >
-                <span className="axes-cursor__tag">{line.label}</span>
+                {/* #528: drag the tag to move the cursor. */}
+                <span
+                  className="axes-cursor__tag axes-cursor__tag--drag"
+                  title={`Cursor ${line.label}: drag to move`}
+                  onPointerDown={(event) => dragCursor(event, line.label === "B" ? "B" : "A")}
+                >
+                  {line.label}
+                </span>
               </div>
             ) : (
               <div
@@ -1074,10 +1104,6 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
           )}
         </div>
       </div>
-
-      {exportSubject && (
-        <ExportDialog subject={exportSubject} onClose={() => setExportSubject(null)} />
-      )}
     </>
   );
 }

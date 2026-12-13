@@ -818,6 +818,56 @@ suite("Omni Schematics — VS Code integration", () => {
     });
 
     /**
+     * #535: a figure exported from the viewer's right-click menu is saved by the host beside the
+     * sheet, named `<sheet>-<figure>`, since a webview cannot download.
+     */
+    test("a figure exported from the viewer is saved beside the sheet (#535)", async () => {
+      await api.probe("schematic", "run", { tEnd: 1e-4, tStep: 1e-7 }, 120_000);
+      await vscode.commands.executeCommand("omniSchematics.showWaveforms");
+      await api.waitForWebview("waveform");
+      const before = api.savedExports().length;
+      const wanted: Array<[string, RegExp, (bytes: Buffer) => void]> = [
+        [
+          "Export figure as PNG at 1x",
+          /buck_converter-[^/\\]+\.png$/,
+          (bytes) => assert.equal(bytes.subarray(1, 4).toString("latin1"), "PNG"),
+        ],
+        [
+          "Export figure as SVG",
+          /buck_converter-[^/\\]+\.svg$/,
+          (bytes) => assert.match(bytes.toString("utf8"), /<polyline class="trace"/),
+        ],
+      ];
+      for (const [item, name, check] of wanted) {
+        const ready = Date.now() + 20_000;
+        let clicked = false;
+        while (!clicked && Date.now() < ready) {
+          try {
+            await api.probe("waveform", "exportFromMenu", { item });
+            clicked = true;
+          } catch {
+            await sleep(200);
+          }
+        }
+        assert.ok(clicked, `the menu offered "${item}"`);
+        const deadline = Date.now() + 10_000;
+        let path: string | undefined;
+        while (Date.now() < deadline) {
+          path = api
+            .savedExports()
+            .slice(before)
+            .find((written) => name.test(written));
+          if (path) break;
+          await sleep(100);
+        }
+        assert.ok(path, `"${item}" wrote ${name}: ${JSON.stringify(api.savedExports())}`);
+        const bytes = Buffer.from(await vscode.workspace.fs.readFile(vscode.Uri.file(path)));
+        check(bytes);
+        await vscode.workspace.fs.delete(vscode.Uri.file(path));
+      }
+    });
+
+    /**
      * #529: the viewer a run opens is a tab in the schematic's own group, so neither loses half
      * its width; `omniSchematics.waveforms.openIn: beside` puts it in the next group instead.
      */

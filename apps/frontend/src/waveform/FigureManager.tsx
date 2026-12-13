@@ -4,7 +4,10 @@ import { useWaveformStore } from "../store/waveform";
 import { FigureSettingsPanel } from "./FigureSettingsPanel";
 import { FigureTab } from "./FigureTab";
 import { GridLayout } from "./GridLayout";
+import { PlotExportMenu } from "./PlotExportMenu";
+import { PlotToolbar, handlePlotKey } from "./PlotToolbar";
 import { dataExtents, valueExtents } from "./axes-config";
+import { installViewHistory } from "./view-history";
 
 const DEFAULT_ROWS = 1;
 const DEFAULT_COLS = 1;
@@ -36,6 +39,10 @@ export function FigureManager() {
 
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [settingsFigureId, setSettingsFigureId] = useState<string | null>(null);
+  // #528: Back and Forward record every view change, whatever made it.
+  useEffect(() => installViewHistory(), []);
+  // #535: the right-click menu, and the axes it was opened on, if any.
+  const [menu, setMenu] = useState<{ x: number; y: number; axesId: string | null } | null>(null);
 
   const figureList = Array.from(figures.values());
   const activeFigure = activeFigureId ? figures.get(activeFigureId) : null;
@@ -98,8 +105,13 @@ export function FigureManager() {
   }
 
   return (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so the plot toolbar's keys work while the viewer has the focus (#528)
     <div
       className="figure-manager"
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (activeFigureId) handlePlotKey(activeFigureId, event);
+      }}
       style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}
     >
       {/* Tab bar */}
@@ -170,14 +182,41 @@ export function FigureManager() {
         )}
       </div>
 
-      {/* Grid content */}
+      {activeFigure && activeFigureId ? <PlotToolbar figureId={activeFigureId} /> : null}
+
+      {/* Grid content. Right-click: the export menu (#535), with the axes' own actions when the
+          click was on one. */}
       {activeFigure && activeFigureId ? (
-        <GridLayout figureId={activeFigureId} rows={activeFigure.rows} cols={activeFigure.cols} />
+        <div
+          className="figure-manager__grid"
+          style={{ display: "flex", flex: 1, minHeight: 0, flexDirection: "column" }}
+          onContextMenu={(event) => {
+            const target = event.target as HTMLElement;
+            // The legend's own menus and inputs keep theirs.
+            if (target.closest("input, select, textarea, .axes-legend")) return;
+            event.preventDefault();
+            const axesId =
+              target.closest<HTMLElement>("[data-axes-id]")?.getAttribute("data-axes-id") ?? null;
+            setMenu({ x: event.clientX, y: event.clientY, axesId });
+          }}
+        >
+          <GridLayout figureId={activeFigureId} rows={activeFigure.rows} cols={activeFigure.cols} />
+        </div>
       ) : (
         <div className="figure-manager__empty">
           No figures. Click <strong>+ New Figure</strong> to create one.
         </div>
       )}
+
+      {menu && activeFigureId ? (
+        <PlotExportMenu
+          figureId={activeFigureId}
+          axesId={menu.axesId}
+          at={menu}
+          onClose={() => setMenu(null)}
+          onDeleteFigure={() => handleDeleteRequest(activeFigureId)}
+        />
+      ) : null}
 
       {/* Delete confirmation dialog */}
       {deleteTargetId && (

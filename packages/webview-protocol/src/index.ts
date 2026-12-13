@@ -308,6 +308,12 @@ export type HostBoundMessage =
    * axes. The host forwards it to the viewer, opening one first if there is none.
    */
   | { type: "gsim/plotSignals"; request: PlotSignalsRequest }
+  /**
+   * #535: save an exported figure or table. A webview cannot download, so the host asks where
+   * through VS Code's save dialog (the sheet's folder, the sheet's name in front of `fileName`)
+   * and writes `base64`. It answers with `gsim/saveExportResult`.
+   */
+  | { type: "gsim/saveExport"; fileName: string; mime: string; base64: string }
   | { type: "gsim/log"; level: "info" | "warn" | "error"; message: string }
   /**
    * The webview was handed a document it could not read.
@@ -794,6 +800,8 @@ export type WebviewBoundMessage =
   | { type: "gsim/showSimulation"; simId: string }
   /** #502: a probe's request, forwarded to the viewer. */
   | { type: "gsim/plotSignals"; request: PlotSignalsRequest }
+  /** #535: where an export was saved, or why not; `path` null when the user cancelled. */
+  | { type: "gsim/saveExportResult"; path: string | null; error?: string }
   /**
    * The answer to a `gsim/runSimulation` (#159), which always arrives.
    *
