@@ -23,6 +23,7 @@ export type {
   RunEventSummary,
   RunFailureKind,
   RunRequest,
+  PlotSignalsRequest,
   RunResult,
   SamplesRange,
   SamplesReadRequest,

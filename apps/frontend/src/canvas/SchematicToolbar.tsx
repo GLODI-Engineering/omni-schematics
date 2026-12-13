@@ -333,13 +333,6 @@ export function SchematicToolbar({ onAction }: SchematicToolbarProps) {
 
       <Sep />
 
-      {/* ── Components ── */}
-      {SPICE_COMPONENTS.map(({ label, title, type }) => (
-        <ComponentBtn key={type} type={type} label={label} title={title} />
-      ))}
-
-      <Sep />
-
       {/* ── Canvas workbench / Transform ── */}
       {/* `data-toolbar-group`: when the row runs out of width this whole div
           moves behind the ⋯ button, and the menu lists its five tools one by
@@ -416,6 +409,51 @@ export function SchematicToolbar({ onAction }: SchematicToolbarProps) {
           Pan
         </button>
       </div>
+      {/* #502: the probe tools. Their own group, after the tools: a narrow window moves them
+          behind the overflow menu before Select, Wire and Label. Each stays armed until Esc. */}
+      <div
+        className="editor-workbench schematic-toolbar__workbench schematic-toolbar__probes"
+        data-toolbar-group="Probes"
+        aria-label="Probe tools"
+      >
+        <button
+          type="button"
+          aria-label="Voltage probe"
+          title="Voltage probe: click a wire to plot its node's voltage on the selected axes of the Waveforms viewer. Alt+click two wires for the difference V(a)-V(b). Stays armed until Esc."
+          aria-pressed={canvasTool === "probe-v"}
+          className={canvasTool === "probe-v" ? "is-active" : undefined}
+          onClick={() => {
+            useUiStore.getState().setCanvasTool(canvasTool === "probe-v" ? "select" : "probe-v");
+            useUiStore.getState().setAnnotationTool(null);
+          }}
+        >
+          V probe
+        </button>
+        <button
+          type="button"
+          aria-label="Current probe"
+          title="Current probe: click a part to plot the current through it on the selected axes of the Waveforms viewer. Stays armed until Esc."
+          aria-pressed={canvasTool === "probe-i"}
+          className={canvasTool === "probe-i" ? "is-active" : undefined}
+          onClick={() => {
+            useUiStore.getState().setCanvasTool(canvasTool === "probe-i" ? "select" : "probe-i");
+            useUiStore.getState().setAnnotationTool(null);
+          }}
+        >
+          I probe
+        </button>
+      </div>
+
+      <Sep />
+
+      {/* ── Components ── After the tools and probes (#502): a narrow window moves the last of
+          these quick-insert symbols behind the overflow menu first. Every one of them is also in
+          the library and in Quick insert, which the tools are not. */}
+      {SPICE_COMPONENTS.map(({ label, title, type }) => (
+        <ComponentBtn key={type} type={type} label={label} title={title} />
+      ))}
+
+      <Sep />
       <Btn
         title={tip("Rotate clockwise", "transform.rotate-cw")}
         label="Rotate CW"

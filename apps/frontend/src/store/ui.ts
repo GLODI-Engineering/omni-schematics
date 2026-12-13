@@ -15,7 +15,8 @@ export interface SimulationDialogState {
   flag: { measurement: string; field?: string } | null;
 }
 export type AnnotationTool = "text" | "polyline" | "rectangle" | "ellipse";
-export type CanvasTool = "select" | "wire" | "annotate" | "pan" | "label";
+/** `probe-v` and `probe-i` are the Voltage and Current probe tools (#502). */
+export type CanvasTool = "select" | "wire" | "annotate" | "pan" | "label" | "probe-v" | "probe-i";
 
 const CANVAS_BG_STORAGE_KEY = "gensim.ui.canvas-bg.v1";
 

@@ -36,6 +36,7 @@ import { type Diagnostic, diagnosticBlocks, readDiagnostic } from "./diagnostic"
 import {
   type HostBoundMessage,
   type OpenBlockSourceResult,
+  type PlotSignalsRequest,
   type RunRequest,
   type RunResult,
   type SamplesReadRequest,
@@ -233,6 +234,11 @@ export class GsimHost implements vscode.Disposable {
 
   /** Roles whose webview has reported `gsim/ready` (i.e. React actually mounted). */
   readonly readyRoles = new Set<WebviewRole>();
+  /**
+   * Probe requests waiting for a viewer to be ready (#502). The first probe of a session opens
+   * the viewer, and its request is handed over once the viewer says it is up.
+   */
+  private readonly pendingPlots: PlotSignalsRequest[] = [];
 
   private readonly onDidWebviewReadyEmitter = new vscode.EventEmitter<WebviewRole>();
   readonly onDidWebviewReady = this.onDidWebviewReadyEmitter.event;
@@ -1183,6 +1189,20 @@ export class GsimHost implements vscode.Disposable {
         this.onShowWaveformsEmitter.fire();
         return true;
 
+      // #502: a probe's traces go to the viewer as they are, without taking the tab from the
+      // sheet the user is probing. A first probe opens the viewer and waits for it.
+      case "gsim/plotSignals": {
+        this.rememberSchematicPanel(source);
+        const viewer = this.readyRoles.has("waveform") ? this.webviewFor("waveform") : null;
+        if (viewer) {
+          void viewer.postMessage({ type: "gsim/plotSignals", request: message.request });
+        } else {
+          this.pendingPlots.push(message.request);
+          this.onShowWaveformsEmitter.fire();
+        }
+        return true;
+      }
+
       case "gsim/log":
         this.log.appendLine(`[webview:${message.level}] ${message.message}`);
         return true;
@@ -1282,6 +1302,12 @@ export class GsimHost implements vscode.Disposable {
         // self-describing, so this is the whole of what the panel needs.
         if (message.role === "waveform" && this.lastRunResult) {
           void source.postMessage({ type: "gsim/runResult", ...this.lastRunResult });
+        }
+        // After the run it plots into: the viewer waits for that run's samples before it plots.
+        if (message.role === "waveform") {
+          for (const request of this.pendingPlots.splice(0)) {
+            void source.postMessage({ type: "gsim/plotSignals", request });
+          }
         }
         return true;
 

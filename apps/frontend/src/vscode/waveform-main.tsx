@@ -21,6 +21,7 @@ import { plotRunContainer } from "../results/container-plot";
 import { ErrorBoundary } from "../shell/ErrorBoundary";
 import { useIpcStore } from "../store";
 import { WaveformTab } from "../waveform/WaveformTab";
+import { applyPlotRequest } from "../waveform/plot-request";
 import { installWaveformRenderHook } from "../waveform/render-hook";
 import { installTestHooks } from "./test-hooks";
 
@@ -56,6 +57,19 @@ function boot(): void {
           message:
             `Could not read ${result.samplesPath}: ` +
             `${error instanceof Error ? error.message : String(error)}`,
+        });
+      });
+      return;
+    }
+
+    // #502: a probe on the sheet asks for traces on the selected axes.
+    if (message.type === "gsim/plotSignals") {
+      void applyPlotRequest(message.request).then((outcome) => {
+        if (outcome.missing.length === 0) return;
+        postToHost({
+          type: "gsim/log",
+          level: "warn",
+          message: `A probe asked for ${outcome.missing.join(", ")}, which the run does not have.`,
         });
       });
       return;

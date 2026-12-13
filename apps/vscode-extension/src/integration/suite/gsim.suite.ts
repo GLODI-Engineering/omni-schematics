@@ -736,6 +736,88 @@ suite("Omni Schematics — VS Code integration", () => {
     });
 
     /**
+     * #502: with an axes of the viewer selected, the Voltage probe on the buck's output wire and
+     * the Current probe on the inductor put both traces on that axes, with no other action.
+     */
+    test("probing a wire and a part plots both on the selected axes (#502)", async () => {
+      await api.probe("schematic", "run", { tEnd: 1e-4, tStep: 1e-7 }, 120_000);
+      await vscode.commands.executeCommand("omniSchematics.showWaveforms");
+      await api.waitForWebview("waveform");
+      // The axes that holds neither trace yet, so landing there is the probe's doing: on the
+      // buck's default layout that is the second axes after the currents, the signal one.
+      const fresh = (names: string[]) =>
+        !names.some((name) => /^I\(l1\)$/i.test(name) || /^V\(n_cout_p\)$/i.test(name));
+      let selected: { axesId: string | null; active: string | null } = {
+        axesId: null,
+        active: null,
+      };
+      let before: string[] = [];
+      const ready = Date.now() + 20_000;
+      search: while (Date.now() < ready) {
+        for (const index of [1, 2, 3]) {
+          try {
+            const got = await api.probe<{ axesId: string | null; active: string | null }>(
+              "waveform",
+              "selectAxes",
+              { index },
+            );
+            const names = await api.probe<string[]>("waveform", "axesSignals", {
+              axesId: got.axesId,
+            });
+            if (got.axesId && got.active === got.axesId && fresh(names)) {
+              selected = got;
+              before = names;
+              break search;
+            }
+          } catch {
+            // the run's figure is still being laid out, or has fewer axes
+          }
+        }
+        await sleep(200);
+      }
+      assert.ok(selected.axesId, "the viewer has an axes holding neither trace");
+      assert.equal(selected.active, selected.axesId, "that axes is selected");
+
+      await showSheet();
+      const volts = await api.probe<{ toasts: string[]; tool: string }>(
+        "schematic",
+        "probeClicks",
+        {
+          tool: "voltage",
+          targets: ["wire9"],
+        },
+      );
+      const amps = await api.probe<{ toasts: string[]; tool: string }>("schematic", "probeClicks", {
+        tool: "current",
+        targets: ["l1"],
+      });
+      assert.equal(amps.tool, "probe-i", "the tool stays armed after a click");
+      assert.deepEqual([...volts.toasts, ...amps.toasts], [], "neither probe refused");
+
+      let after: string[] = [];
+      const deadline = Date.now() + 20_000;
+      while (Date.now() < deadline) {
+        after = await api.probe<string[]>("waveform", "axesSignals", { axesId: selected.axesId });
+        if (after.length >= before.length + 2) break;
+        await sleep(200);
+      }
+      const added = after.filter((name) => !before.includes(name));
+      console.log(
+        `[integration] #502 the selected axes had ${JSON.stringify(before)}, now ${JSON.stringify(after)}`,
+      );
+      assert.ok(
+        added.some((name) => /^V\(/i.test(name)),
+        `the output voltage is on the selected axes: ${JSON.stringify(after)}`,
+      );
+      assert.ok(
+        added.some((name) => /^I\(l1\)$/i.test(name)),
+        `the inductor current is on the selected axes: ${JSON.stringify(after)}`,
+      );
+      const probes = await api.probe<string[]>("schematic", "clearProbes");
+      assert.equal(probes.length, 2, `both probes are on the sheet: ${JSON.stringify(probes)}`);
+    });
+
+    /**
      * #529: the viewer a run opens is a tab in the schematic's own group, so neither loses half
      * its width; `omniSchematics.waveforms.openIn: beside` puts it in the next group instead.
      */

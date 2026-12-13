@@ -12,6 +12,7 @@
 import { getActiveDragBlock, setActiveDragBlock } from "../canvas/dnd";
 import { commitNodeName } from "../canvas/edges/commit-node-name";
 import { openBlockSource } from "../canvas/open-block-source";
+import { readProbes, writeProbes } from "../canvas/probes";
 import { serialize } from "../file/serializer";
 import {
   getWebviewInit,
@@ -26,7 +27,7 @@ import {
   requestContainerWindow,
 } from "../results/container-plot";
 import { type RunOutputLine, reportRunOutput } from "../shell/run-output";
-import { useGraphStore, useIpcStore, useLibraryStore } from "../store";
+import { useGraphStore, useIpcStore, useLibraryStore, useUiStore } from "../store";
 import { useToastStore } from "../store/toast";
 import { useWaveformStore } from "../store/waveform";
 
@@ -603,6 +604,71 @@ const PROBES: Record<string, Probe> = {
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 300));
     return { toasts: useToastStore.getState().toasts.map((toast) => toast.message) };
+  },
+
+  /**
+   * #502: use a probe tool the way a person does: press its toolbar button, then click each
+   * target on the canvas (a wire for the Voltage probe, a part for the Current probe), with real
+   * DOM events on the drawn elements. Returns the toasts the clicks left.
+   */
+  probeClicks: async (args) => {
+    const tool = args.tool === "current" ? "Current probe" : "Voltage probe";
+    const targets = Array.isArray(args.targets) ? (args.targets as string[]) : [];
+    useToastStore.setState({ toasts: [] });
+    const button = document.querySelector<HTMLButtonElement>(`button[aria-label="${tool}"]`);
+    if (!button) throw new Error(`no "${tool}" button`);
+    if (button.getAttribute("aria-pressed") !== "true") button.click();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    for (const id of targets) {
+      const element =
+        args.tool === "current"
+          ? document.querySelector(`.react-flow__node[data-id="${id}"]`)
+          : document.querySelector(`g.wire-edge[data-wire-id="${id}"] .wire-edge__hit`);
+      if (!element) throw new Error(`nothing drawn for ${id}`);
+      const box = element.getBoundingClientRect();
+      const at = {
+        bubbles: true,
+        cancelable: true,
+        clientX: box.left + box.width / 2,
+        clientY: box.top + box.height / 2,
+        altKey: args.alt === true,
+      };
+      element.dispatchEvent(new MouseEvent("mousedown", at));
+      element.dispatchEvent(new MouseEvent("mouseup", at));
+      element.dispatchEvent(new MouseEvent("click", at));
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    return {
+      toasts: useToastStore.getState().toasts.map((toast) => toast.message),
+      tool: useUiStore.getState().canvasTool,
+    };
+  },
+
+  /** #502: the sheet's probes, and then none: a test leaves the document as it found it. */
+  clearProbes: () => {
+    const graph = useGraphStore.getState();
+    const before = readProbes(graph.document.model).map((probe) => probe.label);
+    useUiStore.getState().setCanvasTool("select");
+    graph.mutateModelAtPath([], (model) => writeProbes(model, []));
+    return before;
+  },
+
+  /** #502: select the viewer's `index`-th axes the way a click does, and name it. */
+  selectAxes: (args) => {
+    const panels = [...document.querySelectorAll<HTMLElement>("[data-axes-id]")];
+    const panel = panels[Number(args.index ?? 0)];
+    if (!panel) throw new Error(`no axes ${String(args.index)} of ${panels.length}`);
+    panel.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    return {
+      axesId: panel.getAttribute("data-axes-id"),
+      active: useWaveformStore.getState().activeAxesId,
+    };
+  },
+
+  /** #502: the signals on one axes, by engine name and as shown. */
+  axesSignals: (args) => {
+    const axes = useWaveformStore.getState().axes.get(String(args.axesId ?? ""));
+    return (axes?.signals ?? []).map((ref) => ref.signalName);
   },
 
   /** How many wires the canvas has drawn: none while the webview is hidden. */
