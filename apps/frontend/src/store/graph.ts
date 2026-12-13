@@ -149,9 +149,48 @@ const SAME_NET_WEIGHT = 0.35;
 const CROSS_NET_OVERLAP_COST = 3e5;
 const BACKWARD_LEAD_COST = 1e5;
 const CROSSING_COST = 1e3;
+/** A run beside a run of its own net, close enough to read as a doubled line, not merged. */
+const UNMERGED_RUN_COST = 1e3;
+/** Each corner, so that of two routes with the same faults the plainer one wins. */
+const BEND_COST = 10;
+/** Per unit of length, the last tie-break: of two equally plain routes, the shorter. */
+const LENGTH_COST = 0.01;
 
 /** How many times the wires routed on one pass are routed again against all the others. */
 const IMPROVEMENT_PASSES = 2;
+
+/**
+ * How many of the route's runs lie beside a run of its own net, parallel, overlapping along
+ * their length and closer than two grid steps without being on one line: the doubled rail the
+ * sheet metrics count as unmerged (#536). On one line they are a trunk, which is what is wanted.
+ */
+function unmergedRuns(
+  pts: Array<[number, number]>,
+  occupied: RouteSegment[],
+  net: string | number | undefined,
+): number {
+  if (net === undefined) return 0;
+  let count = 0;
+  for (const seg of pointsToSegments(pts, net)) {
+    for (const other of occupied) {
+      if (other.axis !== seg.axis || other.net !== net) continue;
+      const gap = Math.abs(other.at - seg.at);
+      if (gap === 0 || gap >= 2 * GRID) continue;
+      if (Math.min(seg.hi, other.hi) - Math.max(seg.lo, other.lo) > 0) count += 1;
+    }
+  }
+  return count;
+}
+
+/** A route's drawn length. */
+function lengthOf(pts: Array<[number, number]>): number {
+  return pointsToSegments(pts, undefined).reduce((sum, seg) => sum + seg.hi - seg.lo, 0);
+}
+
+/** Corners along a route. */
+function bendsOf(pts: Array<[number, number]>): number {
+  return Math.max(0, pointsToSegments(pts, undefined).length - 1);
+}
 
 /** How many runs of other nets the route crosses, at a point inside both. */
 function foreignCrossings(
@@ -329,7 +368,7 @@ function isOrthogonal(points: Array<[number, number]>): boolean {
 export function rerouteWiresForBlocks(
   model: ModelGraph,
   touchedBlockIds: Set<string>,
-  options: { keepDrawn?: boolean } = {},
+  options: { keepDrawn?: boolean; onlyWires?: ReadonlySet<string> } = {},
 ): void {
   // Ports are resolved against this model's bus types, not the store's: on load
   // the two differ (#367).
@@ -351,10 +390,16 @@ function drawnPathStillFits(model: ModelGraph, wire: Wire): boolean {
 function rerouteWiresIn(
   model: ModelGraph,
   touchedBlockIds: Set<string>,
-  { keepDrawn = false }: { keepDrawn?: boolean },
+  { keepDrawn = false, onlyWires }: { keepDrawn?: boolean; onlyWires?: ReadonlySet<string> },
 ): void {
+  // `onlyWires` routes just those wires and keeps every other one as drawn: a wire a person has
+  // just drawn is routed by the same scoring as everything else, without moving its neighbours.
   const kept = new Set(
-    keepDrawn ? model.wires.filter((w) => drawnPathStillFits(model, w)).map((w) => w.id) : [],
+    onlyWires
+      ? model.wires.filter((w) => !onlyWires.has(w.id)).map((w) => w.id)
+      : keepDrawn
+        ? model.wires.filter((w) => drawnPathStillFits(model, w)).map((w) => w.id)
+        : [],
   );
   const obstacles = modelToRouterComponents(model);
 
@@ -449,6 +494,9 @@ function rerouteWiresIn(
       (routeOverlap(pts, occ, net) > 0 ? CROSS_NET_OVERLAP_COST : 0) +
       backwardLeads(pts, fromSide, toSide) * BACKWARD_LEAD_COST +
       foreignCrossings(pts, occ, net) * CROSSING_COST +
+      unmergedRuns(pts, occ, net) * UNMERGED_RUN_COST +
+      bendsOf(simplifyPts(pts)) * BEND_COST +
+      lengthOf(pts) * LENGTH_COST +
       routeOverlap(pts, occ, net, SAME_NET_WEIGHT);
 
     let best: Array<[number, number]> | null = null;
@@ -467,16 +515,32 @@ function rerouteWiresIn(
           toDir,
           { occupied: occ, net, sameNetWeight: SAME_NET_WEIGHT },
         );
-        const candidate = simplifyPts([from, ...middle, to]);
-        if (!isOrthogonal(candidate)) continue;
-        // The shortest lead out is tried first and wins every tie, so a
-        // wire only takes a longer one when it actually buys separation.
-        const score = cost(candidate);
-        if (score < bestCost) {
-          bestCost = score;
-          best = candidate;
-          if (score === 0) break;
+        // `routeOrtho` returns its first unblocked shape, and between two pins that face the
+        // same way that is a Z whose middle run lies between them: one of the two leads turns
+        // back over its own pin. The two one-corner shapes between the approach points include
+        // the U a person draws there (#536), so they are scored too -- only with a lead of at
+        // least one grid step at each end, so neither leaves its pin sideways at the tip.
+        const shapes =
+          outSteps > 0 && inSteps > 0
+            ? [
+                middle,
+                [fa, [ta[0], fa[1]] as [number, number], ta],
+                [fa, [fa[0], ta[1]] as [number, number], ta],
+              ]
+            : [middle];
+        for (const shape of shapes) {
+          const candidate = simplifyPts([from, ...shape, to]);
+          if (!isOrthogonal(candidate)) continue;
+          // The shortest lead out is tried first and wins every tie, so a
+          // wire only takes a longer one when it actually buys separation.
+          const score = cost(candidate);
+          if (score < bestCost) {
+            bestCost = score;
+            best = candidate;
+            if (score === 0) break;
+          }
         }
+        if (bestCost === 0) break;
       }
       if (bestCost === 0) break;
     }

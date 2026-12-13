@@ -14,6 +14,8 @@ These are the drawings the router and the shipped examples are measured against.
 
 The test also compiles each sheet with the engine, so every drawing here is a working circuit.
 
+The case that matters most is a sheet a person draws. `tests/e2e/hand-drawn-buck-boost-536.spec.ts` builds the inverting buck-boost in the editor with the mouse and keyboard only. It inserts each part, turns it, drags it to where `buck_boost_inverting.gsim_sch` has it, and draws every wire pin to pin. The result is held to the same targets, with the parallel-run gap at this gallery's 40, and the crossings must be zero.
+
 `metrics-baseline.json` also records the shipped examples' numbers today. Those are ceilings: a change lowers the recorded number in the same commit. A change that raises one must buy a larger drop in a worse fault on the same sheet, and its journal entry says which. A run through a body is the worst fault, then an overlap with another net, then a lead drawn back, then a crossing.
 
 ## The goals, per topology
