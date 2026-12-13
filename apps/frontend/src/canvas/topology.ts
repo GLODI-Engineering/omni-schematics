@@ -1,6 +1,6 @@
-import type { Block, BlockMetadata, Wire } from "../model/types";
+import type { Block, BlockMetadata, ParamValue, Wire } from "../model/types";
 import { getMetadataPortCenters } from "./nodes/port-hit-test";
-import { resolveBlockPorts } from "./nodes/resolve-ports";
+import { isPortVisible, resolveBlockPorts } from "./nodes/resolve-ports";
 import { type StructuredSubcktDef, resolveBlockMetadata } from "./subckt-metadata";
 
 export interface TopologyPortRef {
@@ -260,7 +260,10 @@ export function deriveTopology(
  * available here, and is skipped for the same reason.
  */
 export function findUnknownPortRefs(
-  model: { blocks: Array<{ id: string; type: string }>; wires: Wire[] },
+  model: {
+    blocks: Array<{ id: string; type: string; params?: Record<string, ParamValue> }>;
+    wires: Wire[];
+  },
   catalog: Catalog,
 ): TopologyIssue[] {
   const byId = new Map(model.blocks.map((block) => [block.id, block]));
@@ -282,7 +285,25 @@ export function findUnknownPortRefs(
       if (!metadata || hasGeneratedPorts(metadata, block.type)) continue;
 
       const declared = declaredPortIds(metadata);
-      if (declared.size === 0 || declared.has(end.port)) continue;
+      if (declared.size === 0) continue;
+      if (declared.has(end.port)) {
+        const hiddenBy = hiddenPortReason(metadata, block, end.port);
+        if (hiddenBy) {
+          // #510: the port is the block's, but not with these parameter values. Flagged rather
+          // than dropped: the wire is kept, so changing the parameter back brings it back.
+          issues.push({
+            id: `hidden-port:${wire.id}:${side}`,
+            severity: "warning",
+            summary:
+              `Wire ${wire.id} ${side} lands on port "${end.port}" of ${end.block} ` +
+              `(${block.type}), which the block has only when ${hiddenBy}, so the ` +
+              "simulation does not read it",
+            blockId: end.block,
+            portId: end.port,
+          });
+        }
+        continue;
+      }
 
       issues.push({
         id: `unknown-port:${wire.id}:${side}`,
@@ -297,6 +318,24 @@ export function findUnknownPortRefs(
   }
 
   return issues.sort((left, right) => left.id.localeCompare(right.id));
+}
+
+/**
+ * When `portId` of `block` is hidden by its `visible_when` (#510), the condition in words
+ * ("clamp is signal"); otherwise null.
+ */
+function hiddenPortReason(
+  metadata: BlockMetadata,
+  block: { params?: Record<string, ParamValue> },
+  portId: string,
+): string | null {
+  const ports = metadata.ports ?? { inputs: [], outputs: [] };
+  const port = [...(ports.inputs ?? []), ...(ports.outputs ?? [])].find((p) => p.id === portId);
+  const condition = port?.visible_when;
+  if (!port || !condition || isPortVisible(port, metadata, block.params ?? {})) return null;
+  return Object.entries(condition)
+    .map(([name, allowed]) => `${name} is ${allowed.join(" or ")}`)
+    .join(" and ");
 }
 
 function declaredPortIds(metadata: BlockMetadata): Set<string> {

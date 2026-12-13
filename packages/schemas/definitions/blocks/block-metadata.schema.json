@@ -333,7 +333,7 @@
   "$defs": {
     "VisibleWhen": {
       "type": "object",
-      "description": "A condition on other parameters' values that decides whether a parameter is shown (gsim-core#186). Each key names an enum parameter of the same list; the parameter is shown when every named parameter's value is one of the listed choices.",
+      "description": "A condition on other parameters' values that decides whether a parameter is shown (gsim-core#186), or whether a port exists (omni-schematics#510). Each key names an enum parameter of the same list; the parameter is shown when every named parameter's value is one of the listed choices.",
       "minProperties": 1,
       "propertyNames": {
         "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
@@ -681,6 +681,9 @@
         "offset": {
           "type": "integer",
           "minimum": 0
+        },
+        "visible_when": {
+          "$ref": "#/$defs/VisibleWhen"
         }
       }
     },
@@ -807,6 +810,10 @@
         "domain_from": {
           "type": "string",
           "description": "Name of a parameter that selects this port's kind domain at runtime, overriding `kind.domain`. For a port whose paradigm is chosen by the user rather than fixed by the component -- a subsystem boundary port, which may carry a signal or any physical domain. Without this the declared `kind.domain` is a lie for every value but one: `hierarchy.inport` declared `signal` while its `kind` param offered five domains, so a physical boundary port drew a signal marker."
+        },
+        "visible_when": {
+          "$ref": "#/$defs/VisibleWhen",
+          "description": "When the block has this port: for every key, the named enum parameter's current value (its default when the block does not carry it) is one of the listed values, the grammar parameters use. Absent means always. A port whose condition is false is not drawn, takes no part in the block's nets, and a wire still landing on it is flagged (omni-schematics#510): `control.pid`'s clamp pins exist only while `clamp` is `signal`."
         }
       }
     },

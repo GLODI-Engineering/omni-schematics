@@ -24,6 +24,7 @@
  * height.
  */
 
+import { conditionHolds } from "../../inspector/param-visibility";
 import type { BlockMetadata, BlockPort, ParamValue, PortKindDomain } from "../../model/types";
 import { parseMatrixLiteral } from "../../netlist/matrix-literal";
 import { busTypeMembers } from "./bus-types-source";
@@ -163,9 +164,52 @@ function applyDomainFrom(ports: BlockPort[], params: Record<string, ParamValue>)
   return changed ? resolved : ports;
 }
 
+/**
+ * Drops the ports whose `visible_when` does not hold for these param values (#510).
+ *
+ * `control.pid`'s clamp pins exist only while `clamp` is `signal`: with a fixed clamp they mean
+ * nothing, and the engine does not read a wire to them. A hidden port is not drawn and is not
+ * part of any net, so a wire still landing on one shows as a wire to a port the block does not
+ * have, and `findUnknownPortRefs` says which parameter hides it.
+ *
+ * Returns the same array when nothing is hidden, for the reason `applyDomainFrom` does.
+ */
+function applyVisibleWhen(
+  ports: BlockPort[],
+  metadata: BlockMetadata,
+  params: Record<string, ParamValue>,
+): BlockPort[] {
+  if (!ports.some((port) => port.visible_when)) return ports;
+  const shown = ports.filter((port) =>
+    conditionHolds(port.visible_when, metadata.params ?? [], params),
+  );
+  return shown.length === ports.length ? ports : shown;
+}
+
+/** Whether `port` of `metadata` exists for a block carrying `params` (#510). */
+export function isPortVisible(
+  port: BlockPort,
+  metadata: BlockMetadata,
+  params: Record<string, ParamValue> = {},
+): boolean {
+  return conditionHolds(port.visible_when, metadata.params ?? [], params);
+}
+
 export function resolveBlockPorts(
   metadata: BlockMetadata,
   params: Record<string, ParamValue> = {},
+): ResolvedPorts {
+  const resolved = resolveAllPorts(metadata, params);
+  const inputs = applyVisibleWhen(resolved.inputs, metadata, params);
+  const outputs = applyVisibleWhen(resolved.outputs, metadata, params);
+  return inputs === resolved.inputs && outputs === resolved.outputs
+    ? resolved
+    : { inputs, outputs };
+}
+
+function resolveAllPorts(
+  metadata: BlockMetadata,
+  params: Record<string, ParamValue>,
 ): ResolvedPorts {
   const declared = metadata.ports;
   const variadicIn = declared?.variadic_inputs;

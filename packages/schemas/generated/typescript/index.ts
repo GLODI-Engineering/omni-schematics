@@ -394,6 +394,12 @@ export interface BlockPort {
    * may carry a signal or any physical domain.
    */
   domain_from?: string;
+  /**
+   * When the block has this port, by other enum params' values, in the grammar params use
+   * (omni-schematics#510). A port whose condition is false is not drawn and takes no part in
+   * the block's nets.
+   */
+  visible_when?: Record<string, string[]>;
 }
 
 export interface VariadicInputs {
@@ -437,6 +443,8 @@ export interface FidelityPortDef {
   label?: string;
   side?: "left" | "right" | "top" | "bottom";
   offset?: number;
+  /** When the block has this port (omni-schematics#510). */
+  visible_when?: Record<string, string[]>;
 }
 
 export interface FidelityParamDef {

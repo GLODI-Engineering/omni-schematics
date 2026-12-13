@@ -19,15 +19,16 @@ import { textsOnWires } from "./text-on-wire";
 import { findUnknownPortRefs } from "./topology";
 
 /** Problems this module owns; everything else in the panel is left alone. */
-const OWNED = /^(unknown-(port|block)|text-on-wire):/;
+const OWNED = /^(unknown-(port|block)|text-on-wire|hidden-port):/;
 
 export function portProblemsFor(
   model: { blocks: Array<{ id: string; type: string }>; wires: unknown[] },
   catalog: Record<string, BlockMetadata>,
-): Array<{ id: string; severity: "error"; message: string }> {
+): Array<{ id: string; severity: "error" | "warning"; message: string }> {
   return findUnknownPortRefs(model as never, catalog).map((issue) => ({
     id: issue.id,
-    severity: "error" as const,
+    // A wire to a hidden port (#510) is a warning: the sheet still runs, without it.
+    severity: issue.severity === "warning" ? ("warning" as const) : ("error" as const),
     message: issue.summary,
   }));
 }
