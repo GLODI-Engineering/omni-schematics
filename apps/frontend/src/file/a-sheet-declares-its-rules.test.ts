@@ -42,12 +42,12 @@ const RULES = [
   {
     name: "vload_high",
     type: "above",
-    target: "V(n_rload_p)",
+    target: "V(out)",
     max: 12,
     severity: "error",
     action: "stop",
   },
-  { name: "vload_low", type: "below", target: "V(n_rload_p)", min: -12, hold: 0.001 },
+  { name: "vload_low", type: "below", target: "V(out)", min: -12, hold: 0.001 },
 ];
 
 function sheetWith(rules: unknown): Record<string, unknown> {
@@ -95,7 +95,7 @@ describe("a sheet declares its rules", () => {
     const cards = lines.filter((line) => line.includes("kind=rule"));
     expect(cards).toHaveLength(2);
     expect(cards[0]).toMatch(/^vload_high kind=rule type=above /);
-    expect(cards[0]).toContain("target=V(n_rload_p)");
+    expect(cards[0]).toContain("target=V(out)");
     expect(cards[0]).toContain("max=12");
     expect(cards[0]).toContain("action=stop");
     expect(cards[1]).toMatch(/^vload_low kind=rule type=below /);

@@ -123,6 +123,7 @@ class Drawing:
         self.parts: dict[str, tuple[str, Point, int, str]] = {}
         self._adds: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] = {}
         self._connects: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+        self._names: list[tuple[int, str]] = []
         self._junctions = 0
         self._wires = 0
 
@@ -173,8 +174,15 @@ class Drawing:
         self.parts[part_id] = ("routing.junction", (x, y), 0, "none")
         return (part_id, "node")
 
-    def wire(self, a: End, b: End, *via: Point, kind: str = EL) -> None:
-        """A wire from ``a`` to ``b`` through ``via``; one bend is added when two ends do not line up."""
+    def wire(
+        self, a: End, b: End, *via: Point, kind: str = EL, name: str | None = None
+    ) -> None:
+        """A wire from ``a`` to ``b`` through ``via``; one bend is added when two ends do not line up.
+
+        ``name`` names the node this wire is on, as the editor's Label tool does: every wire of the
+        node carries it as ``net``, which is what the netlist calls the node, and this wire also
+        carries it as ``label``, so the name is drawn here.
+        """
         pa, pb = self.tip(a), self.tip(b)
         points = [pa, *via, pb]
         if len(points) == 2 and pa[0] != pb[0] and pa[1] != pb[1]:
@@ -190,6 +198,40 @@ class Drawing:
             inner.append([here[0], here[1]])
         self._wires += 1
         self._connects.append(((a, b), {"kind": kind, "id": f"wire{self._wires}", "waypoints": inner}))
+        if name is not None:
+            if kind == SIG:
+                raise ValueError(f"{a} -> {b}: a signal wire is not on a node, it takes no name")
+            self._names.append((len(self._connects) - 1, name))
+
+    def _name_nodes(self) -> None:
+        """Spread each ``name`` over its node: wires that share an end are on one node."""
+        node_wires = [i for i, (_, kw) in enumerate(self._connects) if kw["kind"] != SIG]
+        parent = {i: i for i in node_wires}
+
+        def root(i: int) -> int:
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+
+        first_at: dict[End, int] = {}
+        for i in node_wires:
+            for end in self._connects[i][0]:
+                if end in first_at:
+                    parent[root(i)] = root(first_at[end])
+                else:
+                    first_at[end] = i
+        named: dict[int, str] = {}
+        for i, name in self._names:
+            if named.get(root(i), name) != name:
+                raise ValueError(f"one node named both {named[root(i)]!r} and {name!r}")
+            named[root(i)] = name
+            self._connects[i][1]["label"] = name
+        if len(set(named.values())) != len(named):
+            raise ValueError(f"two nodes share a name: {sorted(named.values())}")
+        for i in node_wires:
+            if root(i) in named:
+                self._connects[i][1]["net"] = named[root(i)]
 
     def finish(self, order: list[str] | tuple[str, ...] = ()) -> None:
         """Write the parts (``order`` first, then the rest as placed), then the wires."""
@@ -206,5 +248,6 @@ class Drawing:
                 )
             else:
                 add(self.sheet, type_name, part_id, **kwargs)
+        self._name_nodes()
         for args, kwargs in self._connects:
             self.sheet.connect(*args, **kwargs)

@@ -90,7 +90,7 @@ def build() -> Schematic:
     d.part("passive.resistor", "rload", rotation=90, pin_at=("p", (x_load, middle - 80)), R=5.0)
     d.part("routing.ground", "gnd", pin_at=("gnd", (x_in, bottom + 40)))
 
-    d.wire(("vin", "p"), ("sw", "d"), (x_in, top))
+    d.wire(("vin", "p"), ("sw", "d"), (x_in, top), name="in")
     d.wire(("gate", "out"), ("gate_drive", "u"), kind=SIG)
     d.wire(("gate_drive", "p"), ("sw", "g"))
 
@@ -98,14 +98,14 @@ def build() -> Schematic:
     node = d.junction(x_node, top)
     tap = d.junction(x_node, ny + 20)
     d.wire(("sw", "s"), node)
-    d.wire(node, ("l1", "p"))
+    d.wire(node, ("l1", "p"), name="sw")
     d.wire(node, tap)
     d.wire(tap, ("dfw", "k"))
     d.wire(("gate_drive", "n"), tap, (nx, ny + 20))
 
     # The output node.
     out = d.junction(x_cap, top)
-    d.wire(("l1", "n"), out)
+    d.wire(("l1", "n"), out, name="out")
     d.wire(out, ("cout", "p"))
     d.wire(out, ("rload", "p"), (x_load, top))
 

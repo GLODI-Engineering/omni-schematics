@@ -101,11 +101,14 @@ def leg(d: Drawing, name: str, delay: float, *, x: int, top: int, node_drop: int
 
 
 def wire_leg(d: Drawing, name: str, x: int, rows: dict[str, int]) -> tuple[str, str]:
-    """The leg's own wires; returns the midpoint junction the transformer is wired to."""
+    """The leg's own wires; returns the midpoint junction the transformer is wired to.
+
+    The midpoint node is named after the leg, on the wire down its middle.
+    """
     tap = d.junction(x, rows["tap"])
     node = d.junction(x, rows["node"])
     d.wire((f"{name}_hi", "s"), tap)
-    d.wire(tap, node)
+    d.wire(tap, node, name=name)
     d.wire(node, (f"{name}_lo", "d"))
     d.wire((f"d_{name}_hi", "n"), tap)
     for side in ("hi", "lo"):
@@ -153,7 +156,7 @@ def build() -> Schematic:
 
     # The bus along the top, down into each leg.
     bus = d.junction(x_a, top)
-    d.wire(("vbus", "p"), bus, (x_bus, top))
+    d.wire(("vbus", "p"), bus, (x_bus, top), name="bus")
     d.wire(bus, ("a_hi", "d"))
     d.wire(bus, ("b_hi", "d"), (x_b, top))
 
@@ -176,11 +179,11 @@ def build() -> Schematic:
     cathodes = d.junction(x_leg2, out_rail)
     d.wire(("ds1", "k"), cathodes)
     d.wire(("ds3", "k"), cathodes)
-    d.wire(cathodes, ("lout", "p"))
+    d.wire(cathodes, ("lout", "p"), name="rect")
     out = d.junction(x_cap, out_rail)
     d.wire(("lout", "n"), out)
     d.wire(out, ("cout", "p"))
-    d.wire(out, ("rload", "p"), (x_load, out_rail))
+    d.wire(out, ("rload", "p"), (x_load, out_rail), name="out")
 
     # The ground rail, left to right, with a dot at every return.
     here = d.junction(x_bus, rail)

@@ -26,6 +26,12 @@ beforeAll(async () => {
   model = JSON.parse(
     readFileSync(join(REPO_ROOT, "examples", "buck_converter.gsim_sch"), "utf8"),
   ).model;
+  // The example names its nodes (#531). These tests are about a node nobody named, with its own
+  // case for a named one below, so the names are taken off.
+  for (const wire of model.wires) {
+    wire.net = null;
+    wire.label = null;
+  }
   const provenance = compileSchematic(engine, model).provenance as RunProvenance;
   // The run's list as the solver writes it: a voltage per node, a current per element. Upper-cased
   // here, as general-mna writes element names, so the match without case is exercised.

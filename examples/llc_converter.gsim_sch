@@ -594,8 +594,9 @@
           ]
         ],
         "pinned": false,
-        "net": null,
-        "kind": "physical-electrical"
+        "net": "bus",
+        "kind": "physical-electrical",
+        "label": "bus"
       },
       {
         "id": "wire2",
@@ -609,7 +610,7 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
+        "net": "sw",
         "kind": "physical-electrical"
       },
       {
@@ -624,7 +625,7 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
+        "net": "sw",
         "kind": "physical-electrical"
       },
       {
@@ -639,7 +640,7 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
+        "net": "sw",
         "kind": "physical-electrical"
       },
       {
@@ -654,7 +655,7 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
+        "net": "sw",
         "kind": "physical-electrical"
       },
       {
@@ -729,8 +730,9 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
-        "kind": "physical-electrical"
+        "net": "sw",
+        "kind": "physical-electrical",
+        "label": "sw"
       },
       {
         "id": "wire11",
@@ -894,7 +896,7 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
+        "net": "out",
         "kind": "physical-electrical"
       },
       {
@@ -909,7 +911,7 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
+        "net": "out",
         "kind": "physical-electrical"
       },
       {
@@ -924,7 +926,7 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
+        "net": "out",
         "kind": "physical-electrical"
       },
       {
@@ -939,7 +941,7 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
+        "net": "out",
         "kind": "physical-electrical"
       },
       {
@@ -959,8 +961,9 @@
           ]
         ],
         "pinned": false,
-        "net": null,
-        "kind": "physical-electrical"
+        "net": "out",
+        "kind": "physical-electrical",
+        "label": "out"
       },
       {
         "id": "wire26",

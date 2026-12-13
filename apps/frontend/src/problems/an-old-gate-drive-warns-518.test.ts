@@ -58,8 +58,8 @@ describe("an old sheet's sig2phys gate drive (#518)", () => {
     );
     const { netlist, notes } = compileSchematic(engine, document);
     expect(notes).toEqual([]);
-    // + on the gate, - on the switch's source node, which is the freewheel diode's cathode.
-    expect(netlist).toMatch(/^Vgate_drive n_gate_drive_p n_dfw_k Vgate_drive_u$/m);
+    // + on the gate, - on the switch's source node, which the example names `sw`.
+    expect(netlist).toMatch(/^Vgate_drive n_gate_drive_p sw Vgate_drive_u$/m);
     expect(netlist).toContain("ctrl=Vgate_drive_u");
   });
 

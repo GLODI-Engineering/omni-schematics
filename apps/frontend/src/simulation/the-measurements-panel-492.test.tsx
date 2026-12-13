@@ -58,7 +58,7 @@ describe("the Measurements panel (#492)", () => {
       [...screen.getByLabelText("m1 out signals").querySelectorAll("button")].map(
         (b) => b.textContent,
       );
-    expect(offered()).toContain("V(n_cout_p)");
+    expect(offered()).toContain("V(out)");
     expect(offered()).toContain("I(l1)");
     fireEvent.change(field, { target: { value: "I(" } });
     expect(offered().every((name) => name?.startsWith("I("))).toBe(true);
@@ -69,23 +69,23 @@ describe("the Measurements panel (#492)", () => {
 
   it("edits a row's window and type, and the text follows", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add measurement" }));
-    fireEvent.change(screen.getByLabelText("m1 out"), { target: { value: "V(n_cout_p)" } });
+    fireEvent.change(screen.getByLabelText("m1 out"), { target: { value: "V(out)" } });
     fireEvent.change(screen.getByLabelText("m1 from"), { target: { value: "4m" } });
     fireEvent.change(screen.getByLabelText("m1 to"), { target: { value: "0.005" } });
     fireEvent.change(screen.getByLabelText("m1 type"), { target: { value: "rms" } });
     expect(measurements()[0]).toEqual({
       name: "m1",
       type: "rms",
-      out: "V(n_cout_p)",
+      out: "V(out)",
       from: 0.004,
       to: 0.005,
     });
-    expect(text().value).toBe("m1 type=rms out=V(n_cout_p) from=4m to=5m");
+    expect(text().value).toBe("m1 type=rms out=V(out) from=4m to=5m");
   });
 
   it("deletes a line in the text, and its row goes", () => {
     fireEvent.change(text(), {
-      target: { value: "vo type=avg out=V(n_cout_p)\nil type=max out=I(l1)" },
+      target: { value: "vo type=avg out=V(out)\nil type=max out=I(l1)" },
     });
     expect(measurements().map((m) => m.name)).toEqual(["vo", "il"]);
     expect(rows()).toHaveLength(2);
@@ -97,10 +97,10 @@ describe("the Measurements panel (#492)", () => {
 
   it("shows gsim-core's message and column for a bad line, and keeps the valid rows", () => {
     fireEvent.change(text(), {
-      target: { value: "vo type=avg out=V(n_cout_p)\nil type=max out=I(l1)" },
+      target: { value: "vo type=avg out=V(out)\nil type=max out=I(l1)" },
     });
     fireEvent.change(text(), {
-      target: { value: "vo type=avg out=V(n_cout_p)\nil type=max out=I(nope)\nbad type=bogus" },
+      target: { value: "vo type=avg out=V(out)\nil type=max out=I(nope)\nbad type=bogus" },
     });
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toContain("Line 2, column 17");
@@ -115,7 +115,7 @@ describe("the Measurements panel (#492)", () => {
   });
 
   it("shows the last run's result in its row", () => {
-    fireEvent.change(text(), { target: { value: "vo type=avg out=V(n_cout_p)" } });
+    fireEvent.change(text(), { target: { value: "vo type=avg out=V(out)" } });
     act(() => {
       useIpcStore
         .getState()
