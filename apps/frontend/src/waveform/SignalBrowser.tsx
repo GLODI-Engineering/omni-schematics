@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useIpcStore } from "../store/ipc";
 import { useWaveformStore } from "../store/waveform";
 import { SignalRow } from "./SignalRow";
+import { groupSignals } from "./signal-groups";
 
 interface ContextMenuState {
   x: number;
@@ -33,6 +34,10 @@ export function SignalBrowser() {
   const addSignalToAxes = useWaveformStore((state) => state.addSignalToAxes);
 
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  // #531: the search and the per-group folds. A group's key is `<simId>::<kind>`.
+  const [query, setQuery] = useState("");
+  const [foldedGroups, setFoldedGroups] = useState<Record<string, boolean>>({});
+  const signalLabels = useWaveformStore((state) => state.signalLabels);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -66,6 +71,10 @@ export function SignalBrowser() {
       signals: [...names].sort((a, b) => a.localeCompare(b)),
     }));
   }, [lastManifest, signalCache]);
+
+  function toggleGroup(key: string) {
+    setFoldedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
 
   function toggleSection(simId: string) {
     setCollapsed((prev) => ({ ...prev, [simId]: !prev[simId] }));
@@ -133,11 +142,27 @@ export function SignalBrowser() {
           </select>
         </div>
       )}
+      {simGroups.length > 0 && (
+        <div className="signal-browser__search">
+          <input
+            type="search"
+            placeholder="Search signals"
+            aria-label="Search signals"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setQuery("");
+            }}
+          />
+        </div>
+      )}
       {simGroups.length === 0 && (
         <p className="signal-browser__empty">No simulation results available.</p>
       )}
       {simGroups.map(({ simId, signals }) => {
         const isCollapsed = collapsed[simId] ?? false;
+        const groups = groupSignals(signals, signalLabels.get(simId), query);
+        const shown = groups.reduce((sum, group) => sum + group.signals.length, 0);
         return (
           <section key={simId} className="signal-browser__section">
             <button
@@ -150,45 +175,69 @@ export function SignalBrowser() {
               <span className="signal-browser__sim-id" title={simId}>
                 {simId}
               </span>
-              <span className="signal-browser__count">{signals.length}</span>
+              <span className="signal-browser__count">
+                {shown === signals.length ? signals.length : `${shown} of ${signals.length}`}
+              </span>
             </button>
-            {!isCollapsed && (
-              <ul className="signal-browser__signals">
-                {signals.map((signalName) => {
-                  const signalKey = `${simId}::${signalName}`;
-                  return (
-                    <li key={signalName} className="signal-browser__signal-item">
-                      <input
-                        type="checkbox"
-                        className="signal-browser__check"
-                        checked={onTarget.has(signalKey)}
-                        disabled={targetAxesId === null}
-                        aria-label={`Plot ${signalName}`}
-                        title={
-                          targetAxesId === null
-                            ? "Create an axes first"
-                            : `Plot ${signalName} on the selected axes`
-                        }
-                        onChange={(event) =>
-                          toggleOnTarget(simId, signalName, event.target.checked)
-                        }
-                      />
-                      <SignalRow
-                        simId={simId}
-                        signalName={signalName}
-                        onContextMenu={handleContextMenu}
-                      />
-                      {/* The unit is what decides whether this signal lands
-                          on the existing y-axis or gets one of its own, so
-                          it belongs where the choice is made. */}
-                      <span className="signal-browser__quantity">
-                        {signalCache.get(signalKey)?.unit ?? ""}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
+            {!isCollapsed && shown === 0 && (
+              <p className="signal-browser__empty">No signal matches “{query.trim()}”.</p>
             )}
+            {!isCollapsed &&
+              groups.map((group) => {
+                const groupKey = `${simId}::${group.kind}`;
+                const folded = foldedGroups[groupKey] ?? false;
+                return (
+                  <div key={group.kind} className="signal-browser__group" data-group={group.kind}>
+                    <button
+                      type="button"
+                      className="signal-browser__group-header"
+                      aria-expanded={!folded}
+                      onClick={() => toggleGroup(groupKey)}
+                    >
+                      <span className="signal-browser__chevron">{folded ? "▶" : "▼"}</span>
+                      <span>{group.title}</span>
+                      <span className="signal-browser__count">{group.signals.length}</span>
+                    </button>
+                    {!folded && (
+                      <ul className="signal-browser__signals">
+                        {group.signals.map((signalName) => {
+                          const signalKey = `${simId}::${signalName}`;
+                          return (
+                            <li key={signalName} className="signal-browser__signal-item">
+                              <input
+                                type="checkbox"
+                                className="signal-browser__check"
+                                checked={onTarget.has(signalKey)}
+                                disabled={targetAxesId === null}
+                                aria-label={`Plot ${signalName}`}
+                                title={
+                                  targetAxesId === null
+                                    ? "Create an axes first"
+                                    : `Plot ${signalName} on the selected axes`
+                                }
+                                onChange={(event) =>
+                                  toggleOnTarget(simId, signalName, event.target.checked)
+                                }
+                              />
+                              <SignalRow
+                                simId={simId}
+                                signalName={signalName}
+                                onContextMenu={handleContextMenu}
+                              />
+                              {/* The unit is what decides whether this signal lands
+                                  on the existing y-axis or gets one of its own, so
+                                  it belongs where the choice is made. */}
+                              <span className="signal-browser__quantity">
+                                {signalCache.get(signalKey)?.unit ?? ""}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
           </section>
         );
       })}

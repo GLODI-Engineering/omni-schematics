@@ -149,3 +149,27 @@ describe("a differing quantity gets its own y-axis", () => {
     expect(spines.map((s) => s.side)).toEqual([3, 1]);
   });
 });
+
+describe("groups and search (#531)", () => {
+  it("shows Voltages and Currents headers, and the search narrows the list", () => {
+    seedResult();
+    render(<SignalBrowser />);
+    expect(screen.getByRole("button", { name: /Voltages/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Currents/ })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Search signals"), { target: { value: "l1" } });
+    expect(screen.queryByText("V(out)")).toBeNull();
+    expect(screen.getByText("I(L1)")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Voltages/ })).toBeNull();
+    expect(screen.getByText("1 of 2")).toBeTruthy();
+    fireEvent.keyDown(screen.getByLabelText("Search signals"), { key: "Escape" });
+    expect(screen.getByText("V(out)")).toBeTruthy();
+  });
+
+  it("folds one group without hiding the others", () => {
+    seedResult();
+    render(<SignalBrowser />);
+    fireEvent.click(screen.getByRole("button", { name: /Voltages/ }));
+    expect(screen.queryByText("V(out)")).toBeNull();
+    expect(screen.getByText("I(L1)")).toBeTruthy();
+  });
+});

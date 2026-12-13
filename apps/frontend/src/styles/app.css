@@ -4598,3 +4598,51 @@ textarea:focus-visible {
   color: var(--wave-axis-label, #334155);
   font-variant-numeric: tabular-nums;
 }
+
+/* #531: the signal list's search box and its kind groups. */
+.signal-browser__search {
+  border-bottom: 1px solid var(--wave-border);
+  background: var(--wave-surface);
+  padding: 5px 8px;
+}
+
+.signal-browser__search input {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--wave-border);
+  border-radius: 4px;
+  background: var(--wave-surface);
+  padding: 3px 6px;
+  color: var(--wave-text);
+  font-size: 0.74rem;
+}
+
+.signal-browser__group-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 3px 8px 3px 16px;
+  color: var(--wave-text-muted);
+  cursor: pointer;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.signal-browser__group-header:hover {
+  background: var(--wave-hover);
+}
+
+.signal-browser__group-header .signal-browser__count {
+  margin-left: auto;
+  letter-spacing: 0;
+}
+
+.signal-browser__group .signal-browser__signal-item {
+  padding-left: 16px;
+}
