@@ -597,7 +597,6 @@ export async function requestContainerWindow(
   if (last && last.windowKey === windowKey && last.budget >= budget) return 0;
   lastWindow.set(simId, { windowKey, budget });
 
-  const before = source.bytesFetched;
   try {
     await loadWindow(simId, names, window, budget);
   } catch (error) {
@@ -607,5 +606,7 @@ export async function requestContainerWindow(
     lastWindow.delete(simId);
     throw error;
   }
-  return source.bytesFetched - before;
+  // This read's own bytes, not the source's running total's change: a measurement can read the
+  // same file while this one is in flight (#533), and its bytes are not this window's cost.
+  return lastWindowBytes.get(simId) ?? 0;
 }

@@ -19,6 +19,13 @@ export interface Probe {
   nodes?: string[];
   /** Component refdes for an I probe. */
   block?: string;
+  /**
+   * #502: what the probe tool clicked, which is what it resolves from after every run. A V probe
+   * names its wire (two for a differential one), an I probe its part's block id. A probe placed
+   * by name, before the tools, has neither and stays a label.
+   */
+  wires?: string[];
+  blockId?: string;
 }
 
 export function vProbeLabel(node: string): string {
@@ -92,6 +99,12 @@ function probeToRecord(probe: Probe): Record<string, ParamValue> {
   if (probe.block !== undefined) {
     record.block = probe.block;
   }
+  if (probe.wires) {
+    record.wires = [...probe.wires];
+  }
+  if (probe.blockId !== undefined) {
+    record.blockId = probe.blockId;
+  }
   return record;
 }
 
@@ -120,6 +133,12 @@ function parseProbe(value: ParamValue): Probe | null {
   }
   if (typeof record.block === "string") {
     probe.block = record.block;
+  }
+  if (Array.isArray(record.wires)) {
+    probe.wires = record.wires.filter((w): w is string => typeof w === "string");
+  }
+  if (typeof record.blockId === "string") {
+    probe.blockId = record.blockId;
   }
   return probe;
 }

@@ -34,6 +34,7 @@ import {
   refusalText,
 } from "@gensim/webview-protocol";
 
+import { replotProbes } from "../canvas/probe-tool";
 import { compileSchematic, initEngine } from "../engine/engine";
 import { getWebviewInit, postToHost } from "../ipc/vscode-host";
 import { analysisOfNetlist } from "../netlist/analysis-card";
@@ -41,7 +42,7 @@ import { runCodeBlocksFor } from "../netlist/run-code-blocks";
 import { publishCompilerNotes } from "../problems/compiler-notes";
 import { publishRunEvents } from "../problems/run-events";
 import { publishRunRecords } from "../problems/run-records";
-import { plotRunContainer } from "../results/container-plot";
+import { plotRunContainer, runIdOf } from "../results/container-plot";
 import { signalLabelsFor } from "../results/signal-labels";
 import { useGraphStore, useIpcStore, useUiStore } from "../store";
 import { useFaultStore } from "../store/faults";
@@ -409,6 +410,21 @@ async function runOnHost(request: RunRequest): Promise<void> {
   // #532: after a run every node shows the name its column has, so the plot can be read
   // against the drawing.
   useUiStore.getState().setShowNetNames(true);
+  // #502: the sheet's probes plot against this run, those placed before it included. A probe
+  // that cannot plot must not take the run's own report down with it.
+  try {
+    replotProbes({
+      simId: runIdOf(result.resultPath),
+      signals: result.signals ?? [],
+      provenance: result.provenance ?? null,
+    });
+  } catch (error) {
+    reportRunLine(
+      "solver",
+      "warning",
+      `the sheet's probes could not be plotted: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 
   const bad = result.worstSeverity === "error" || result.worstSeverity === "fatal";
   // A severity with no rule event behind it is the engine's own record (#390) -- a

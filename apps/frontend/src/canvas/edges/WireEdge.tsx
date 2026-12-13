@@ -174,7 +174,7 @@ export function WireEdge({
           // the matching mouseup/click fired, blurring it shut immediately).
           // Still swallow the wire-branch behavior below, which only makes
           // sense in Wire mode anyway.
-          if (canvasTool === "label") {
+          if (canvasTool === "label" || canvasTool === "probe-v" || canvasTool === "probe-i") {
             event.stopPropagation();
             return;
           }
@@ -185,7 +185,23 @@ export function WireEdge({
           );
         }}
         onClick={(event) => {
-          if (!wire || canvasTool !== "label") return;
+          if (!wire) return;
+          // #502: with the Voltage probe armed, a click plots this wire's node.
+          if (canvasTool === "probe-v") {
+            event.stopPropagation();
+            window.dispatchEvent(
+              new CustomEvent("gensim:probe-wire", {
+                detail: {
+                  wireId: wire.id,
+                  clientX: event.clientX,
+                  clientY: event.clientY,
+                  alt: event.altKey,
+                },
+              }),
+            );
+            return;
+          }
+          if (canvasTool !== "label") return;
           openNameEditor(event);
         }}
         onDoubleClick={openNameEditor}
@@ -278,8 +294,12 @@ export function WireEdge({
             // and normally always intercept mousedown (segment-drag works
             // regardless of tool) — but that means a click anywhere on a
             // wire in Label mode never reaches the hit-path's label-editor
-            // handler below. Let clicks pass through in Label mode instead.
-            pointerEvents: canvasTool === "label" ? "none" : "all",
+            // handler below. Let clicks pass through in Label mode instead,
+            // and with the probe tools, whose click is the wire's (#502).
+            pointerEvents:
+              canvasTool === "label" || canvasTool === "probe-v" || canvasTool === "probe-i"
+                ? "none"
+                : "all",
           }}
           onDoubleClick={openNameEditor}
           onMouseDown={(event) => {

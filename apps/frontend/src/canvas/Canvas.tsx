@@ -57,6 +57,7 @@ import { SYMBOL_SCALE, getMetadataPortCenters } from "./nodes/port-hit-test";
 import { resolveBlockBbox, resolveBlockPorts } from "./nodes/resolve-ports";
 import { isScriptedBlockType, openBlockSource } from "./open-block-source";
 import { canConnect } from "./port-compat";
+import { probeBlock, probeWire, resetProbeGesture } from "./probe-tool";
 import { readProbes, removeProbe } from "./probes";
 import { type RouterComponent, getObstacles } from "./router/obstacles";
 import { type Direction, routeOrtho, simplifyPts } from "./router/ortho-route";
@@ -688,6 +689,30 @@ function CanvasSurface() {
     return () => window.removeEventListener("gensim:wire-body-click", handleWireBodyClick);
   }, []);
 
+  // #502: a click on a wire with the Voltage probe armed, from WireEdge, which has no flow
+  // coordinates of its own.
+  useEffect(() => {
+    const handleProbeWire = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ wireId: string; clientX: number; clientY: number; alt: boolean }>
+      ).detail;
+      const rect = canvasRef.current?.getBoundingClientRect();
+      if (!detail || !rect) return;
+      const ui = useUiStore.getState();
+      const at = screenToModelCoords(
+        detail.clientX,
+        detail.clientY,
+        rect,
+        ui.pan,
+        ui.zoom,
+        activeModelFromStore().grid,
+      );
+      probeWire(detail.wireId, at, detail.alt);
+    };
+    window.addEventListener("gensim:probe-wire", handleProbeWire);
+    return () => window.removeEventListener("gensim:probe-wire", handleProbeWire);
+  }, []);
+
   useEffect(() => {
     const handleSegmentDragStart = (event: Event) => {
       const detail = (event as CustomEvent<{ wireId: string; segIdx: number; axis: "h" | "v" }>)
@@ -774,7 +799,15 @@ function CanvasSurface() {
         return;
       }
       if (event.key !== "Escape") return;
-      if (!wireDrawRef.current && useUiStore.getState().canvasTool !== "wire") return;
+      const tool = useUiStore.getState().canvasTool;
+      // #502: a probe tool stays armed click after click, until Esc.
+      if (tool === "probe-v" || tool === "probe-i") {
+        event.preventDefault();
+        resetProbeGesture();
+        useUiStore.getState().setCanvasTool("select");
+        return;
+      }
+      if (!wireDrawRef.current && tool !== "wire") return;
       event.preventDefault();
       setWireDraw(null);
       useUiStore.getState().setCanvasTool("select");
@@ -1047,6 +1080,23 @@ function CanvasSurface() {
 
   const onNodeClick = (event: React.MouseEvent, node: { id: string }) => {
     setContextMenu(null);
+    // #502: with the Current probe armed, a click on a part plots its current.
+    if (canvasTool === "probe-i") {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const ui = useUiStore.getState();
+      const at = screenToModelCoords(
+        event.clientX,
+        event.clientY,
+        rect,
+        ui.pan,
+        ui.zoom,
+        activeModelFromStore().grid,
+      );
+      probeBlock(node.id, at);
+      return;
+    }
+    if (canvasTool === "probe-v") return;
     // React Flow's own multi-selection key -- Control, or Command on a Mac -- has already
     // toggled the node by the time the click arrives (on mousedown), and `onSelectionChange`
     // has carried that into the store. Toggling again here undid it, and React Flow then

@@ -30,6 +30,9 @@ async function measure(page: Parameters<typeof test>[0] extends never ? never : 
   return (await page.evaluate(() => {
     const out: Geometry[] = [];
     for (const btn of document.querySelectorAll(".schematic-toolbar__component")) {
+      // Behind the overflow menu at this width (#502 put the probe tools first): it draws when
+      // the row has room for it, and measures nothing while hidden.
+      if (btn.hasAttribute("data-overflowed")) continue;
       const preview = btn.querySelector(".schematic-toolbar__component-preview");
       const symbol = btn.querySelector(".block-symbol");
       const label = btn.getAttribute("aria-label") ?? "?";

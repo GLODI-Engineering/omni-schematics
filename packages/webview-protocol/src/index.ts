@@ -88,6 +88,28 @@ export interface BuildRoot {
 // webview -> extension host
 // ---------------------------------------------------------------------------
 
+/**
+ * One trace a probe asks for (#502): a signal of the run by its engine name, or the difference of
+ * two, which the viewer computes from their samples.
+ */
+export interface PlotSignalSpec {
+  /** The engine's name, as the run's signal list spells it: `V(n_cout_p)`, `I(l1)`. */
+  name: string;
+  /** For a differential probe, the two signals whose difference this is: `name` is a-b. */
+  difference?: [string, string];
+}
+
+/** #502: plot these signals of run `simId` on the viewer's selected axes. */
+export interface PlotSignalsRequest {
+  simId: string;
+  signals: PlotSignalSpec[];
+  /**
+   * Leave out a signal already on any axes. Set when a run replots the sheet's remembered probes,
+   * so each run does not stack another copy of every probe's trace.
+   */
+  onlyIfAbsent?: boolean;
+}
+
 export type HostBoundMessage =
   /** The webview finished mounting and is ready to receive host messages. */
   | { type: "gsim/ready"; role: WebviewRole }
@@ -274,6 +296,11 @@ export type HostBoundMessage =
   | { type: "gsim/readSamples"; requestId: string; request: SamplesReadRequest }
   /** Open the waveform panel. */
   | { type: "gsim/showWaveforms" }
+  /**
+   * #502: a probe on the sheet asks the viewer to plot some of a run's signals, on its selected
+   * axes. The host forwards it to the viewer, opening one first if there is none.
+   */
+  | { type: "gsim/plotSignals"; request: PlotSignalsRequest }
   | { type: "gsim/log"; level: "info" | "warn" | "error"; message: string }
   /**
    * The webview was handed a document it could not read.
@@ -758,6 +785,8 @@ export type WebviewBoundMessage =
   | { type: "gsim/forwardedChord"; chord: string }
   /** Waveform panel should show the results of this sim id. */
   | { type: "gsim/showSimulation"; simId: string }
+  /** #502: a probe's request, forwarded to the viewer. */
+  | { type: "gsim/plotSignals"; request: PlotSignalsRequest }
   /**
    * The answer to a `gsim/runSimulation` (#159), which always arrives.
    *
