@@ -29,7 +29,19 @@ export function isParamVisible(
   params: readonly CatalogParam[],
   values: Readonly<Record<string, ParamValue | undefined>>,
 ): boolean {
-  const condition = param.visible_when;
+  return conditionHolds(param.visible_when, params, values);
+}
+
+/**
+ * Whether a `visible_when` condition holds for a block carrying `values`: for every key, the
+ * named parameter's value (its default when the block does not carry it) is one of the listed
+ * ones. Absent holds. Shared by parameters and, since #510, ports.
+ */
+export function conditionHolds(
+  condition: Readonly<Record<string, readonly string[]>> | undefined,
+  params: readonly CatalogParam[],
+  values: Readonly<Record<string, ParamValue | undefined>>,
+): boolean {
   if (!condition) return true;
   for (const [name, allowed] of Object.entries(condition)) {
     const controller = params.find((candidate) => candidate.name === name);
