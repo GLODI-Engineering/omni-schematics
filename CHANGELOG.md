@@ -6,7 +6,9 @@
 
 ### The engine and the solver
 
-The engine in this package is gsim-core 0.20.0 plus one catalogue change, the PID clamp pins below. It was built from
+The engine in this package is
+[gsim-core 0.20.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.20.0)
+plus one catalogue change, the PID clamp pins below. It was built from
 [gsim-core master at 300927e](https://github.com/GLODI-Engineering/gsim-core/commit/300927e2874d8e8a1a7a1b97b34274c490c305a8),
 the merge of gsim-core#297. The solver it was tested with is
 [general-simulator 0.19.0](https://github.com/GLODI-Engineering/general-simulator/releases/tag/v0.19.0).
