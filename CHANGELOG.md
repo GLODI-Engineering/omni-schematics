@@ -1,5 +1,55 @@
 # Changelog
 
+## 2026-12-13 — Omni Schematics (0.20.0)
+
+**Probe a wire or a part and its trace lands on the axes you chose, nodes are named from the drawing, and the waveform viewer has a real plot toolbar.**
+
+### The engine and the solver
+
+The engine in this package is still
+[gsim-core 0.20.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.20.0).
+The solver it was tested with is
+[general-simulator 0.19.0](https://github.com/GLODI-Engineering/general-simulator/releases/tag/v0.19.0).
+
+### Drawing
+
+- **Voltage and Current probe tools** on the toolbar (#502).
+  - With the V probe, click a wire and its node voltage is plotted at once, on the waveform viewer's selected axes. Alt+click two wires to plot the difference $V(a)-V(b)$.
+  - With the I probe, click a part and its current is plotted.
+  - A tool stays armed until Esc. When a probe cannot plot (ground, a signal wire, a part with no current), it says why.
+  - Probes are kept in the sheet. A probe placed before any run plots when the run finishes.
+- **Every node is named from the drawing**, for example `V(R1.p)` or the name you gave it, and plotted under that name (#532).
+  - The **Net names** toggle shows the names on the sheet.
+  - A text note that only looks like a node's name is flagged, with how to name the node.
+- **The shipped examples are drawn like the textbook figures** (#536). A sheet drawn by mouse folds the same way: wires take the routes a person would draw.
+
+### Running
+
+- **Inside VS Code the editor uses the window's own panels** (#526).
+  - The run log is in the "Omni Schematics" Output channel, and findings are in VS Code's Problems panel.
+  - The editor no longer draws a bottom panel of its own, so the canvas gets the height.
+  - F7 and Ctrl+\` open the window's panel and the channel.
+
+### Waveforms
+
+- **A plot toolbar on every figure** (#528).
+  - Buttons: Home (the whole run, autoscaled), Back and Forward through your views, Pan or Zoom box, zoom in and out, fit time, fit value, cursors A and B, sample markers, grid, link time, and Export.
+  - Each button has a keyboard key, shown in its tooltip. Double-click is Home, and middle-drag pans in any mode.
+  - The cursors can be dragged, and the measurement strip gives Δt, 1/Δt and ΔV between them.
+  - Zooming out never strands you: Home is one click away, and zoom in works from the full run.
+- **Right-click a figure to export it** (#535).
+  - PNG at 1x, 2x or 3x, SVG (with real traces), PDF, or a copy to the clipboard, on a white or dark background.
+  - The data as CSV, over the visible window or the full run.
+  - Inside VS Code the file is saved through the save dialog, next to the sheet, as `<sheet>-<figure>`.
+- **Measurements follow the visible window by default**, computed from the exact samples rather than the drawn ones, and the strip names its span (#533).
+- **The viewer opens as a tab in the schematic's own editor group** (#529).
+
+### Packaging
+
+- The packaged-extension CI check has a time limit and records where a hang happened (#547).
+
+Distributed as a `.vsix` on the GitHub release; not published to the VS Code Marketplace.
+
 ## 2026-12-12 — Omni Schematics (0.19.0)
 
 **A switch gate is a real pin, a run tells you what it is doing, and a refused run tells you how to fix it.**
