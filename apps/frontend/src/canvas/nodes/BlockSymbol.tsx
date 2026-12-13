@@ -210,6 +210,13 @@ const LABEL_GAP = 8;
 const PORT_CLEARANCE = 26;
 
 /**
+ * And more again when a port on that face draws its name at the tip: the 10px
+ * port label sits beside the stub's end, where a name above or below the box
+ * otherwise lands on it (#561).
+ */
+const PIN_LABEL_CLEARANCE = 14;
+
+/**
  * Where a label beside the part sits, as a fraction of the box height.
  * Below the centre line, clear of a gate or base lead leaving at mid-height.
  */
@@ -339,6 +346,9 @@ function symbolInkHeight(
  *
  * `inkHeight`, when given, is the height of the artwork rather than of the
  * box, and top/bottom labels hug that instead of the outline.
+ *
+ * `pinLabelled` means a port on `side` also draws its name at its tip (a
+ * PID's `hi`), which a crowded label has to clear as well as the stub (#561).
  */
 export function labelAnchorFor(
   side: PortSide,
@@ -347,8 +357,10 @@ export function labelAnchorFor(
   height: number,
   crowded: boolean,
   inkHeight: number = height,
+  pinLabelled = false,
 ): LabelAnchor {
-  const gap = LABEL_GAP + (crowded ? PORT_CLEARANCE : 0);
+  const gap =
+    LABEL_GAP + (crowded ? PORT_CLEARANCE : 0) + (crowded && pinLabelled ? PIN_LABEL_CLEARANCE : 0);
   // Ink is centred on the box, so the slack is split evenly top and bottom.
   const inset = Math.max(0, (height - inkHeight) / 2);
   switch (side) {
@@ -589,6 +601,16 @@ export function BlockSymbol({
   const occupiedSides = new Set<PortSide>(ports.map((port) => port.rotatedSide as PortSide));
   const labelSide = pickLabelSide(occupiedSides);
   const crowded = occupiedSides.has(labelSide);
+  // #561: a port on that face that draws its own name has to be cleared too.
+  const pinLabelled =
+    crowded &&
+    ports.some((port) => {
+      if (port.rotatedSide !== labelSide) return false;
+      const declared = resolvedPorts.inputs
+        .concat(resolvedPorts.outputs)
+        .find((candidate) => candidate.id === port.id);
+      return !!declared?.label && shouldShowPortLabel(declared.kind, signalPortCount);
+    });
   const [valueSide, valueRow] = pickValuePlacement(
     labelSide,
     occupiedSides,
@@ -639,7 +661,15 @@ export function BlockSymbol({
       </g>
       {showLabels && topLabel ? (
         <text
-          {...labelAnchorFor(labelSide, 0, scaledWidth, scaledHeight, crowded, inkHeight)}
+          {...labelAnchorFor(
+            labelSide,
+            0,
+            scaledWidth,
+            scaledHeight,
+            crowded,
+            inkHeight,
+            pinLabelled,
+          )}
           fontSize={14}
           fontWeight={700}
           fill="#0f172a"
@@ -649,7 +679,15 @@ export function BlockSymbol({
       ) : null}
       {showLabels && valueLabel ? (
         <text
-          {...labelAnchorFor(valueSide, valueRow, scaledWidth, scaledHeight, crowded, inkHeight)}
+          {...labelAnchorFor(
+            valueSide,
+            valueRow,
+            scaledWidth,
+            scaledHeight,
+            crowded,
+            inkHeight,
+            pinLabelled,
+          )}
           fontSize={13}
           fontWeight={500}
           fill="#1f2937"
