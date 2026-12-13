@@ -23,6 +23,7 @@ import { forwardEditorProblems } from "../problems/forward-to-host";
 import { revealBlock } from "../problems/reveal-block";
 import { locateSignalOnSheet } from "../results/locate-on-sheet";
 import { ErrorBoundary } from "../shell/ErrorBoundary";
+import { type QuickMeasure, addQuickMeasurement } from "../simulation/quick-measure";
 import { useGraphStore, useIpcStore, useLibraryStore, useUiStore } from "../store";
 import { useFaultStore } from "../store/faults";
 import { mergeUserSymbols } from "../symbol-editor/save";
@@ -122,6 +123,14 @@ function boot(): void {
     // run clears the previous run's marks.
     if (message.type === "gsim/codeBlockFaults") {
       useFaultStore.getState().setFaults(message.blocks);
+    }
+    // #503: a trace's Measure choice in the viewer, added to this sheet's measurements.
+    if (message.type === "gsim/addMeasurement") {
+      addQuickMeasurement(message.choice as QuickMeasure["id"], message.signalName, {
+        ...(message.from === undefined ? {} : { from: message.from }),
+        ...(message.to === undefined ? {} : { to: message.to }),
+      });
+      return;
     }
     // #531: a signal clicked in the viewer, shown here.
     if (message.type === "gsim/locateSignal") {

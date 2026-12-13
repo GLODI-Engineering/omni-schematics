@@ -9,6 +9,7 @@ import { useWaveformStore } from "../store/waveform";
 import { ExportDialog, type ExportSubject } from "./ExportDialog";
 import { copyFigure, exportCsv, exportFigure } from "./export-actions";
 import { figureExportSubject } from "./export-subjects";
+import { MEASURE_CHOICES, requestMeasure, zoomedWindow } from "./measure-request";
 
 export interface PlotExportMenuProps {
   figureId: string;
@@ -32,6 +33,11 @@ export function PlotExportMenu({
   const [dialog, setDialog] = useState<ExportSubject | null>(null);
   const clearAxes = useWaveformStore((s) => s.clearAxes);
   const deleteAxes = useWaveformStore((s) => s.deleteAxes);
+  // #503: the traces of the axes right-clicked, each measurable over the window on screen.
+  const axes = useWaveformStore((s) => (axesId ? s.axes.get(axesId) : undefined));
+  const traces = axes?.signals.slice(0, 4) ?? [];
+  const signalCache = useWaveformStore((s) => s.signalCache);
+  const window = zoomedWindow(axes, signalCache);
 
   useEffect(() => {
     if (dialog) return;
@@ -138,6 +144,30 @@ export function PlotExportMenu({
         const element = document.querySelector(".figure-manager .figure-grid");
         if (element) setDialog(figureExportSubject(figureId, element));
       })}
+      {traces.length > 0 ? <hr className="plot-menu__sep" /> : null}
+      {traces.map((trace) => (
+        <div
+          key={`${trace.simId}::${trace.signalName}`}
+          className="plot-menu__group plot-menu__group--stack"
+          role="presentation"
+        >
+          Measure {trace.signalName}
+          <span className="plot-menu__inline plot-menu__inline--wrap">
+            {MEASURE_CHOICES.map((choice) => (
+              <button
+                key={choice.id}
+                type="button"
+                role="menuitem"
+                className="plot-menu__chip"
+                aria-label={`Measure ${choice.label} of ${trace.signalName}`}
+                onClick={act(() => requestMeasure(choice.id, trace.signalName, window))}
+              >
+                {choice.label}
+              </button>
+            ))}
+          </span>
+        </div>
+      ))}
       {axesId ? (
         <>
           <hr className="plot-menu__sep" />

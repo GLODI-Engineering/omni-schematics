@@ -325,6 +325,14 @@ export type HostBoundMessage =
    * forwards it to that schematic's editor, bringing its tab forward without taking the focus.
    */
   | { type: "gsim/locateSignal"; signalName: string }
+  /**
+   * #503: the viewer asks to measure one of the run's signals (a right-clicked trace or signal
+   * row). The host forwards it to the editor of the sheet that ran, which adds the row to the
+   * sheet's measurements and opens the panel on it. `choice` is one of the Measure menu's ids
+   * (`rms`, `avg`, `min`, `max`, `pp`, `thd`, `four`, `more`); `from`/`to` the trace's visible
+   * window, in seconds, when it was zoomed.
+   */
+  | { type: "gsim/addMeasurement"; signalName: string; choice: string; from?: number; to?: number }
   | { type: "gsim/log"; level: "info" | "warn" | "error"; message: string }
   /**
    * The webview was handed a document it could not read.
@@ -813,6 +821,8 @@ export type WebviewBoundMessage =
   | { type: "gsim/plotSignals"; request: PlotSignalsRequest }
   /** #531: the viewer's request, forwarded to the editor of the sheet that ran. */
   | { type: "gsim/locateSignal"; signalName: string }
+  /** #503: the viewer's Measure request, forwarded to the editor of the sheet that ran. */
+  | { type: "gsim/addMeasurement"; signalName: string; choice: string; from?: number; to?: number }
   /** #555: a finding followed from VS Code's Problems panel: select its block and frame it. */
   | { type: "gsim/revealBlock"; blockId: string }
   /** #535: where an export was saved, or why not; `path` null when the user cancelled. */

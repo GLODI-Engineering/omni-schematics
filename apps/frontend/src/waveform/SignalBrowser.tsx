@@ -17,6 +17,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useIpcStore } from "../store/ipc";
 import { useWaveformStore } from "../store/waveform";
+import { MeasureMenuItems } from "./MeasureMenuItems";
 import { SignalRow } from "./SignalRow";
 import { requestLocate } from "./locate-request";
 import { groupSignals } from "./signal-groups";
@@ -261,6 +262,11 @@ export function SignalBrowser() {
           >
             Show on schematic
           </button>
+          <hr className="signal-browser__context-menu-separator" />
+          <MeasureMenuItems
+            signalName={contextMenu.signalName}
+            onDone={() => setContextMenu(null)}
+          />
           <hr className="signal-browser__context-menu-separator" />
           {axesEntries.length === 0 && (
             <span className="signal-browser__context-menu-empty">No axes available</span>

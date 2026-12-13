@@ -933,6 +933,51 @@ suite("Omni Schematics — VS Code integration", () => {
     });
 
     /**
+     * #503: a signal right-clicked in the viewer and measured lands in the sheet that ran: a row
+     * reading that signal, and the Simulation dialog open on it, with no name typed.
+     */
+    test("a signal measured from the viewer is added to the sheet's measurements (#503)", async () => {
+      await api.probe("schematic", "run", { tEnd: 1e-4, tStep: 1e-7 }, 120_000);
+      await vscode.commands.executeCommand("omniSchematics.showWaveforms");
+      await api.waitForWebview("waveform");
+      const ready = Date.now() + 20_000;
+      let measured = false;
+      while (!measured && Date.now() < ready) {
+        try {
+          measured = await api.probe<boolean>("waveform", "measureSignalRow", {
+            signal: "I(l1)",
+            choice: "rms",
+          });
+        } catch {
+          await sleep(200);
+        }
+      }
+      assert.ok(measured, "the list offered I(l1) with a Measure menu");
+      type Seen = {
+        entries: { name: string; type: string; out?: string }[];
+        dialog: { tab: string; flag: { measurement: string } | null } | null;
+      };
+      const deadline = Date.now() + 10_000;
+      let seen = await api.probe<Seen>("schematic", "measurements", {});
+      while (!seen.entries.some((entry) => entry.out === "I(l1)") && Date.now() < deadline) {
+        await sleep(100);
+        seen = await api.probe<Seen>("schematic", "measurements", {});
+      }
+      assert.deepEqual(api.measureRequests().at(-1), { signalName: "I(l1)", choice: "rms" });
+      const row = seen.entries.find((entry) => entry.out === "I(l1)");
+      assert.deepEqual(row && { name: row.name, type: row.type }, {
+        name: "rms_i_l1",
+        type: "rms",
+      });
+      assert.equal(seen.dialog?.tab, "measurements", JSON.stringify(seen.dialog));
+      assert.equal(seen.dialog?.flag?.measurement, "rms_i_l1");
+      // Put back, so later tests start from the sheet as it was; the viewer goes back in front.
+      await api.probe("schematic", "measurements", { remove: "rms_i_l1" });
+      await vscode.commands.executeCommand("omniSchematics.showWaveforms");
+      await api.waitForWebview("waveform");
+    });
+
+    /**
      * #535: a figure exported from the viewer's right-click menu is saved by the host beside the
      * sheet, named `<sheet>-<figure>`, since a webview cannot download.
      */

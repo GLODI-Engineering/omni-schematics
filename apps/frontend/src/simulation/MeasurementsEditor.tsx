@@ -329,7 +329,10 @@ function MeasurementRow({ entry, signals, nets, result, onChange, onDelete }: Ro
     entry.out !== "" &&
     !signals.includes(entry.out);
   // #539: the measurement a refused run named, drawn flagged until the dialog closes.
-  const flagged = useUiStore((state) => state.simulationDialog?.flag?.measurement === entry.name);
+  const flag = useUiStore((state) =>
+    state.simulationDialog?.flag?.measurement === entry.name ? state.simulationDialog.flag : null,
+  );
+  const flagged = flag !== null;
   // #538: the one-click repair of a reference the sheet no longer produces.
   const fix =
     signalMissing && signals !== null
@@ -338,10 +341,17 @@ function MeasurementRow({ entry, signals, nets, result, onChange, onDelete }: Ro
 
   return (
     <tr
-      className={`measurements-row${flagged ? " measurements-row--flagged" : ""}`}
+      className={`measurements-row${
+        flag?.added ? " measurements-row--added" : flagged ? " measurements-row--flagged" : ""
+      }`}
       data-measurement={entry.name}
       ref={(row) => {
-        if (flagged && row) row.scrollIntoView?.({ block: "nearest" });
+        if (!flagged || !row) return;
+        row.scrollIntoView?.({ block: "nearest" });
+        // #503: a row added from the drawing puts the cursor where only the user can answer.
+        if (flag?.added && flag.field && !row.contains(globalThis.document.activeElement)) {
+          row.querySelector<HTMLElement>(`[aria-label="${entry.name} ${flag.field}"]`)?.focus();
+        }
       }}
     >
       <td>

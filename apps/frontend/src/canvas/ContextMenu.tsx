@@ -1,9 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
-/** One plain entry of the block menu: a label and what choosing it does (#496). */
+/**
+ * One entry of the block menu: a label and what choosing it does (#496). An entry with
+ * `children` opens them as a submenu instead (#503's Measure). A `disabled` entry is shown, with
+ * its `title` saying why, rather than left out, so the menu explains what it cannot do.
+ */
 export interface ContextMenuItem {
   label: string;
-  onSelect: () => void;
+  onSelect?: () => void;
+  children?: ContextMenuItem[];
+  disabled?: boolean;
+  title?: string;
 }
 
 export interface ContextMenuProps {
@@ -34,6 +42,7 @@ export function ContextMenu({
 }: ContextMenuProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [submenuOpen, setSubmenuOpen] = useState(false);
+  const [openChild, setOpenChild] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -67,44 +76,116 @@ export function ContextMenu({
     return null;
   }
 
-  return (
+  // #503: in the page's own coordinates, kept inside the window. Drawn inside the canvas, a
+  // transformed ancestor made `fixed` relative to it, and the menu opened tens of pixels away
+  // from the click; near the right edge it was cut off.
+  const viewportWidth = globalThis.innerWidth || 1200;
+  const viewportHeight = globalThis.innerHeight || 800;
+  const left = Math.max(4, Math.min(x, viewportWidth - MENU_WIDTH - 8));
+  const top = Math.max(4, Math.min(y, viewportHeight - 40 * (items.length + 1) - 8));
+  // A submenu opens to the left when there is no room for it on the right.
+  const sideways = left + MENU_WIDTH + SUBMENU_WIDTH + 12 > viewportWidth ? "left" : "right";
+
+  return createPortal(
     <div
       ref={ref}
       style={{
         position: "fixed",
-        left: x,
-        top: y,
+        left,
+        top,
         zIndex: 1000,
         background: "var(--panel-bg, #1e1e1e)",
         border: "1px solid rgba(255,255,255,0.1)",
         borderRadius: 6,
         padding: 6,
-        minWidth: 180,
+        minWidth: MENU_WIDTH,
         color: "var(--text, #fff)",
       }}
       role="menu"
       aria-label="Context menu"
       onMouseLeave={() => {
         setSubmenuOpen(false);
+        setOpenChild(null);
       }}
     >
-      {items.map((item) => (
-        <button
-          key={item.label}
-          type="button"
-          role="menuitem"
-          style={ITEM_STYLE}
-          onMouseEnter={() => {
-            setSubmenuOpen(false);
-          }}
-          onClick={() => {
-            onClose();
-            item.onSelect();
-          }}
-        >
-          {item.label}
-        </button>
-      ))}
+      {items.map((item) =>
+        item.children ? (
+          <div key={item.label} style={{ position: "relative" }}>
+            <button
+              type="button"
+              role="menuitem"
+              aria-haspopup="menu"
+              aria-expanded={openChild === item.label}
+              disabled={item.disabled}
+              title={item.title}
+              style={{ ...SUBMENU_STYLE, opacity: item.disabled ? 0.55 : 1 }}
+              onMouseEnter={() => {
+                setSubmenuOpen(false);
+                setOpenChild(item.label);
+              }}
+              onClick={() => setOpenChild((open) => (open === item.label ? null : item.label))}
+            >
+              <span>{item.label}</span>
+              <span aria-hidden>{"▶"}</span>
+            </button>
+            {openChild === item.label ? (
+              <div
+                style={{
+                  ...PANEL_STYLE,
+                  top: -6,
+                  ...(sideways === "left"
+                    ? { right: "100%", marginRight: 6 }
+                    : { left: "100%", marginLeft: 6 }),
+                }}
+                role="menu"
+                aria-label={item.label}
+              >
+                {item.children.map((child) => (
+                  <button
+                    key={child.label}
+                    type="button"
+                    role="menuitem"
+                    disabled={child.disabled}
+                    title={child.title}
+                    style={{
+                      ...ITEM_STYLE,
+                      opacity: child.disabled ? 0.65 : 1,
+                      cursor: child.disabled ? "default" : "pointer",
+                    }}
+                    onClick={() => {
+                      if (child.disabled) return;
+                      onClose();
+                      child.onSelect?.();
+                    }}
+                  >
+                    {child.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <button
+            key={item.label}
+            type="button"
+            role="menuitem"
+            disabled={item.disabled}
+            title={item.title}
+            style={{ ...ITEM_STYLE, opacity: item.disabled ? 0.55 : 1 }}
+            onMouseEnter={() => {
+              setSubmenuOpen(false);
+              setOpenChild(null);
+            }}
+            onClick={() => {
+              if (item.disabled) return;
+              onClose();
+              item.onSelect?.();
+            }}
+          >
+            {item.label}
+          </button>
+        ),
+      )}
 
       {fidelity ? (
         <button
@@ -127,6 +208,7 @@ export function ContextMenu({
           }}
           onMouseEnter={() => {
             setSubmenuOpen(true);
+            setOpenChild(null);
           }}
           onClick={() => {
             setSubmenuOpen((value) => !value);
@@ -141,9 +223,10 @@ export function ContextMenu({
         <div
           style={{
             position: "absolute",
-            left: "100%",
+            ...(sideways === "left"
+              ? { right: "100%", marginRight: 6 }
+              : { left: "100%", marginLeft: 6 }),
             top: 6,
-            marginLeft: 6,
             background: "var(--panel-bg, #1e1e1e)",
             border: "1px solid rgba(255,255,255,0.1)",
             borderRadius: 6,
@@ -182,7 +265,8 @@ export function ContextMenu({
           ))}
         </div>
       ) : null}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -199,3 +283,23 @@ const ITEM_STYLE = {
 } as const;
 
 export default ContextMenu;
+
+const SUBMENU_STYLE = {
+  ...ITEM_STYLE,
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: 12,
+} as const;
+
+const MENU_WIDTH = 180;
+const SUBMENU_WIDTH = 160;
+
+const PANEL_STYLE = {
+  position: "absolute",
+  background: "var(--panel-bg, #1e1e1e)",
+  border: "1px solid rgba(255,255,255,0.1)",
+  borderRadius: 6,
+  padding: 6,
+  minWidth: SUBMENU_WIDTH,
+} as const;

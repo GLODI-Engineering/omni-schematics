@@ -59,6 +59,8 @@ export interface GsimTestApi {
 
   /** Every signal the viewer asked to show on a sheet, as forwarded (#531). */
   locatedSignals(): string[];
+  /** #503: the viewer's Measure requests the host forwarded. */
+  measureRequests(): { signalName: string; choice: string }[];
 
   /**
    * Follow a finding's link as the extension's `UriHandler` does when VS Code opens it (#555).
@@ -181,6 +183,7 @@ export function createTestApi(host: GsimHost, schematics: SchematicEditorProvide
     savedExports: () => [...host.savedExports],
 
     locatedSignals: () => [...host.locatedSignals],
+    measureRequests: () => [...host.measureRequests],
 
     followRevealLink: (link) => followRevealLink(schematics, vscode.Uri.parse(link, true)),
 
