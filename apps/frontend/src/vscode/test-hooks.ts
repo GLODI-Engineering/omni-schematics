@@ -22,6 +22,7 @@ import {
 import {
   containerBytesFetched,
   containerLastWindowBytes,
+  exactSamples,
   requestContainerWindow,
 } from "../results/container-plot";
 import { type RunOutputLine, reportRunOutput } from "../shell/run-output";
@@ -251,6 +252,59 @@ const PROBES: Record<string, Probe> = {
       totalAfter: containerBytesFetched(simId),
       report: waveformReport(),
     };
+  },
+
+  /**
+   * #533: plot one signal, zoom its axes to `[from, to]`, and read back what the measurement strip
+   * says once it has settled: the span it names and the RMS it shows. `reference` is the RMS over
+   * the same span from a read of the whole run, filtered by time here, so it does not share the
+   * window read the strip makes.
+   */
+  stripAfterZoom: async (args: Record<string, unknown>) => {
+    const name = String(args.signal ?? "");
+    const from = Number(args.from);
+    const to = Number(args.to);
+    const store = useWaveformStore.getState();
+    const simId = store.currentSimId ?? "";
+    const axesId = [...store.axes.keys()][0];
+    if (!axesId) throw new Error("no axes");
+    store.resetAxesSignals(axesId, [{ simId, signalName: name }]);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    useWaveformStore.getState().setAxesZoom(axesId, from, to);
+
+    const whole = await exactSamples(simId, [name], null);
+    const values = whole?.columns.get(name);
+    if (!whole || !values) throw new Error(`no container read for ${name}`);
+    let sum = 0;
+    let n = 0;
+    whole.time.forEach((t, index) => {
+      if (t < from || t > to) return;
+      const value = values[index] as number;
+      sum += value * value;
+      n += 1;
+    });
+    const reference = Math.sqrt(sum / n);
+
+    const strip = () => {
+      const table = document.querySelector(".measurements-bar__table");
+      const headers = [...(table?.querySelectorAll("thead th") ?? [])].map((th) => th.textContent);
+      const row = table?.querySelector("tbody tr");
+      const cells = [...(row?.querySelectorAll("th, td") ?? [])].map((c) => c.textContent ?? "");
+      return {
+        span: document.querySelector('[data-testid="measurement-span"]')?.textContent ?? "",
+        rms: cells[headers.indexOf("RMS")] ?? "",
+      };
+    };
+    let read = strip();
+    const deadline = performance.now() + 5000;
+    let last = "";
+    while (performance.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      read = strip();
+      if (read.span.startsWith("View ") && read.rms && `${read.span}|${read.rms}` === last) break;
+      last = `${read.span}|${read.rms}`;
+    }
+    return { ...read, reference, samples: n, rows: whole.time.length };
   },
 
   /**

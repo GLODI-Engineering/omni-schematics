@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { useWaveformStore } from "../store/waveform";
-import { MeasurementsBar } from "./MeasurementsBar";
+import { MeasurementsBar, formatSpan } from "./MeasurementsBar";
 import { measureIntegral } from "./measurements";
 import type { WaveformSignal } from "./types";
 
@@ -57,18 +57,59 @@ describe("MeasurementsBar", () => {
    * is now reachable and correct, not merely present.
    */
   /**
-   * Nothing is measured until a trace is picked.
-   *
-   * Ticking a measurement used to compute it for every trace on the axes at
-   * once — work nobody asked for, and on an axes carrying eight traces it
-   * buried the one number being looked for in seven others.
+   * #533: every trace is measured until it is unticked, and the numbers show without opening
+   * anything. The bar used to measure nothing until a trace was ticked, and read
+   * "0 of 1 signal · Peak-to-peak" with no values: a strip that looked empty.
    */
-  it("measures nothing until a signal is chosen", () => {
+  it("measures every trace on the axes by default, folded or not", async () => {
     render(<MeasurementsBar axesId={seed()} />);
+    expect(screen.getByRole("rowheader", { name: "V(a)" })).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(/707(\.\d+)? mV/)).toBeTruthy());
+  });
+
+  it("measures nothing once the last trace is unticked, and says how to get one back", () => {
+    const axesId = seed();
+    useWaveformStore.getState().setAxesMeasuredSignals(axesId, []);
+    render(<MeasurementsBar axesId={axesId} />);
     expect(screen.queryByRole("table")).toBeNull();
-    unfold();
-    expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.getByText(/Tick a signal/)).toBeTruthy();
+    expect(screen.getByText(/No trace is measured/)).toBeTruthy();
+  });
+
+  it("keeps a choice by signal name, so the next run is measured the same way", () => {
+    const axesId = seed();
+    useWaveformStore.getState().cacheSignal("run-1", "V(b)", sine("V(b)"));
+    useWaveformStore.getState().addSignalToAxes(axesId, "run-1", "V(b)");
+    // Chosen on an earlier run, whose sim id is not this one.
+    useWaveformStore.getState().setAxesMeasuredSignals(axesId, ["run-0::V(b)"]);
+    render(<MeasurementsBar axesId={axesId} />);
+    expect(screen.getByRole("rowheader", { name: "V(b)" })).toBeTruthy();
+    expect(screen.queryByRole("rowheader", { name: "V(a)" })).toBeNull();
+  });
+
+  /**
+   * #533: the default window is the one on screen. The mean of a sine over its first half
+   * period is 2/pi of its amplitude; over the two whole periods it is zero.
+   */
+  it("measures what the plot shows by default, and the whole run under Full", async () => {
+    const axesId = seed();
+    useWaveformStore.getState().setAxesMeasurements(axesId, ["mean"]);
+    useWaveformStore.getState().setAxesZoom(axesId, 0, 0.5e-3);
+    render(<MeasurementsBar axesId={axesId} />);
+    const view = screen.getByRole("button", { name: "View" });
+    expect(view.getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(screen.getByText(/^63\d(\.\d+)? mV$/)).toBeTruthy());
+    expect(screen.getByTestId("measurement-span").textContent).toBe("View 0.000–500.0 µs");
+
+    // Zoom again: the numbers follow once the view holds still.
+    useWaveformStore.getState().setAxesZoom(axesId, 0.5e-3, 1e-3);
+    await waitFor(() => expect(screen.getByText(/^-63\d(\.\d+)? mV$/)).toBeTruthy());
+
+    fireEvent.click(screen.getByRole("button", { name: "Full" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("measurement-span").textContent).toMatch(/^Full run 0\.000–/),
+    );
+    const cell = screen.getAllByRole("cell")[0]?.textContent ?? "";
+    expect(Math.abs(Number.parseFloat(cell))).toBeLessThan(5);
   });
 
   it("offers every signal on the axes as a chip", () => {
@@ -131,11 +172,11 @@ describe("MeasurementsBar", () => {
    * in a 2x2 figure, and the old fold hid only the table, so every trace of a fresh run was a
    * strip. The bar now opens folded to one line, and folding hides the chooser.
    */
-  it("opens folded: no chips, one summary line", () => {
+  it("opens folded: no chips, and the table already there", () => {
     render(<MeasurementsBar axesId={seed()} />);
     expect(screen.queryByRole("group", { name: "Measurements" })).toBeNull();
     expect(screen.queryByRole("group", { name: "Signals to measure" })).toBeNull();
-    expect(screen.getByText(/0 of 1 signal · Mean, RMS, Peak-to-peak/)).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "RMS" })).toBeTruthy();
     const fold = screen.getByRole("button", { name: "Choose measurements" });
     expect(fold.getAttribute("aria-expanded")).toBe("false");
   });
@@ -207,5 +248,13 @@ describe("measureIntegral", () => {
     expect(
       Number.isNaN(measureIntegral(Float64Array.from([0]), Float64Array.from([1])).value),
     ).toBe(true);
+  });
+});
+
+describe("formatSpan (#533)", () => {
+  it("writes both ends in the larger end's prefix", () => {
+    expect(formatSpan(1.414e-3, 1.44e-3)).toBe("1.414–1.440 ms");
+    expect(formatSpan(0, 100e-6)).toBe("0.000–100.0 µs");
+    expect(formatSpan(0.5, 2)).toBe("0.500–2.000 s");
   });
 });

@@ -170,6 +170,64 @@ export function containerBytesFetched(simId: string): number {
   return sources.get(simId)?.bytesFetched ?? 0;
 }
 
+/**
+ * The most samples a measurement reads in one go (#533): 8 MB a signal. A wider window is read
+ * at that budget, peak-preserving, and the answer says it is approximate.
+ */
+export const EXACT_READ_LIMIT = 1_000_000;
+
+/** Every sample of some signals over a window, for measuring, not drawing (#533). */
+export interface ExactSamples {
+  time: Float64Array;
+  columns: Map<string, Float64Array>;
+  /** True when the window held more samples than {@link EXACT_READ_LIMIT}. */
+  approximate: boolean;
+}
+
+/**
+ * Read `names` over `window` (the whole run when null) at full resolution, from the run's
+ * container. `null` when no container backs `simId`: its samples are the cache's, already whole.
+ *
+ * What a chart holds is the window it draws, reduced to its width, and after a zoom only that
+ * window; a measurement over it was neither the run's nor exact. This is a separate read of the
+ * same file, at a budget of every sample, so the numbers do not depend on what is drawn.
+ */
+export async function exactSamples(
+  simId: string,
+  names: string[],
+  window: [number, number] | null,
+): Promise<ExactSamples | null> {
+  const source = sources.get(simId);
+  if (!source || names.length === 0) return null;
+  const known = new Set(source.names());
+  const asked = names.filter((name) => known.has(name));
+  if (asked.length === 0) return null;
+  let expected = source.rows;
+  if (window && source.extent) {
+    const [from, to] = source.extent;
+    const span = to - from;
+    if (span > 0) {
+      const covered = Math.max(0, Math.min(window[1], to) - Math.max(window[0], from));
+      // With room to spare: a step need not be uniform, and the slice keeps the samples either
+      // side of the window. A budget a few short is a reduced read, and the values drift.
+      expected = Math.ceil(((source.rows * covered) / span) * 1.25) + 64;
+    }
+  }
+  const budget = Math.min(Math.max(expected, 2), EXACT_READ_LIMIT);
+  const slice = await source.window(asked, window, budget);
+  const columns = new Map<string, Float64Array>();
+  asked.forEach((name, index) => {
+    const column = slice.columns[index];
+    if (column) columns.set(name, column.slice());
+  });
+  // Exact when the read returned fewer points than it was allowed: nothing was reduced.
+  return {
+    time: slice.sweep.slice(),
+    columns,
+    approximate: slice.sweep.length >= budget && expected > EXACT_READ_LIMIT,
+  };
+}
+
 /** What the most recent window of `simId` cost — the format's own claim. */
 export function containerLastWindowBytes(simId: string): number {
   return lastWindowBytes.get(simId) ?? 0;

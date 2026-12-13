@@ -25,7 +25,15 @@ export interface MeasureRequest {
 
 let worker: Worker | null = null;
 let workerBroken = false;
-const loaded = new Set<string>();
+/**
+ * What the worker holds, by signal: the arrays it was sent and the key it holds them under.
+ *
+ * Keyed by the arrays as well as the name (#533). A signal's samples are replaced whenever the
+ * chart reads a new window, and a measurement reads its own exact samples; keyed by name alone,
+ * the worker went on measuring whichever arrays it was sent first.
+ */
+const loaded = new Map<string, { values: Float64Array; key: string }>();
+let nextLoad = 1;
 let nextId = 1;
 const pending = new Map<number, (table: MeasurementTable) => void>();
 
@@ -86,24 +94,42 @@ export function measure(request: MeasureRequest): Promise<MeasurementTable> {
   const active = ensureWorker();
   if (!active) return Promise.resolve(computeInline(request));
 
+  const keys: string[] = [];
   for (const signal of request.signals) {
-    const key = signalKey(signal);
-    if (loaded.has(key)) continue;
+    const name = signalKey(signal);
+    const held = loaded.get(name);
+    if (held && held.values === signal.values) {
+      keys.push(held.key);
+      continue;
+    }
+    if (held) active.postMessage({ type: "drop", keys: [held.key] } satisfies WorkerRequest);
+    const key = `${name}#${nextLoad++}`;
     // Copied, not transferred: transferring detaches the arrays on this
     // side and the chart would have nothing left to draw.
     const { time, values } = coveredSamples(signal);
     const load: WorkerRequest = { type: "load", key, time, values };
     active.postMessage(load);
-    loaded.add(key);
+    loaded.set(name, { values: signal.values, key });
+    keys.push(key);
   }
 
   const id = nextId++;
+  const names = request.signals.map(signalKey);
   return new Promise<MeasurementTable>((resolve) => {
-    pending.set(id, resolve);
+    // Answered under the worker's keys; handed back under the signals' own.
+    pending.set(id, (results) => {
+      const table: MeasurementTable = {};
+      keys.forEach((key, index) => {
+        const result = results[key];
+        const name = names[index];
+        if (result && name !== undefined) table[name] = result;
+      });
+      resolve(table);
+    });
     const measureMessage: WorkerRequest = {
       type: "measure",
       id,
-      keys: request.signals.map(signalKey),
+      keys,
       measurements: request.measurements,
       ...(request.window ? { window: request.window } : {}),
     };
@@ -114,7 +140,7 @@ export function measure(request: MeasureRequest): Promise<MeasurementTable> {
 /** Forget cached samples — call when a result is replaced by another. */
 export function resetMeasurementCache(): void {
   if (worker && loaded.size > 0) {
-    const drop: WorkerRequest = { type: "drop", keys: [...loaded] };
+    const drop: WorkerRequest = { type: "drop", keys: [...loaded.values()].map((h) => h.key) };
     worker.postMessage(drop);
   }
   loaded.clear();

@@ -20,7 +20,9 @@ export function RunMeasurementsTable() {
   if (!rows || rows.length === 0) return null;
   return (
     <section className="run-measurements" aria-label="Measurement results">
-      <h4 className="run-measurements__title">Measurements</h4>
+      {/* #533: the engine's, over the window its card names, and not the strip under each plot,
+          which measures what the plot shows. Said, so the two are not read as one. */}
+      <h4 className="run-measurements__title">Sheet measurements (engine, fixed window)</h4>
       <table className="run-measurements__table">
         <thead>
           <tr>
