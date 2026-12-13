@@ -6,7 +6,9 @@ import type { Block, Wire } from "../model/types";
 import { useLibraryStore } from "../store";
 import type { NetTag } from "./edges/net-display";
 import type { WireEnds, WireTips } from "./edges/wire-path";
+import { placeLabels } from "./label-placement";
 import { activeSubcktDefsFromStore } from "./model-mutation";
+import type { PortSide } from "./nodes/Port";
 import { SYMBOL_SCALE } from "./nodes/port-hit-test";
 import { resolveBlockBbox } from "./nodes/resolve-ports";
 import { resolveBlockMetadata } from "./subckt-metadata";
@@ -19,6 +21,8 @@ export interface FlowBlockData {
    * one, otherwise a derived reference designator. See `deriveDisplayLabels`.
    */
   displayLabel?: string;
+  /** #151: the face the labels go on, when the routed wires cover the default one. */
+  labelSide?: PortSide;
 }
 
 /**
@@ -103,10 +107,23 @@ function labelForBlock(block: Block, metadata: BlockMetadata | null): string {
   );
 }
 
-export function deriveFlowNodes(blocks: Block[]): Array<Node<FlowBlockData>> {
+export function deriveFlowNodes(
+  blocks: Block[],
+  wires: readonly Wire[] = [],
+  grid = 20,
+): Array<Node<FlowBlockData>> {
   const catalog = useLibraryStore.getState().catalog;
   const subcktDefs = activeSubcktDefsFromStore();
   const displayLabels = deriveDisplayLabels(blocks);
+  // #151: labels placed after routing, on a face the drawn wires leave clear.
+  const labelSides =
+    wires.length > 0
+      ? placeLabels(
+          { blocks, wires: [...wires], grid },
+          (block) => resolveBlockMetadata(block, catalog, subcktDefs),
+          displayLabels,
+        )
+      : new Map<string, PortSide>();
   return blocks.map((block) => {
     const metadata = resolveBlockMetadata(block, catalog, subcktDefs);
     const baseBbox: [number, number] =
@@ -121,7 +138,12 @@ export function deriveFlowNodes(blocks: Block[]): Array<Node<FlowBlockData>> {
       id: block.id,
       type: "block",
       position: { x: block.position[0], y: block.position[1] },
-      data: { block, metadata, displayLabel: displayLabels.get(block.id) },
+      data: {
+        block,
+        metadata,
+        displayLabel: displayLabels.get(block.id),
+        ...(labelSides.has(block.id) ? { labelSide: labelSides.get(block.id) } : {}),
+      },
       draggable: true,
       selectable: true,
       style: {

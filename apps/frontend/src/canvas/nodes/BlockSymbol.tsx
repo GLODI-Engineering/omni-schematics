@@ -457,17 +457,26 @@ interface BlockSymbolProps {
   showLabels?: boolean;
   /** Instance label / reference designator (R1, C3 …) shown above the symbol. */
   label?: string;
+  /** #151: the face the labels go on, chosen by the canvas to clear the wires. */
+  labelSide?: PortSide;
 }
 
-export function BlockSymbol({
-  metadata,
-  rotation,
-  mirror,
-  params,
-  blockPosition = [0, 0],
-  showLabels = true,
-  label,
-}: BlockSymbolProps) {
+/**
+ * Everything a block's symbol needs to place its name and value (#151): which face they go on,
+ * the text, and the box it is measured against. Pure, so the canvas can choose a face that clears
+ * the routed wires and the sheet metrics can measure the same text the canvas draws.
+ *
+ * `labelSideOverride` puts the labels on that face instead of the one the ports leave free.
+ */
+export function blockLabelPlan(
+  metadata: BlockMetadata,
+  rotation: Rotation,
+  mirror: Mirror,
+  params: Record<string, ParamValue>,
+  blockPosition: [number, number],
+  label: string | undefined,
+  labelSideOverride?: PortSide,
+) {
   const resolvedBbox = resolveBlockBbox(metadata, params);
   const [width, height] = resolvedBbox;
   const fakeBlock = {
@@ -599,7 +608,7 @@ export function BlockSymbol({
   ).length;
 
   const occupiedSides = new Set<PortSide>(ports.map((port) => port.rotatedSide as PortSide));
-  const labelSide = pickLabelSide(occupiedSides);
+  const labelSide = labelSideOverride ?? pickLabelSide(occupiedSides);
   const crowded = occupiedSides.has(labelSide);
   // #561: a port on that face that draws its own name has to be cleared too.
   const pinLabelled =
@@ -616,6 +625,148 @@ export function BlockSymbol({
     occupiedSides,
     topLabel !== undefined,
   );
+  return {
+    resolvedBbox,
+    width,
+    height,
+    ports,
+    resolvedPorts,
+    schematic,
+    rotated,
+    scaledWidth,
+    scaledHeight,
+    svgWidth,
+    svgHeight,
+    valueLabel,
+    typeText,
+    bodyLabel,
+    topLabel,
+    inlineFallbackLabel,
+    inkHeight,
+    signalPortCount,
+    occupiedSides,
+    labelSide,
+    crowded,
+    pinLabelled,
+    valueSide,
+    valueRow,
+  };
+}
+
+/** A label's box in the block's own drawing coordinates (its top-left is the block position). */
+export interface LabelBox {
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Glyph advance of the bold name, as a fraction of its size: a little wider than body text. */
+const BOLD_GLYPH_ADVANCE = 0.66;
+
+function textBox(
+  text: string,
+  anchor: { x: number; y: number; textAnchor: "start" | "middle" | "end" },
+  fontSize: number,
+  advance: number,
+): LabelBox {
+  const width = text.length * fontSize * advance;
+  const x =
+    anchor.textAnchor === "middle"
+      ? anchor.x - width / 2
+      : anchor.textAnchor === "end"
+        ? anchor.x - width
+        : anchor.x;
+  // Baseline at `y`: capitals and digits rise about 0.72 of the size, descenders drop 0.2.
+  return { text, x, y: anchor.y - fontSize * 0.72, width, height: fontSize * 0.92 };
+}
+
+/** The boxes of the name and the value a plan draws, as `BlockSymbol` draws them. */
+export function labelBoxes(plan: ReturnType<typeof blockLabelPlan>): LabelBox[] {
+  const boxes: LabelBox[] = [];
+  if (plan.topLabel) {
+    boxes.push(
+      textBox(
+        plan.topLabel,
+        labelAnchorFor(
+          plan.labelSide,
+          0,
+          plan.scaledWidth,
+          plan.scaledHeight,
+          plan.crowded,
+          plan.inkHeight,
+          plan.pinLabelled,
+        ),
+        14,
+        BOLD_GLYPH_ADVANCE,
+      ),
+    );
+  }
+  if (plan.valueLabel) {
+    boxes.push(
+      textBox(
+        plan.valueLabel,
+        labelAnchorFor(
+          plan.valueSide,
+          plan.valueRow,
+          plan.scaledWidth,
+          plan.scaledHeight,
+          plan.crowded,
+          plan.inkHeight,
+          plan.pinLabelled,
+        ),
+        13,
+        AVG_GLYPH_ADVANCE,
+      ),
+    );
+  }
+  return boxes;
+}
+
+/**
+ * The faces a block's labels may go on, best first: the free faces, then the ones with ports,
+ * where the label stands off past the stubs. A face with ports is a fallback for when every free
+ * face is covered (a switch whose only free face has its gate drive beside it).
+ */
+export function labelSideCandidates(occupiedSides: ReadonlySet<PortSide>): PortSide[] {
+  const free = LABEL_SIDE_PREFERENCE.filter((side) => !occupiedSides.has(side));
+  return [...free, ...LABEL_SIDE_PREFERENCE.filter((side) => occupiedSides.has(side))];
+}
+
+export function BlockSymbol({
+  metadata,
+  rotation,
+  mirror,
+  params,
+  blockPosition = [0, 0],
+  showLabels = true,
+  label,
+  labelSide: labelSideProp,
+}: BlockSymbolProps) {
+  const {
+    resolvedBbox,
+    width,
+    height,
+    ports,
+    resolvedPorts,
+    schematic,
+    scaledWidth,
+    scaledHeight,
+    svgWidth,
+    svgHeight,
+    valueLabel,
+    bodyLabel,
+    topLabel,
+    inlineFallbackLabel,
+    inkHeight,
+    signalPortCount,
+    labelSide,
+    crowded,
+    pinLabelled,
+    valueSide,
+    valueRow,
+  } = blockLabelPlan(metadata, rotation, mirror, params, blockPosition, label, labelSideProp);
 
   return (
     // biome-ignore lint/a11y/noSvgWithoutTitle: <title> rendered only when showLabels=true; sidebar preview sets aria-hidden via parent and omits the title to avoid duplicate text in screen readers.

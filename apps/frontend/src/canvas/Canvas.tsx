@@ -896,7 +896,10 @@ function CanvasSurface() {
   // position) and selection are applied immediately via applyNodeChanges;
   // see the "Reflect programmatic selection" effect below for how the
   // store's selection stays in sync with it without looping.
-  const baseNodes = useMemo(() => deriveFlowNodes(blocks), [blocks]);
+  const baseNodes = useMemo(
+    () => deriveFlowNodes(blocks, wires, activeModel.grid),
+    [blocks, wires, activeModel.grid],
+  );
   const [flowNodes, setFlowNodes] = useState<Array<Node<FlowBlockData>>>(baseNodes);
 
   // FE-145: reentrancy guard breaking the store↔ReactFlow selection sync

@@ -29,6 +29,7 @@ type ModelGraph = ModelDocument["model"];
 import { netOf } from "../edges/junctions";
 import { type PinSide, type WireEnds, type WirePoint, wireRenderPoints } from "../edges/wire-path";
 import { getBlockBoundingBox } from "../geometry";
+import type { LabelCrossing } from "../label-placement";
 import { getMetadataPortCenters } from "../nodes/port-hit-test";
 import { crossesInterior, leadsBackward } from "../router/drawing-faults";
 
@@ -76,11 +77,23 @@ export interface SheetMetrics {
   bends: { total: number; max: number; perWire: Record<string, number> };
   /** Total drawn wire length, in sheet units. */
   length: number;
+  /**
+   * #151: a name or value with a wire drawn through it, or over another symbol, after the labels
+   * are placed clear of the wires where any face allows (target 0). Empty unless measured with
+   * `MetricsOptions.labels`.
+   */
+  labelCrossings: LabelCrossing[];
 }
 
 export interface MetricsOptions {
   /** Same-net parallel runs closer than this and not on one line are unmerged. Default: 2 grid steps. */
   parallelGap?: number;
+  /**
+   * #151: measures the labels a wire or symbol covers (`labelCrossingsOf` in `sheet-report.ts`).
+   * Passed in rather than imported, so this module stays free of the store and of React and can
+   * be loaded by the Playwright specs. Without it `labelCrossings` is empty.
+   */
+  labels?: (model: ModelGraph, metadataFor: MetadataFor) => LabelCrossing[];
 }
 
 interface Drawn {
@@ -306,6 +319,7 @@ export function sheetMetrics(
       perWire,
     },
     length,
+    labelCrossings: options.labels?.(model, metadataFor) ?? [],
   };
 }
 
@@ -322,5 +336,6 @@ export function formatSheetMetrics(name: string, m: SheetMetrics): string {
     `  overlaps between nets           ${overlaps}`,
     `  bends: ${m.bends.total} total, ${m.bends.max} at most on one wire`,
     `  wire length: ${m.length}`,
+    `  labels a wire or symbol covers  ${m.labelCrossings.length}`,
   ].join("\n");
 }
