@@ -40,9 +40,27 @@ export class WaveformPanel implements vscode.Disposable {
     private readonly host: GsimHost,
   ) {}
 
+  /**
+   * Where a new viewer opens (#529): as a tab in the group of the schematic that ran, by default,
+   * so the plot does not take half the width from the sheet. `omniSchematics.waveforms.openIn`
+   * set to `beside` puts it in the next group instead, for side by side.
+   */
+  private targetColumn(): vscode.ViewColumn {
+    const openIn = vscode.workspace
+      .getConfiguration("omniSchematics")
+      .get<string>("waveforms.openIn", "sameGroup");
+    const schematic = this.host.lastSchematicPanel?.viewColumn ?? activeSchematicColumn();
+    if (openIn === "beside") {
+      return schematic !== undefined ? schematic + 1 : vscode.ViewColumn.Beside;
+    }
+    return schematic ?? vscode.ViewColumn.Active;
+  }
+
   async show(): Promise<void> {
     if (this.panel) {
-      this.panel.reveal(vscode.ViewColumn.Beside, true);
+      // Revealed where it is: a viewer the user has moved stays where they put it, and a second
+      // one is never opened beside it.
+      this.panel.reveal(this.panel.viewColumn, true);
       if (this.host.lastSimId) {
         await this.panel.webview.postMessage({
           type: "gsim/showSimulation",
@@ -55,7 +73,7 @@ export class WaveformPanel implements vscode.Disposable {
     const panel = vscode.window.createWebviewPanel(
       PANEL_VIEW_TYPE,
       "Waveforms",
-      { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
+      { viewColumn: this.targetColumn(), preserveFocus: true },
       { enableScripts: true, retainContextWhenHidden: true },
     );
     this.panel = panel;
@@ -78,4 +96,14 @@ export class WaveformPanel implements vscode.Disposable {
     this.registration?.dispose();
     this.panel?.dispose();
   }
+}
+
+/** The group of the active tab, when that tab is a schematic. */
+function activeSchematicColumn(): vscode.ViewColumn | undefined {
+  const group = vscode.window.tabGroups.activeTabGroup;
+  const input = group.activeTab?.input;
+  if (input instanceof vscode.TabInputCustom && input.viewType === "omniSchematics.schematic") {
+    return group.viewColumn;
+  }
+  return undefined;
 }

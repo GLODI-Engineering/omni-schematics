@@ -673,6 +673,63 @@ suite("Omni Schematics — VS Code integration", () => {
      * #534: the last run's result also sits beside the sheet, as `<sheet>.gsim_sim_result` with
      * its samples, and the next run replaces it; the history under `.gsim/runs/` keeps both.
      */
+    /**
+     * #529: the viewer a run opens is a tab in the schematic's own group, so neither loses half
+     * its width; `omniSchematics.waveforms.openIn: beside` puts it in the next group instead.
+     */
+    test("the viewer opens as a tab in the schematic's group, or beside it when asked (#529)", async () => {
+      const groupOf = (match: (input: unknown) => boolean) =>
+        vscode.window.tabGroups.all.find((group) => group.tabs.some((tab) => match(tab.input)))
+          ?.viewColumn;
+      const isSchematic = (input: unknown) =>
+        input instanceof vscode.TabInputCustom &&
+        input.viewType === SCHEMATIC_VIEW_TYPE &&
+        input.uri.fsPath === example;
+      // A webview panel's tab carries its view type with a prefix VS Code adds.
+      const isViewer = (input: unknown) =>
+        input instanceof vscode.TabInputWebview &&
+        input.viewType.endsWith("omniSchematics.waveforms");
+      const closeViewer = async () => {
+        for (const group of vscode.window.tabGroups.all) {
+          for (const tab of group.tabs) {
+            if (isViewer(tab.input)) await vscode.window.tabGroups.close(tab);
+          }
+        }
+        const deadline = Date.now() + 10_000;
+        while (groupOf(isViewer) !== undefined && Date.now() < deadline) await sleep(100);
+      };
+      const runAndFindViewer = async () => {
+        await api.probe("schematic", "run", { tEnd: 1e-4, tStep: 1e-7 }, 120_000);
+        const deadline = Date.now() + 30_000;
+        while (groupOf(isViewer) === undefined && Date.now() < deadline) await sleep(100);
+        return groupOf(isViewer);
+      };
+      const settings = vscode.workspace.getConfiguration("omniSchematics");
+
+      await closeViewer();
+      const schematic = groupOf(isSchematic);
+      assert.ok(schematic !== undefined, "the buck is open in a tab");
+      assert.equal(
+        await runAndFindViewer(),
+        schematic,
+        "the viewer is a tab in the schematic's group",
+      );
+
+      await closeViewer();
+      await settings.update("waveforms.openIn", "beside", vscode.ConfigurationTarget.Workspace);
+      try {
+        const beside = await runAndFindViewer();
+        assert.equal(
+          beside,
+          (schematic as number) + 1,
+          "with `beside`, the viewer is in the next group",
+        );
+      } finally {
+        await settings.update("waveforms.openIn", undefined, vscode.ConfigurationTarget.Workspace);
+        await closeViewer();
+      }
+    });
+
     test("the result is left beside the sheet, and the next run replaces it (#534)", async () => {
       const resultPath = path.join(workspaceDir(), "buck_converter.gsim_sim_result");
       const samplesPath = path.join(workspaceDir(), "buck_converter.gsim_samples");

@@ -138,7 +138,7 @@ export class SchematicEditorProvider implements vscode.CustomEditorProvider<Sche
     set.add(panel);
     this.panels.set(key, set);
 
-    const registration = this.host.register("schematic", panel.webview);
+    const registration = this.host.register("schematic", panel.webview, panel);
     panel.onDidDispose(() => {
       registration.dispose();
       set.delete(panel);

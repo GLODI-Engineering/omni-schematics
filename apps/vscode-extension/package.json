@@ -232,6 +232,16 @@
           "markdownDescription": "Extra environment variables for the `general-simulator` process and everything it starts.\n\nAn escape hatch for anything without its own setting. Applied after the settings above, so an entry here wins.",
           "scope": "machine-overridable"
         },
+        "omniSchematics.waveforms.openIn": {
+          "type": "string",
+          "enum": ["sameGroup", "beside"],
+          "enumDescriptions": [
+            "As a tab in the schematic's own editor group.",
+            "In the editor group to the right of the schematic, side by side."
+          ],
+          "default": "sameGroup",
+          "markdownDescription": "Where the waveform viewer opens after a run. `sameGroup` (default) opens it as a tab beside the schematic's tab, so neither loses half its width; `beside` opens it in the next editor group. A viewer already open is shown where it is."
+        },
         "omniSchematics.problems.showEditorTab": {
           "type": "boolean",
           "default": true,
