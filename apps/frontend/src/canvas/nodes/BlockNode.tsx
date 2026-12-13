@@ -207,6 +207,7 @@ function BlockNodeImpl({ data, selected }: NodeProps<FlowBlockData>) {
         params={data.block.params}
         blockPosition={data.block.position}
         label={data.displayLabel ?? data.block.label}
+        labelSide={data.labelSide}
       />
       {handles.flatMap((handle) =>
         (["source", "target"] as const).map((type) => (

@@ -11,6 +11,7 @@
  *   - unmerged same-net parallel runs   (target 0)
  *   - crossings and overlaps between different nets (as few as the topology allows)
  *   - bends and total wire length
+ *   - labels a wire or another symbol is drawn through (target 0, #151)
  *
  * The measuring is `apps/frontend/src/canvas/quality/sheet-metrics.ts`, on the editor's own
  * geometry; this script runs it through vitest, which is how the editor's TypeScript runs in

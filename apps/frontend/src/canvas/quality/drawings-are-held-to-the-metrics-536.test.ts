@@ -32,6 +32,8 @@ interface Counts {
   unmergedRuns: number;
   crossings: number;
   overlaps: number;
+  /** #151: names and values a wire or another symbol is drawn through. */
+  labelCrossings: number;
 }
 const baseline = JSON.parse(readFileSync(join(GALLERY, "metrics-baseline.json"), "utf8")) as {
   gallery: Record<string, { crossings: number }>;
@@ -45,6 +47,7 @@ function counts(m: SheetMetrics): Counts {
     unmergedRuns: m.unmergedRuns.length,
     crossings: m.netCrossings.filter((c) => c.kind === "cross").length,
     overlaps: m.netCrossings.filter((c) => c.kind === "overlap").length,
+    labelCrossings: m.labelCrossings.length,
   };
 }
 
@@ -78,6 +81,7 @@ describe("the gallery is a textbook drawing (#536)", () => {
         unmergedRuns: 0,
         crossings: baseline.gallery[name]?.crossings,
         overlaps: 0,
+        labelCrossings: 0,
       });
     });
 
