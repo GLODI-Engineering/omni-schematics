@@ -1364,6 +1364,63 @@ suite("Omni Schematics — VS Code integration", () => {
       );
     });
 
+    test("inside VS Code the editor draws no bottom panel; its keys open the window's (#526)", async () => {
+      const revealsBefore = api.runOutputReveals().length;
+      const surfaces = await api.probe<{ before: boolean; after: boolean }>(
+        "schematic",
+        "bottomSurfaces",
+        {},
+      );
+      assert.deepEqual(
+        surfaces,
+        { before: false, after: false },
+        "no in-webview bottom panel, before or after its keys",
+      );
+      // Ctrl+`, the Output tab's key, is the Omni Schematics channel here.
+      const deadline = Date.now() + 5000;
+      while (api.runOutputReveals().length === revealsBefore && Date.now() < deadline) {
+        await sleep(50);
+      }
+      assert.deepEqual(
+        api.runOutputReveals().slice(revealsBefore),
+        [true],
+        "the Output key revealed the run channel, keeping the focus",
+      );
+    });
+
+    test("a warning the canvas raises is in VS Code's Problems panel, with its severity (#526)", async () => {
+      // The editor has no Problems tab inside VS Code any more, so the window's panel is the only
+      // place a finding is shown: one the canvas raises must arrive there, as a warning.
+      const findings = () =>
+        vscode.languages
+          .getDiagnostics()
+          .flatMap(([uri, list]) => list.map((diagnostic) => ({ uri, diagnostic })))
+          .filter(({ diagnostic }) => /text note on a wire/.test(diagnostic.message));
+      // Not "Vout": an earlier test names this node so, and a note saying the node's own name
+      // misleads no one. wire5 is the switch node's, which no test names.
+      const laid = await api.probe<{ problems: string[] }>("schematic", "textOnWire", {
+        wireId: "wire5",
+        text: "Vsw",
+      });
+      console.log(`[integration] #526 the canvas's problems: ${JSON.stringify(laid.problems)}`);
+      let found = findings();
+      const deadline = Date.now() + 10_000;
+      while (found.length === 0 && Date.now() < deadline) {
+        await sleep(100);
+        found = findings();
+      }
+      assert.equal(found.length, 1, "the note's warning is published once");
+      const [{ uri, diagnostic }] = found as [(typeof found)[number]];
+      assert.equal(diagnostic.severity, vscode.DiagnosticSeverity.Warning, "as a warning");
+      assert.match(uri.path, /buck_converter\.gsim_sch$/, "on the sheet that raised it");
+      assert.match(diagnostic.message, /"Vsw"/, "naming the text");
+
+      await api.probe("schematic", "textOnWire", { remove: true });
+      const gone = Date.now() + 10_000;
+      while (findings().length > 0 && Date.now() < gone) await sleep(100);
+      assert.equal(findings().length, 0, "and withdrawn once the note is gone");
+    });
+
     test("a failing run still reveals the channel, with its reason (#159, #525)", async () => {
       // A solver that exits 1 at once. The setting is the first rung `resolveSolver` tries, so
       // this binary is the one that runs.

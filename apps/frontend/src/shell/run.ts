@@ -49,6 +49,7 @@ import { useFaultStore } from "../store/faults";
 import { useSimSettingsStore } from "../store/sim-settings";
 import { useToastStore } from "../store/toast";
 import { type AnalysisTiming, stepForDocument, timingForAnalysis } from "./analysis-defaults";
+import { hasOwnBottomPanel, revealBottomSurface } from "./bottom-surface";
 import { preferExactFix } from "./refusal-fix";
 import type { CodeBuildPlan, RunProvenance, RunRequest, RunResult } from "./run-host";
 import { cancelRun, requestRun } from "./run-host";
@@ -279,7 +280,10 @@ function reportRunFailure(
   // webview's own bottom panel being open -- which, by default, it is not.
   reportRunLine(source, "error", full);
   useIpcStore.getState().setProblems([{ id: "solver-1", severity: "error", message: full }]);
-  useUiStore.getState().focusBottomTab("core.problems");
+  // Inside VS Code nothing more (#526): the line above is in the channel with everything around
+  // it, the host revealed that channel when the run failed (#525), and the Problems view would
+  // only cover it.
+  if (hasOwnBottomPanel()) useUiStore.getState().focusBottomTab("core.problems");
   // First line only: a SolverNotFound answer is a whole paragraph of build instructions,
   // and the toast's job is to say that the run failed and roughly why, not to carry all of it.
   const firstLine = full.split("\n")[0] ?? full;
@@ -365,8 +369,8 @@ async function runOnHost(request: RunRequest): Promise<void> {
     ...(request.tEnd === undefined ? {} : { tEnd: request.tEnd }),
   });
   // The webview's own Output tab, which exists again (#170) and is the only
-  // one a browser-hosted shell has.
-  useUiStore.getState().focusBottomTab("core.output");
+  // one a browser-hosted shell has. Inside VS Code the host reveals its channel itself (#525).
+  if (hasOwnBottomPanel()) useUiStore.getState().focusBottomTab("core.output");
 
   // A row's result is the last run's, so a new run starts with none (#492).
   useIpcStore.getState().setRunMeasurements(null);
@@ -445,7 +449,7 @@ async function runOnHost(request: RunRequest): Promise<void> {
       bad ? 8000 : 5000,
     );
   if (bad) {
-    useUiStore.getState().focusBottomTab("core.problems");
+    revealBottomSurface("core.problems");
   }
 }
 
@@ -491,7 +495,7 @@ async function runRequestFor(analysisId?: string): Promise<RunRequest | null> {
   }
 
   if (!importedNetlist && hasValidationErrors()) {
-    useUiStore.getState().focusBottomTab("core.problems");
+    revealBottomSurface("core.problems");
     useIpcStore
       .getState()
       .setProblems([{ id: "validation-1", severity: "error", message: "Incompatible port types" }]);
