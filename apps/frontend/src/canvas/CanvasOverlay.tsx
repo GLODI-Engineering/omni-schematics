@@ -201,6 +201,8 @@ interface ProbeOverlayProps {
   onDeleteProbe?: (probeId: string) => void;
   /** Called when a probe label is clicked — toggles selection. */
   onSelectProbe?: (probeId: string) => void;
+  /** #503: a right-click on a probe label, for its Measure menu. */
+  onProbeContextMenu?: (probeId: string, event: React.MouseEvent) => void;
 }
 
 /**
@@ -213,6 +215,7 @@ export function ProbeOverlay({
   selectedProbeIds,
   onDeleteProbe,
   onSelectProbe,
+  onProbeContextMenu,
 }: ProbeOverlayProps) {
   if (probes.length === 0) {
     return null;
@@ -244,6 +247,7 @@ export function ProbeOverlay({
             data-probe-kind={probe.kind}
             onClick={() => onSelectProbe?.(probe.id)}
             onDoubleClick={() => onDeleteProbe?.(probe.id)}
+            onContextMenu={(event) => onProbeContextMenu?.(probe.id, event)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") onSelectProbe?.(probe.id);
               if (e.key === "Delete" || e.key === "Backspace") onDeleteProbe?.(probe.id);

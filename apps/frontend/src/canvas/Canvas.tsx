@@ -15,6 +15,7 @@ import { insertAtPosition } from "../library/insert";
 import type { PortKindDomain, Wire } from "../model/types";
 import { type WireDraw, findWireNear, junctionSplice, wiresAttachedTo } from "./wire-tap";
 
+import type { SheetTarget } from "../simulation/quick-measure";
 import { useGraphStore, useLibraryStore, useToastStore, useUiStore } from "../store";
 import { rerouteWiresForBlocks } from "../store/graph";
 import { useIpcStore } from "../store/ipc";
@@ -47,6 +48,7 @@ import {
 } from "./edges/wire-path";
 import { schematicBounds } from "./fit-bounds";
 import { GridLayer } from "./grid/GridLayer";
+import { measureMenuItems } from "./measure-menu";
 import {
   activeModelFromStore,
   activeSubcktDefsFromStore,
@@ -613,8 +615,11 @@ function CanvasSurface() {
     };
   }, [zoomIn, zoomOut, fitSchematic]);
 
+  // A part's menu, or (#503) a wire's or a probe's, which hold only Measure.
   const [contextMenu, setContextMenu] = useState<{
-    blockId: string;
+    blockId?: string;
+    wireId?: string;
+    probeId?: string;
     x: number;
     y: number;
   } | null>(null);
@@ -1225,6 +1230,11 @@ function CanvasSurface() {
     setContextMenu({ blockId: node.id, x: event.clientX, y: event.clientY });
   };
 
+  const onEdgeContextMenu = (event: React.MouseEvent, edge: { id: string }) => {
+    event.preventDefault();
+    setContextMenu({ wireId: edge.id, x: event.clientX, y: event.clientY });
+  };
+
   const onSelectionKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "Escape") {
       if (wireDraw || canvasTool === "wire") {
@@ -1246,19 +1256,30 @@ function CanvasSurface() {
     }
   };
 
-  const contextBlock = contextMenu
+  const contextBlock = contextMenu?.blockId
     ? (blocks.find((block) => block.id === contextMenu.blockId) ?? null)
     : null;
+  // #503: Measure, worked out when the menu opens, against the sheet as it is now.
+  const measureTarget: SheetTarget | null = contextMenu?.blockId
+    ? { kind: "block", blockId: contextMenu.blockId }
+    : contextMenu?.wireId
+      ? { kind: "wire", wireId: contextMenu.wireId }
+      : contextMenu?.probeId
+        ? { kind: "probe", probeId: contextMenu.probeId }
+        : null;
+  const measureItems = measureTarget ? measureMenuItems(measureTarget, hierarchyPath) : [];
   const contextTiers = contextBlock ? listTiers(contextBlock.type) : [];
   // #496: every block gets "Parameters…", because a code block's double-click opens its source
   // file and so never reached the dialog. A code block also gets its source and its build step,
   // which otherwise lived only behind F8 in the Inspector.
-  const contextItems: ContextMenuItem[] = contextBlock
-    ? [
+  const contextItems: ContextMenuItem[] = !contextBlock
+    ? measureItems
+    : [
         {
           label: "Parameters…",
           onSelect: () => useUiStore.getState().openParamPanel(contextBlock.id),
         },
+        ...measureItems,
         ...(isScriptedBlockType(contextBlock.type)
           ? [
               { label: "Open source", onSelect: () => void openBlockSource(contextBlock) },
@@ -1277,8 +1298,7 @@ function CanvasSurface() {
               },
             ]
           : []),
-      ]
-    : [];
+      ];
 
   // catalog is still subscribed for the resolvePort used in onContextMenu path
   void catalog;
@@ -1317,6 +1337,10 @@ function CanvasSurface() {
           useUiStore.getState().clearProbeSelection();
         }}
         onSelectProbe={toggleProbeSelection}
+        onProbeContextMenu={(probeId, event) => {
+          event.preventDefault();
+          setContextMenu({ probeId, x: event.clientX, y: event.clientY });
+        }}
       />
 
       {/* Live wire-draw preview */}
@@ -1442,6 +1466,7 @@ function CanvasSurface() {
           useUiStore.getState().openParamPanel(node.id);
         }}
         onNodeContextMenu={onNodeContextMenu}
+        onEdgeContextMenu={onEdgeContextMenu}
         onNodeDragStop={(_, node) => {
           const selectedIds = selection.has(node.id) ? [...selection] : [node.id];
           const original = blocks.find((block) => block.id === node.id);
@@ -1507,7 +1532,7 @@ function CanvasSurface() {
         <Controls showInteractive={false} />
       </ReactFlow>
       <ContextMenu
-        open={Boolean(contextMenu && contextBlock)}
+        open={Boolean(contextMenu && (contextBlock || measureItems.length > 0))}
         items={contextItems}
         x={contextMenu?.x ?? 0}
         y={contextMenu?.y ?? 0}

@@ -838,6 +838,55 @@ const PROBES: Record<string, Probe> = {
     return true;
   },
 
+  /**
+   * #503: right-click a signal's row in the viewer's list and pick a Measure choice, as a person
+   * does: the menu is opened by a real `contextmenu` event and the choice clicked in it.
+   */
+  measureSignalRow: async (args) => {
+    const signal = String(args.signal ?? "");
+    const choice = String(args.choice ?? "rms");
+    const rows = [...document.querySelectorAll<HTMLElement>(".signal-row")];
+    const row = rows.find((candidate) => {
+      const title = candidate.getAttribute("title") ?? "";
+      return title.split("\n")[0] === signal || title.includes(`engine name: ${signal}\n`);
+    });
+    if (!row) throw new Error(`no row for ${signal} among ${rows.length}`);
+    const box = row.getBoundingClientRect();
+    row.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: box.left + 10,
+        clientY: box.top + 5,
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const button = document.querySelector<HTMLButtonElement>(
+      `.signal-browser__context-menu [data-measure="${choice}"]`,
+    );
+    if (!button) throw new Error("the row's menu has no Measure entries");
+    button.click();
+    return true;
+  },
+
+  /** #503: the sheet's measurements and the Simulation dialog's state; `remove` takes one out. */
+  measurements: async (args) => {
+    const graph = useGraphStore.getState();
+    const simulation = graph.document.model.simulation;
+    const entries = [...(simulation.measurements ?? [])];
+    const dialog = useUiStore.getState().simulationDialog;
+    if (typeof args.remove === "string") {
+      graph.transact("test: remove a measurement", () => {
+        graph.setSimulation({
+          ...simulation,
+          measurements: entries.filter((entry) => entry.name !== args.remove),
+        });
+      });
+      useUiStore.getState().closeSimulationDialog();
+    }
+    return { entries, dialog };
+  },
+
   /** #531: what the last locate asked this editor to show, and what is selected now. */
   /** #568: move the view, as the store's zoom-100 does: `{ x, y, zoom }`. */
   setView: async (args) => {

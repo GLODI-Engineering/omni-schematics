@@ -11,8 +11,11 @@ export const BOTTOM_TAB_IDS = ["core.output", "core.problems"] as const;
 export type BottomTabId = (typeof BOTTOM_TAB_IDS)[number];
 export interface SimulationDialogState {
   tab: "analyses" | "ic" | "measurements";
-  /** A measurement and field to draw flagged, from a refused run (#539). */
-  flag: { measurement: string; field?: string } | null;
+  /**
+   * A measurement and field to draw flagged, from a refused run (#539). `added` (#503): a row just
+   * added from the drawing, drawn as new rather than as refused, with `field` focused.
+   */
+  flag: { measurement: string; field?: string; added?: boolean } | null;
 }
 export type AnnotationTool = "text" | "polyline" | "rectangle" | "ellipse";
 /** `probe-v` and `probe-i` are the Voltage and Current probe tools (#502). */

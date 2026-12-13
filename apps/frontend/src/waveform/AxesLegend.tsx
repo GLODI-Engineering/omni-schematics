@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { labelOf } from "../results/signal-labels";
 import { useWaveformStore } from "../store/waveform";
 import { ColorSwatch } from "./ColorSwatch";
 import { GainControl } from "./GainControl";
+import { MeasureMenuItems } from "./MeasureMenuItems";
 import { historyOpacity, withHistory } from "./history";
+import { zoomedWindow } from "./measure-request";
 
 export interface AxesLegendProps {
   axesId: string;
@@ -28,6 +30,24 @@ export function AxesLegend({ axesId }: AxesLegendProps) {
   const setSignalGain = useWaveformStore((s) => s.setSignalGain);
   const removeSignalFromAxes = useWaveformStore((s) => s.removeSignalFromAxes);
   const [editingGain, setEditingGain] = useState<string | null>(null);
+  // #503: a trace right-clicked, for its Measure menu.
+  const [menu, setMenu] = useState<{ x: number; y: number; signalName: string } | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenu(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenu(null);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menu]);
 
   const runHistory = useWaveformStore((s) => s.runHistory);
   const signalLabels = useWaveformStore((s) => s.signalLabels);
@@ -78,7 +98,15 @@ export function AxesLegend({ axesId }: AxesLegendProps) {
           );
         }
         return (
-          <div key={key} className="axes-legend__row">
+          <div
+            key={key}
+            className="axes-legend__row"
+            data-signal={sig.signalName}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setMenu({ x: event.clientX, y: event.clientY, signalName: sig.signalName });
+            }}
+          >
             <ColorSwatch
               color={sig.color}
               label={nameOf(sig.simId, sig.signalName)}
@@ -125,6 +153,22 @@ export function AxesLegend({ axesId }: AxesLegendProps) {
           </div>
         );
       })}
+      {menu ? (
+        <div
+          ref={menuRef}
+          className="signal-browser__context-menu"
+          style={{ position: "fixed", left: menu.x, top: menu.y }}
+          role="menu"
+          aria-label={`Measure ${menu.signalName}`}
+        >
+          {/* The window the trace is zoomed to, when it is: what the user is looking at. */}
+          <MeasureMenuItems
+            signalName={menu.signalName}
+            window={zoomedWindow(axesEntry, signalCache)}
+            onDone={() => setMenu(null)}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

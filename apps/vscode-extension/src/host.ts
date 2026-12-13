@@ -228,6 +228,8 @@ export class GsimHost implements vscode.Disposable {
 
   /** Every signal forwarded to a sheet to locate, newest last: for the integration suite (#531). */
   readonly locatedSignals: string[] = [];
+  /** #503: the viewer's Measure requests, as forwarded, for the integration tests. */
+  readonly measureRequests: { signalName: string; choice: string }[] = [];
 
   /**
    * Solver processes in flight, by the request id the webview is waiting on.
@@ -1281,6 +1283,27 @@ export class GsimHost implements vscode.Disposable {
         void panel.webview.postMessage({
           type: "gsim/locateSignal",
           signalName: message.signalName,
+        });
+        return true;
+      }
+
+      // #503: a trace's Measure choice, added to the sheet that ran, in that editor.
+      case "gsim/addMeasurement": {
+        const panel = this.lastSchematicPanel;
+        if (!panel) {
+          void vscode.window.showInformationMessage(
+            `Open the schematic that ran to measure ${message.signalName}.`,
+          );
+          return true;
+        }
+        panel.reveal(panel.viewColumn, false);
+        this.measureRequests.push({ signalName: message.signalName, choice: message.choice });
+        void panel.webview.postMessage({
+          type: "gsim/addMeasurement",
+          signalName: message.signalName,
+          choice: message.choice,
+          ...(message.from === undefined ? {} : { from: message.from }),
+          ...(message.to === undefined ? {} : { to: message.to }),
         });
         return true;
       }
