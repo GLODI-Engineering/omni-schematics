@@ -475,7 +475,15 @@ function CanvasSurface() {
   // writing zoom/pan directly, because a naive setZoom() with a stale pan
   // anchors the zoom on the model origin (0,0) instead of the viewport
   // center, producing a diagonal drift on every click (FE-139).
+  //
+  // #568: and not a write that did. While an animated fit runs (a located signal or block is
+  // framed over 250 ms), `onMove` stores each step, rounded; setting the viewport back to that
+  // step interrupted the animation on its first frame, so the view never moved. A store value
+  // that `onMove` itself just wrote is left alone.
+  const movedByFlowRef = useRef<{ x: number; y: number; zoom: number } | null>(null);
   useEffect(() => {
+    const moved = movedByFlowRef.current;
+    if (moved && moved.x === pan.x && moved.y === pan.y && moved.zoom === zoom) return;
     setViewport({ x: pan.x, y: pan.y, zoom });
   }, [pan.x, pan.y, zoom, setViewport]);
 
@@ -519,6 +527,28 @@ function CanvasSurface() {
     const frame = requestAnimationFrame(() => fitSchematic());
     return () => cancelAnimationFrame(frame);
   }, [levelKey, fitSchematic]);
+
+  // #568: a sheet just opened is framed whole, once the canvas has a size and the blocks are
+  // measured: before, it opened at the origin at 100 %, cut off on any window smaller than it.
+  // The size is waited for, a frame at a time and for at most two seconds, because a webview can
+  // mount before its panel has been laid out.
+  const fitRequest = useUiStore((state) => state.fitRequest);
+  useEffect(() => {
+    if (fitRequest === 0) return;
+    let frame = 0;
+    let tries = 0;
+    const attempt = () => {
+      const { width, height } = storeApi.getState();
+      if ((width > 0 && height > 0) || tries > 120) {
+        frame = requestAnimationFrame(() => fitSchematic());
+        return;
+      }
+      tries += 1;
+      frame = requestAnimationFrame(attempt);
+    };
+    frame = requestAnimationFrame(attempt);
+    return () => cancelAnimationFrame(frame);
+  }, [fitRequest, fitSchematic, storeApi]);
 
   // #531: a signal clicked in the Waveforms list is shown here: its wires or its part selected,
   // and framed with some room around them. On the top sheet, where the run's names live.
@@ -1347,7 +1377,9 @@ function CanvasSurface() {
           // Graph store is canonical; React Flow change objects are ignored.
         }}
         onMove={(_, viewport) => {
-          setPan({ x: Math.round(viewport.x), y: Math.round(viewport.y) });
+          const moved = { x: Math.round(viewport.x), y: Math.round(viewport.y) };
+          movedByFlowRef.current = { ...moved, zoom: viewport.zoom };
+          setPan(moved);
           setZoom(viewport.zoom);
         }}
         onSelectionChange={onSelectionChange}
