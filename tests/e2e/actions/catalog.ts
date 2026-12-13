@@ -51,6 +51,8 @@ interface RawPort {
   id: string;
   kind?: { domain?: string };
   label?: string;
+  /** #510: the port exists only while each named parameter holds one of the listed values. */
+  visible_when?: Record<string, unknown[]>;
 }
 
 interface RawParam {
@@ -94,8 +96,16 @@ export function allComponents(): ComponentSpec[] {
       [metadata.ports?.inouts, "inout"],
     ];
     const ports: PortSpec[] = [];
+    // A freshly inserted block has its parameters at their defaults, so a port whose condition
+    // is false there is not drawn (#510): the PID's clamp pins wait for `clamp: signal`.
+    const defaults = new Map((metadata.params ?? []).map((param) => [param.name, param.default]));
+    const shownAtDefaults = (port: RawPort) =>
+      Object.entries(port.visible_when ?? {}).every(([name, values]) =>
+        values.includes(defaults.get(name)),
+      );
     for (const [list, direction] of groups) {
       for (const port of list ?? []) {
+        if (!shownAtDefaults(port)) continue;
         ports.push({
           id: port.id,
           domain: port.kind?.domain ?? "unknown",

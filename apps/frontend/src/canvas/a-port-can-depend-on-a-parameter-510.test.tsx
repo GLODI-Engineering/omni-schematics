@@ -4,8 +4,7 @@
  * neither drawn nor part of a net, and a wire still landing on it is flagged, not dropped.
  *
  * `control.pid`'s clamp pins are the case: they mean something only while `clamp` is `signal`.
- * gsim-core marks them in the catalogue; until that copy lands here, the test marks them on
- * the catalogue's own PID entry, so it exercises the real metadata.
+ * gsim-core marks them in its catalogue (gsim-core#297), and the test reads the shipped copy.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -29,11 +28,9 @@ function pid(): BlockMetadata {
     (item) => item.metadata.name === "control.pid",
   );
   if (!entry) throw new Error("control.pid is not in the catalogue");
-  const metadata = structuredClone(entry.metadata);
-  for (const port of metadata.ports.inputs) {
-    if (port.id === "clamp_hi" || port.id === "clamp_lo") port.visible_when = SIGNAL_ONLY;
-  }
-  return metadata;
+  // gsim-core marks the clamp pins in its catalogue since gsim-core#297; the copy here is the
+  // shipped one, unmodified.
+  return entry.metadata;
 }
 
 function block(params: Record<string, ParamValue>): Block {
@@ -102,9 +99,24 @@ describe("a port that depends on a parameter (#510)", () => {
     expect(ids(metadata, { clamp: "signal" })).toEqual(["in", "clamp_hi", "clamp_lo"]);
   });
 
+  it("is declared by the shipped catalogue on both PIDs' clamp pins (gsim-core#297)", () => {
+    for (const name of ["control.pid", "control.discrete_pid"]) {
+      const entry = (manifest as Array<{ metadata: BlockMetadata }>).find(
+        (item) => item.metadata.name === name,
+      );
+      const clamps = (entry?.metadata.ports.inputs ?? []).filter((port) =>
+        ["clamp_hi", "clamp_lo"].includes(port.id),
+      );
+      expect(clamps.map((port) => [port.id, port.visible_when])).toEqual([
+        ["clamp_hi", SIGNAL_ONLY],
+        ["clamp_lo", SIGNAL_ONLY],
+      ]);
+    }
+  });
+
   it("leaves a block whose ports carry no condition exactly as declared", () => {
     const entry = (manifest as Array<{ metadata: BlockMetadata }>).find(
-      (item) => item.metadata.name === "control.pid",
+      (item) => item.metadata.name === "control.integrator",
     );
     const metadata = entry?.metadata as BlockMetadata;
     // The same arrays, so a memoised node does not redraw.
