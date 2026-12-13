@@ -19,7 +19,9 @@ import { onHostMessage, postToHost } from "../ipc/vscode-host";
 import { followVsCodeTheme } from "../ipc/vscode-theme";
 import { plotRunContainer } from "../results/container-plot";
 import { ErrorBoundary } from "../shell/ErrorBoundary";
+import { ToastHost } from "../shell/ToastHost";
 import { useIpcStore } from "../store";
+import { useToastStore } from "../store/toast";
 import { WaveformTab } from "../waveform/WaveformTab";
 import { applyPlotRequest } from "../waveform/plot-request";
 import { installWaveformRenderHook } from "../waveform/render-hook";
@@ -75,6 +77,16 @@ function boot(): void {
       return;
     }
 
+    // #535: where an export went, said in a toast; a cancelled dialog says nothing.
+    if (message.type === "gsim/saveExportResult") {
+      if (message.error) {
+        useToastStore.getState().pushToast(`The export was not saved: ${message.error}`, 8000);
+      } else if (message.path) {
+        useToastStore.getState().pushToast(`Saved ${message.path}`, 5000);
+      }
+      return;
+    }
+
     if (message.type === "gsim/showSimulation") {
       const current = useIpcStore.getState().lastManifest;
       if (current?.sim_id !== message.simId) {
@@ -98,6 +110,8 @@ function boot(): void {
     <React.StrictMode>
       <ErrorBoundary label="the waveform viewer">
         <WaveformTab />
+        {/* #535: where an export was saved, or why not. */}
+        <ToastHost />
       </ErrorBoundary>
     </React.StrictMode>,
   );

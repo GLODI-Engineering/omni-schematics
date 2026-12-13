@@ -179,6 +179,16 @@ export interface WaveformState {
   /** FE-165: "A"/"B" set the vertical (time) cursors; "AH"/"BH" set the horizontal (value, primary spine) cursors. */
   setAxesCursor: (axesId: string, cursor: "A" | "B" | "AH" | "BH", value: number) => void;
   setAxesPanMode: (axesId: string, panMode: boolean) => void;
+  /** #528: take cursors A and B (and their horizontal twins) off an axes. */
+  clearAxesCursors: (axesId: string) => void;
+  /** #528: which window the axes' measurement strip measures. */
+  setAxesMeasureMode: (axesId: string, mode: "view" | "full" | "cursors") => void;
+  /** #528: a figure-wide toggle of the plot toolbar. */
+  setFigureOption: (
+    figureId: string,
+    option: "showGrid" | "showMarkers" | "timeLinked",
+    value: boolean,
+  ) => void;
   propagateZoom: (axesId: string, xMin: number, xMax: number, yMin: number, yMax: number) => void;
 }
 
@@ -610,6 +620,8 @@ export const useWaveformStore = create<WaveformState>((set, get) => ({
   ensureFigureXCoupling: (figureId) => {
     const figure = get().figures.get(figureId);
     if (!figure || figure.axesIds.length < 2) return;
+    // #528: the user unlinked this figure's time; a new axes does not link it again.
+    if (figure.timeLinked === false) return;
 
     let groupId = figure.autoXCouplingGroupId;
     if (!groupId || !get().couplingGroups.has(groupId)) {
@@ -693,6 +705,62 @@ export const useWaveformStore = create<WaveformState>((set, get) => ({
       axesMap.set(axesId, { ...entry, panMode });
       return { axes: axesMap };
     });
+  },
+
+  clearAxesCursors: (axesId) => {
+    set((state) => {
+      const entry = state.axes.get(axesId);
+      if (!entry) return {};
+      const axesMap = new Map(state.axes);
+      axesMap.set(axesId, {
+        ...entry,
+        cursorA: undefined,
+        cursorB: undefined,
+        cursorAH: undefined,
+        cursorBH: undefined,
+      });
+      return { axes: axesMap };
+    });
+  },
+
+  setAxesMeasureMode: (axesId, mode) => {
+    set((state) => {
+      const entry = state.axes.get(axesId);
+      if (!entry || entry.measureMode === mode) return {};
+      const axesMap = new Map(state.axes);
+      axesMap.set(axesId, { ...entry, measureMode: mode });
+      return { axes: axesMap };
+    });
+  },
+
+  setFigureOption: (figureId, option, value) => {
+    set((state) => {
+      const figure = state.figures.get(figureId);
+      if (!figure) return {};
+      const figures = new Map(state.figures);
+      figures.set(figureId, { ...figure, [option]: value });
+      return { figures };
+    });
+    if (option !== "timeLinked") return;
+    const figure = get().figures.get(figureId);
+    if (!figure) return;
+    if (value) {
+      get().ensureFigureXCoupling(figureId);
+      return;
+    }
+    // Unlinked: the figure's own auto group goes, and with it the shared time range. A group the
+    // user made by hand is theirs, and stays.
+    const groupId = figure.autoXCouplingGroupId;
+    if (groupId) {
+      get().deleteCouplingGroup(groupId);
+      set((state) => {
+        const current = state.figures.get(figureId);
+        if (!current) return {};
+        const figures = new Map(state.figures);
+        figures.set(figureId, { ...current, autoXCouplingGroupId: undefined });
+        return { figures };
+      });
+    }
   },
 
   propagateZoom: (axesId, xMin, xMax, yMin, yMax) => {

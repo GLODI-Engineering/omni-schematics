@@ -2912,10 +2912,13 @@ textarea:focus-visible {
   border: 1px solid var(--wave-border);
   border-radius: 3px;
   background: none;
-  padding: 1px 6px;
+  /* #528: the same 30 x 28 target as the header's other buttons. */
+  min-width: 30px;
+  height: 28px;
+  padding: 0 6px;
   color: var(--wave-text-muted);
-  font-size: 0.7rem;
-  line-height: 1.2;
+  font-size: 17px;
+  line-height: 1;
   cursor: pointer;
 }
 
@@ -3801,14 +3804,15 @@ textarea:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 20px;
+  /* #528: was 22 x 20 with a 12 px glyph, too small to see or hit. */
+  width: 30px;
+  height: 28px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 4px;
   background: transparent;
   color: #64748b;
-  font-size: 12px;
+  font-size: 17px;
   line-height: 1;
   cursor: pointer;
   transition: background 80ms, color 80ms, border-color 80ms;
@@ -4442,4 +4446,155 @@ textarea:focus-visible {
   color: inherit;
   font: inherit;
   text-align: left;
+}
+
+/* #528: the plot toolbar. A 24 px icon on a 32 px target, every button named in its tooltip. */
+.plot-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 8px 4px;
+  border-bottom: 1px solid var(--wave-plot-border, #dde5ee);
+}
+
+.plot-toolbar__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wave-axis-label, #334155);
+  cursor: pointer;
+}
+
+.plot-toolbar__btn:hover:not(:disabled) {
+  background: var(--wave-surface-sunken, #f1f5f9);
+  border-color: var(--wave-tick, #cbd5e1);
+}
+
+.plot-toolbar__btn.is-active {
+  background: #dbeafe;
+  border-color: #60a5fa;
+  color: #1d4ed8;
+}
+
+.plot-toolbar__btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.plot-toolbar__btn:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 1px;
+}
+
+.plot-toolbar__sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: var(--wave-tick, #cbd5e1);
+}
+
+.plot-toolbar__scope {
+  margin-left: auto;
+  color: var(--wave-tick-text, #64748b);
+  font-size: 0.75rem;
+}
+
+.figure-manager:focus {
+  outline: none;
+}
+
+/* #535: the export menu. */
+.plot-menu {
+  position: fixed;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  min-width: 240px;
+  padding: 4px;
+  border: 1px solid var(--wave-tick, #cbd5e1);
+  border-radius: 6px;
+  background: var(--wave-surface, #ffffff);
+  color: var(--wave-axis-label, #334155);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 18%);
+  font-size: 0.8125rem;
+}
+
+.plot-menu__item {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plot-menu__item:hover,
+.plot-menu__item:focus-visible,
+.plot-menu__chip:hover,
+.plot-menu__chip:focus-visible {
+  background: var(--wave-surface-sunken, #f1f5f9);
+  outline: none;
+}
+
+.plot-menu__group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+}
+
+.plot-menu__inline {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.plot-menu__chip {
+  min-width: 32px;
+  padding: 4px 6px;
+  border: 1px solid var(--wave-tick, #cbd5e1);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.plot-menu__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+}
+
+.plot-menu__sep {
+  height: 1px;
+  margin: 4px 2px;
+  border: 0;
+  background: var(--wave-tick, #cbd5e1);
+}
+
+/* #528: a cursor is moved by its tag; the line stays out of the way of the plot's own drag. */
+.axes-cursor__tag--drag {
+  min-width: 14px;
+  padding: 2px 5px;
+  font-size: 0.75rem;
+  text-align: center;
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+
+.measurements-bar__cursors {
+  margin-left: 8px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--wave-axis-label, #334155);
+  font-variant-numeric: tabular-nums;
 }

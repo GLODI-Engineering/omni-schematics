@@ -163,13 +163,37 @@ function measuredSpan(
   return to >= from ? [from, to] : null;
 }
 
+/** The trace's value at time `t`, linearly between the samples either side (#528's ΔV). */
+export function valueAt(signal: WaveformSignal, t: number): number {
+  const { time, values } = signal;
+  const n = Math.min(time.length, values.length);
+  if (n === 0) return Number.NaN;
+  if (t <= (time[0] as number)) return values[0] as number;
+  if (t >= (time[n - 1] as number)) return values[n - 1] as number;
+  let lo = 0;
+  let hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if ((time[mid] as number) <= t) lo = mid;
+    else hi = mid;
+  }
+  const t0 = time[lo] as number;
+  const t1 = time[hi] as number;
+  const v0 = values[lo] as number;
+  const v1 = values[hi] as number;
+  return t1 === t0 ? v0 : v0 + ((v1 - v0) * (t - t0)) / (t1 - t0);
+}
+
 export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
   const axes = useWaveformStore((s) => s.axes.get(axesId));
   const signalCache = useWaveformStore((s) => s.signalCache);
   const setAxesMeasurements = useWaveformStore((s) => s.setAxesMeasurements);
   const setAxesMeasuredSignals = useWaveformStore((s) => s.setAxesMeasuredSignals);
 
-  const [mode, setMode] = useState<MeasurementWindowMode>("view");
+  // In the store (#528), so the plot toolbar's Cursors button can switch it.
+  const mode: MeasurementWindowMode = axes?.measureMode ?? "view";
+  const setAxesMeasureMode = useWaveformStore((s) => s.setAxesMeasureMode);
+  const setMode = (next: MeasurementWindowMode) => setAxesMeasureMode(axesId, next);
   const signalLabels = useWaveformStore((s) => s.signalLabels);
   // Folded on first open (#506). Unfolded, the two chip grids are eleven measurements and one
   // chip per trace; in a narrow axes they wrapped to one chip per row and took nearly the whole
@@ -231,6 +255,7 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
   }, [zoomed, xMin, xMax]);
 
   const effectiveMode: MeasurementWindowMode = mode === "cursors" && !haveCursors ? "view" : mode;
+  const cursorsOn = effectiveMode === "cursors" && haveCursors;
   const window: [number, number] | null =
     effectiveMode === "cursors" && haveCursors
       ? [Math.min(cursorA, cursorB), Math.max(cursorA, cursorB)]
@@ -360,6 +385,12 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
           {approximate ? "≈ " : ""}
           {spanText}
         </span>
+        {effectiveMode === "cursors" && haveCursors ? (
+          <span className="measurements-bar__cursors" data-testid="cursor-readout">
+            Δt {formatValue(Math.abs(cursorB - cursorA), "s")} · 1/Δt{" "}
+            {formatValue(1 / Math.abs(cursorB - cursorA || Number.NaN), "Hz")}
+          </span>
+        ) : null}
       </div>
 
       {/* Two horizontal grids, in the order the question is asked: *which
@@ -422,6 +453,11 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
                     {MEASUREMENT_LABELS[key]}
                   </th>
                 ))}
+                {cursorsOn ? (
+                  <th scope="col" title="The trace's value at cursor B minus its value at cursor A">
+                    ΔV (B−A)
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
@@ -440,6 +476,14 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
                   {measurements.map((key) => (
                     <td key={key}>{cellText(signal, key)}</td>
                   ))}
+                  {cursorsOn ? (
+                    <td data-testid="cursor-delta">
+                      {formatValue(
+                        valueAt(signal, cursorB as number) - valueAt(signal, cursorA as number),
+                        signal.unit,
+                      )}
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

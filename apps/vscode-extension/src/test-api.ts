@@ -53,6 +53,9 @@ export interface GsimTestApi {
   /** Each reveal of the run channel, as its `preserveFocus` (#525). */
   runOutputReveals(): (boolean | undefined)[];
 
+  /** Every figure or table the viewer exported, as the paths written (#535). */
+  savedExports(): string[];
+
   /** What the status bar's running item says now, or undefined before the first run (#525). */
   runStatusText(): string | undefined;
 
@@ -161,6 +164,8 @@ export function createTestApi(host: GsimHost): GsimTestApi {
       const channel = host.runOutput as { reveals?: (boolean | undefined)[] };
       return [...(channel.reveals ?? [])];
     },
+
+    savedExports: () => [...host.savedExports],
 
     runStatusText: () => host.runStatusText(),
     refusalNotice: () => host.refusalNotice(),
