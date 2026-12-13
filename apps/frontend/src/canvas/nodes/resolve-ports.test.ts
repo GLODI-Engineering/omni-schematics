@@ -98,8 +98,8 @@ describe("resolveBlockPorts", () => {
   });
 
   it("leaves a block with no variadic group exactly as declared", () => {
-    const metadata = metadataFor("control.pid");
-    const resolved = resolveBlockPorts(metadata, { kp: 1 });
+    const metadata = metadataFor("control.integrator");
+    const resolved = resolveBlockPorts(metadata, { x0: 0 });
     expect(resolved.inputs).toBe(metadata.ports.inputs);
     expect(resolved.outputs).toBe(metadata.ports.outputs);
   });
