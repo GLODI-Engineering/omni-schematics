@@ -1024,6 +1024,33 @@ suite("Omni Schematics — VS Code integration", () => {
      * #492: a run's `kind=measure` results land in `<netlist stem>.log`, which nothing read. They
      * now reach the result document and the waveform panel's Measurements table.
      */
+    /**
+     * #533: the strip under a plot measures the span on screen, from the run's container read at
+     * full resolution, not from the points the chart drew.
+     */
+    test("the measurement strip measures the zoomed span from the container (#533)", async () => {
+      await vscode.commands.executeCommand("omniSchematics.showWaveforms");
+      await api.waitForWebview("waveform");
+      const got = await api.probe<{
+        span: string;
+        rms: string;
+        reference: number;
+        samples: number;
+        rows: number;
+      }>("waveform", "stripAfterZoom", { signal: "I(l1)", from: 6e-5, to: 8e-5 }, 30_000);
+      console.log(`[integration] #533 strip: ${JSON.stringify(got)}`);
+      assert.ok(got.samples > 10, `the span holds samples: ${got.samples} of ${got.rows}`);
+      assert.match(got.span, /^View 60\.000–80\.000 µs$/, "the strip names the span it measured");
+      const match = /(-?[\d.]+)\s*(m?)A/.exec(got.rms);
+      assert.ok(match, `the strip shows an RMS, got "${got.rms}"`);
+      const shown = Number(match[1]) * (match[2] === "m" ? 1e-3 : 1);
+      assert.ok(
+        // Four figures are shown, so half a unit in the fourth is all the room there is.
+        Math.abs(shown - got.reference) / got.reference < 5e-4,
+        `RMS over the view ${shown} A, reference ${got.reference} A`,
+      );
+    });
+
     test("a sheet's measurement results reach the result document and the panel", async () => {
       await api.probe(
         "schematic",

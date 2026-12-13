@@ -268,4 +268,32 @@ describe("a window is not read again for a few pixels (#530)", () => {
     unsubscribe();
     expect(writes).toBe(1);
   });
+
+  /**
+   * #533: a measurement reads every sample of its window, whatever the chart drew: the whole
+   * run's every row, or every row inside a window.
+   */
+  it("reads every sample of a window for measuring, not the drawn points", async () => {
+    const { exactSamples, containerFor } = await import("./container-plot");
+    await plot();
+    const rows = containerFor("run-1")?.rows ?? 0;
+    expect(rows).toBeGreaterThan(0);
+
+    const whole = await exactSamples("run-1", ["V(n_out)"], null);
+    expect(whole?.time.length).toBe(rows);
+    expect(whole?.approximate).toBe(false);
+
+    const [from, to] = containerFor("run-1")?.extent ?? [0, 0];
+    const quarter: [number, number] = [from, from + (to - from) / 4];
+    const part = await exactSamples("run-1", ["V(n_out)"], quarter);
+    const inside = (part?.time ?? new Float64Array()).filter(
+      (t) => t >= quarter[0] && t <= quarter[1],
+    );
+    const expected = (whole?.time ?? new Float64Array()).filter(
+      (t) => t >= quarter[0] && t <= quarter[1],
+    );
+    expect(inside.length).toBe(expected.length);
+
+    expect(await exactSamples("not-a-run", ["V(n_out)"], null)).toBeNull();
+  });
 });

@@ -3455,6 +3455,14 @@ textarea:focus-visible {
   cursor: pointer;
 }
 
+/* #533: the span the values were measured over, "View 1.414–1.440 ms". */
+.measurements-bar__span {
+  color: var(--wave-text-muted);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .measurements-bar__window button + button {
   border-left: 1px solid var(--wave-border);
 }

@@ -27,13 +27,23 @@
  * could make a 2 A current read as 20 A. These values come from the cached
  * samples, untouched.
  *
- * **Full range or between the cursors.** A measurement over the whole run
- * is usually the wrong one — the RMS of a waveform that includes its own
- * start-up transient is not the RMS of the steady state. Placing cursors A
- * and B and switching to "A–B" is how that is asked for.
+ * **What you see, the whole run, or between the cursors (#533).** A measurement over the whole
+ * run is usually the wrong one — the RMS of a waveform that includes its own start-up transient
+ * is not the RMS of the steady state. So the default window is the one on screen ("View"): zoom
+ * into the steady state and the numbers follow, once the gesture stops. "Full" is the whole run,
+ * and "A–B" is between the cursors. The strip always says which span it measured.
+ *
+ * **Every sample, not the drawn ones.** A chart holds the window it draws, reduced to its width;
+ * after a zoom, only that window. Measuring that was neither the run nor exact. When a run's
+ * container backs the traces, the window is read again at full resolution for measuring.
+ *
+ * Every trace on the axes is measured unless it is unticked, and the table shows without being
+ * asked for: "0 of 1 signal" with no numbers was a strip that looked empty (#533).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { exactSamples } from "../results/container-plot";
+import { labelOf } from "../results/signal-labels";
 import { useWaveformStore } from "../store/waveform";
 import { MEASUREMENT_LABELS, type MeasurementKey } from "./measurements";
 import { type MeasurementTable, measure } from "./measurements-client";
@@ -61,19 +71,114 @@ export interface MeasurementsBarProps {
   axesId: string;
 }
 
+/** Which span the strip measures (#533). */
+export type MeasurementWindowMode = "view" | "full" | "cursors";
+
+/** How long the view must hold still before it is measured: a wheel zoom is many frames. */
+export const VIEW_SETTLE_MS = 150;
+
+/** `1.414–1.440 ms`: both ends in one prefix, the larger end's. */
+export function formatSpan(from: number, to: number): string {
+  const largest = Math.max(Math.abs(from), Math.abs(to));
+  const prefixes: Array<[number, string]> = [
+    [1, "s"],
+    [1e-3, "ms"],
+    [1e-6, "µs"],
+    [1e-9, "ns"],
+  ];
+  const [scale, unit] = prefixes.find(([step]) => largest >= step) ?? [1e-9, "ns"];
+  const digits = (value: number) => {
+    const scaled = value / scale;
+    return Math.abs(scaled) >= 100 ? scaled.toFixed(1) : scaled.toFixed(3);
+  };
+  return `${digits(from)}–${digits(to)} ${unit}`;
+}
+
+/** The measured signal's name part, so a choice survives the next run's new sim id. */
+function nameOf(signalKey: string): string {
+  const at = signalKey.indexOf("::");
+  return at < 0 ? signalKey : signalKey.slice(at + 2);
+}
+
+interface MeasuredSamples {
+  signals: WaveformSignal[];
+  approximate: boolean;
+}
+
+/**
+ * The samples to measure: each run's container read again at full resolution over `window`, or,
+ * for a run with no container (an inline result, a live stream), the cached samples, which are
+ * already the whole run.
+ */
+async function samplesFor(
+  signals: WaveformSignal[],
+  window: [number, number] | null,
+): Promise<MeasuredSamples> {
+  const bySim = new Map<string, WaveformSignal[]>();
+  for (const signal of signals) {
+    const list = bySim.get(signal.simId) ?? [];
+    list.push(signal);
+    bySim.set(signal.simId, list);
+  }
+  const out: WaveformSignal[] = [];
+  let approximate = false;
+  for (const [simId, list] of bySim) {
+    let exact: Awaited<ReturnType<typeof exactSamples>> = null;
+    try {
+      exact = await exactSamples(
+        simId,
+        list.map((signal) => signal.name),
+        window,
+      );
+    } catch {
+      exact = null; // a failed read measures what is in hand rather than nothing
+    }
+    for (const signal of list) {
+      const values = exact?.columns.get(signal.name);
+      out.push(exact && values ? { ...signal, time: exact.time, values } : signal);
+    }
+    approximate ||= exact?.approximate ?? false;
+  }
+  return { signals: out, approximate };
+}
+
+/** The span the samples actually cover inside `window`: what the strip says it measured. */
+function measuredSpan(
+  signals: WaveformSignal[],
+  window: [number, number] | null,
+): [number, number] | null {
+  let from = Number.POSITIVE_INFINITY;
+  let to = Number.NEGATIVE_INFINITY;
+  for (const signal of signals) {
+    const n = signal.time.length;
+    if (n === 0) continue;
+    from = Math.min(from, signal.time[0] as number);
+    to = Math.max(to, signal.time[n - 1] as number);
+  }
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return null;
+  if (window) {
+    from = Math.max(from, window[0]);
+    to = Math.min(to, window[1]);
+  }
+  return to >= from ? [from, to] : null;
+}
+
 export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
   const axes = useWaveformStore((s) => s.axes.get(axesId));
   const signalCache = useWaveformStore((s) => s.signalCache);
   const setAxesMeasurements = useWaveformStore((s) => s.setAxesMeasurements);
   const setAxesMeasuredSignals = useWaveformStore((s) => s.setAxesMeasuredSignals);
 
-  const [useCursors, setUseCursors] = useState(false);
+  const [mode, setMode] = useState<MeasurementWindowMode>("view");
+  const signalLabels = useWaveformStore((s) => s.signalLabels);
   // Folded on first open (#506). Unfolded, the two chip grids are eleven measurements and one
   // chip per trace; in a narrow axes they wrapped to one chip per row and took nearly the whole
   // cell, so a fresh run opened with every trace squeezed into a strip. Folded, the bar is one
   // line, and any results already asked for still show under it.
   const [collapsed, setCollapsed] = useState(true);
   const [table, setTable] = useState<MeasurementTable>({});
+  const [span, setSpan] = useState<[number, number] | null>(null);
+  const [approximate, setApproximate] = useState(false);
   const requestRef = useRef(0);
 
   const measurements = axes?.measurements ?? DEFAULT_MEASUREMENTS;
@@ -96,25 +201,42 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
     return map;
   }, [axes?.signals]);
 
-  const measuredKeys = axes?.measuredSignals ?? [];
-
-  // Only these are measured. Nothing is selected until someone says so, so
-  // ticking a measurement costs nothing until it is pointed at a trace.
-  const selectedSignals = useMemo(
-    () => signals.filter((sig) => measuredKeys.includes(`${sig.simId}::${sig.name}`)),
-    // Joined rather than passed as an array: a fresh array each render would
-    // re-measure on every render, and the *contents* are what matter here.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: see above
-    [signals, measuredKeys.join("\u0000")],
-  );
+  // #533: every trace is measured until the user unticks one. A choice is kept by signal name,
+  // so the next run, under a new sim id, is measured the same way.
+  const explicit = axes?.measuredSignals;
+  // Joined, so the memo below compares the contents and not a fresh array each render.
+  const chosen = explicit ? explicit.map(nameOf).join("\u0000") : null;
+  const selectedSignals = useMemo(() => {
+    if (chosen === null) return signals;
+    const names = new Set(chosen.split("\u0000"));
+    return signals.filter((signal) => names.has(signal.name));
+  }, [signals, chosen]);
+  const measuredKeys = selectedSignals.map((sig) => `${sig.simId}::${sig.name}`);
 
   const cursorA = axes?.cursorA;
   const cursorB = axes?.cursorB;
   const haveCursors = cursorA !== undefined && cursorB !== undefined;
-  const window: [number, number] | undefined =
-    useCursors && haveCursors
+  const xMin = axes?.xMin;
+  const xMax = axes?.xMax;
+  const zoomed = xMin !== undefined && xMax !== undefined && xMax > xMin;
+
+  // The view is measured once it holds still: a wheel zoom is a stream of frames.
+  const [settledView, setSettledView] = useState<[number, number] | null>(
+    zoomed ? [xMin, xMax] : null,
+  );
+  useEffect(() => {
+    const next: [number, number] | null = zoomed ? [xMin as number, xMax as number] : null;
+    const timer = setTimeout(() => setSettledView(next), VIEW_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [zoomed, xMin, xMax]);
+
+  const effectiveMode: MeasurementWindowMode = mode === "cursors" && !haveCursors ? "view" : mode;
+  const window: [number, number] | null =
+    effectiveMode === "cursors" && haveCursors
       ? [Math.min(cursorA, cursorB), Math.max(cursorA, cursorB)]
-      : undefined;
+      : effectiveMode === "view"
+        ? settledView
+        : null;
 
   useEffect(() => {
     // A reply that lands after the window has changed again would overwrite
@@ -124,22 +246,35 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
     let cancelled = false;
     if (selectedSignals.length === 0 || measurements.length === 0) {
       setTable({});
+      setSpan(null);
       return;
     }
-    void measure({ signals: selectedSignals, measurements, ...(window ? { window } : {}) }).then(
-      (result) => {
-        if (cancelled || ticket !== requestRef.current) return;
-        setTable(result);
-      },
-    );
+    void (async () => {
+      const samples = await samplesFor(selectedSignals, window);
+      const result = await measure({
+        signals: samples.signals,
+        measurements,
+        ...(window ? { window } : {}),
+      });
+      if (cancelled || ticket !== requestRef.current) return;
+      setTable(result);
+      setSpan(measuredSpan(samples.signals, window));
+      setApproximate(samples.approximate);
+    })();
     return () => {
       cancelled = true;
     };
   }, [selectedSignals, measurements, window?.[0], window?.[1]]);
 
+  const modeName = { view: "View", full: "Full run", cursors: "A–B" }[effectiveMode];
+  const spanText = `${modeName}${span ? ` ${formatSpan(span[0], span[1])}` : ""}`;
+  const displayName = (signal: WaveformSignal) =>
+    labelOf(signalLabels.get(signal.simId), signal.name);
+
   if (signals.length === 0) return null;
 
   function toggleSignal(signalKey: string) {
+    // The first untick turns "every trace" into an explicit list of the rest.
     const next = measuredKeys.includes(signalKey)
       ? measuredKeys.filter((k) => k !== signalKey)
       : [...measuredKeys, signalKey];
@@ -182,17 +317,28 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
         <div className="measurements-bar__window" role="group" aria-label="Measurement window">
           <button
             type="button"
-            className={!useCursors ? "is-active" : ""}
-            onClick={() => setUseCursors(false)}
+            className={effectiveMode === "view" ? "is-active" : ""}
+            aria-pressed={effectiveMode === "view"}
+            onClick={() => setMode("view")}
+            title="Measure what the plot shows: zoom or pan, and the numbers follow"
+          >
+            View
+          </button>
+          <button
+            type="button"
+            className={effectiveMode === "full" ? "is-active" : ""}
+            aria-pressed={effectiveMode === "full"}
+            onClick={() => setMode("full")}
             title="Measure over the whole run"
           >
             Full
           </button>
           <button
             type="button"
-            className={useCursors ? "is-active" : ""}
+            className={effectiveMode === "cursors" ? "is-active" : ""}
+            aria-pressed={effectiveMode === "cursors"}
             disabled={!haveCursors}
-            onClick={() => setUseCursors(true)}
+            onClick={() => setMode("cursors")}
             title={
               haveCursors
                 ? "Measure between cursors A and B"
@@ -202,6 +348,18 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
             A–B
           </button>
         </div>
+        <span
+          className="measurements-bar__span"
+          data-testid="measurement-span"
+          title={
+            approximate
+              ? "This span holds more samples than are read for a measurement, so these values come from a peak-preserving reduction of it. Zoom in for exact values."
+              : "The span these values were measured over"
+          }
+        >
+          {approximate ? "≈ " : ""}
+          {spanText}
+        </span>
       </div>
 
       {/* Two horizontal grids, in the order the question is asked: *which
@@ -239,7 +397,7 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
                     style={{ background: colorOf.get(key) ?? "#94a3b8" }}
                     aria-hidden="true"
                   />
-                  {sig.name}
+                  {displayName(sig)}
                 </label>
               );
             })}
@@ -247,16 +405,12 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
         </div>
       )}
 
-      {collapsed ? (
-        <p className="measurements-bar__collapsed-note">
-          {selectedSignals.length} of {signals.length} {signals.length === 1 ? "signal" : "signals"}{" "}
-          · {measurements.map((key) => MEASUREMENT_LABELS[key]).join(", ")}
-        </p>
-      ) : null}
       {selectedSignals.length === 0 ? (
-        collapsed ? null : (
-          <p className="measurements-bar__collapsed-note">Tick a signal above to measure it.</p>
-        )
+        <p className="measurements-bar__collapsed-note">
+          {collapsed
+            ? "No trace is measured: open the choices to tick one."
+            : "Tick a signal above to measure it."}
+        </p>
       ) : (
         <div className="measurements-bar__scroll">
           <table className="measurements-bar__table">
@@ -281,7 +435,7 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
                       }}
                       aria-hidden="true"
                     />
-                    {signal.name}
+                    <span title={signal.name}>{displayName(signal)}</span>
                   </th>
                   {measurements.map((key) => (
                     <td key={key}>{cellText(signal, key)}</td>
