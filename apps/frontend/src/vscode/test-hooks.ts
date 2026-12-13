@@ -271,8 +271,23 @@ const PROBES: Record<string, Probe> = {
     const axesId = [...store.axes.keys()][0];
     if (!axesId) throw new Error("no axes");
     store.resetAxesSignals(axesId, [{ simId, signalName: name }]);
+    // The chart is rebuilt for the new signal, and the rebuilt chart's autoscale writes the whole
+    // run back into the store. On a slow runner that lands after a zoom set too early and undoes
+    // it, so zoom, then wait until the store has kept the zoom for 600 ms; re-zoom at most 5 times.
+    const kept = () => {
+      const axes = useWaveformStore.getState().axes.get(axesId);
+      return axes?.xMin === from && axes?.xMax === to;
+    };
     await new Promise((resolve) => setTimeout(resolve, 500));
-    useWaveformStore.getState().setAxesZoom(axesId, from, to);
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      useWaveformStore.getState().setAxesZoom(axesId, from, to);
+      let held = true;
+      for (let tick = 0; tick < 6 && held; tick += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        held = kept();
+      }
+      if (held) break;
+    }
 
     const whole = await exactSamples(simId, [name], null);
     const values = whole?.columns.get(name);
