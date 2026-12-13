@@ -324,9 +324,10 @@ function commitWireToPort(
     finalDst.exitDir,
   );
   const waypoints: Array<[number, number]> = routed.slice(1, -1);
+  const id = `wire-${crypto.randomUUID()}`;
   mutateActiveModelFromStore("draw wire", (model) => {
     model.wires.push({
-      id: `wire-${crypto.randomUUID()}`,
+      id,
       from: { block: finalSrc.blockId, port: finalSrc.portId },
       to: { block: finalDst.blockId, port: finalDst.portId },
       waypoints,
@@ -337,6 +338,17 @@ function commitWireToPort(
       // `signal-bus` while its block is `signal`. See `wire-kind.ts`.
       kind: finalSrc.kind,
     });
+    // Drawn pin to pin with no corners placed by hand, the wire is the router's to lay out, and
+    // it gets the router that knows which way each pin faces and what the sheet metrics count
+    // (#536), the one a moved part's wires get. The quick route above only knew the drag's
+    // posture, and left an inductor's lower lead climbing back over its own pin.
+    if (explicitWaypoints.length === 0) {
+      const drawn = model.wires.find((wire) => wire.id === id);
+      if (drawn) drawn.waypoints = [];
+      rerouteWiresForBlocks(model, new Set([finalSrc.blockId, finalDst.blockId]), {
+        onlyWires: new Set([id]),
+      });
+    }
   });
 }
 
@@ -1203,6 +1215,8 @@ function CanvasSurface() {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         nodesDraggable={canvasTool === "select"}
+        snapToGrid={activeModel.grid > 0}
+        snapGrid={[activeModel.grid || 1, activeModel.grid || 1]}
         // FE-150: ReactFlow's defaults are panOnDrag=true / selectionOnDrag=false,
         // so a plain left-drag always pans — rubber-band select only works via
         // Shift+drag. With the Select tool active, a plain drag on empty canvas
@@ -1288,9 +1302,12 @@ function CanvasSurface() {
             return;
           }
 
+          // A dragged part lands on the sheet's grid, as an inserted one does (#536). Off the grid
+          // its pins are too, and a wire between two pins a unit or two apart draws a jog.
+          const grid = activeModel.grid > 0 ? activeModel.grid : 1;
           const nextPosition: [number, number] = [
-            Math.round(node.position.x),
-            Math.round(node.position.y),
+            Math.round(node.position.x / grid) * grid,
+            Math.round(node.position.y / grid) * grid,
           ];
           const delta: [number, number] = [
             nextPosition[0] - original.position[0],
