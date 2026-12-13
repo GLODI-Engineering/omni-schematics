@@ -104,8 +104,9 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
-        "kind": "physical-electrical"
+        "net": "out",
+        "kind": "physical-electrical",
+        "label": "out"
       },
       {
         "id": "wire3",

@@ -27,6 +27,12 @@ describe("signal labels in the drawing's words", () => {
       readFileSync(join(REPO_ROOT, "examples", "buck_converter.gsim_sch"), "utf8"),
     );
     model = document.model;
+    // The example names its nodes (#531); these tests are about the ones nobody named, so the
+    // names are taken off and the compiler goes back to the part-and-pin names it generates.
+    for (const wire of model.wires) {
+      wire.net = null;
+      wire.label = null;
+    }
     const compiled = compileSchematic(engine, document.model);
     labels = signalLabelsFor(model, compiled.provenance as RunProvenance);
   }, 30_000);

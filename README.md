@@ -304,7 +304,7 @@ run = results.run_netlist_text(sheet.compile(), mode="transient", tfinal=5e-3, d
 
 # Steady state only: this buck's output LC rings for about 2.2 ms after startup.
 steady = measure.Window(from_=3e-3)
-v_out = run.trace.samples("V(n_cout_p)")
+v_out = run.trace.samples("V(out)")
 gate = run.trace.samples("gate")
 
 print(f"V_out  {measure.mean(v_out, steady):.2f} V")
@@ -322,7 +322,8 @@ f_sw   100 kHz
 
 `run.trace.names` lists what a run produced. Nets are named after an endpoint
 unless you name them, so `connect(..., net="out")` in a generator is what makes
-`V(out)` exist instead of `V(n_cout_p)`.
+`V(out)` exist instead of a generated name such as `V(n_cout_p)`. Every example
+names its main nodes this way.
 
 Building a sheet from scratch rather than loading one is the same library:
 `examples/build_buck_converter.py` is a complete, CI-checked example of it, and

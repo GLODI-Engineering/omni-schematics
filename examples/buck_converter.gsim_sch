@@ -282,8 +282,9 @@
           ]
         ],
         "pinned": false,
-        "net": null,
-        "kind": "physical-electrical"
+        "net": "in",
+        "kind": "physical-electrical",
+        "label": "in"
       },
       {
         "id": "wire2",
@@ -327,7 +328,7 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
+        "net": "sw",
         "kind": "physical-electrical"
       },
       {
@@ -342,8 +343,9 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
-        "kind": "physical-electrical"
+        "net": "sw",
+        "kind": "physical-electrical",
+        "label": "sw"
       },
       {
         "id": "wire6",
@@ -357,7 +359,7 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
+        "net": "sw",
         "kind": "physical-electrical"
       },
       {
@@ -372,7 +374,7 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
+        "net": "sw",
         "kind": "physical-electrical"
       },
       {
@@ -392,7 +394,7 @@
           ]
         ],
         "pinned": false,
-        "net": null,
+        "net": "sw",
         "kind": "physical-electrical"
       },
       {
@@ -407,8 +409,9 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
-        "kind": "physical-electrical"
+        "net": "out",
+        "kind": "physical-electrical",
+        "label": "out"
       },
       {
         "id": "wire10",
@@ -422,7 +425,7 @@
         },
         "waypoints": [],
         "pinned": false,
-        "net": null,
+        "net": "out",
         "kind": "physical-electrical"
       },
       {
@@ -442,7 +445,7 @@
           ]
         ],
         "pinned": false,
-        "net": null,
+        "net": "out",
         "kind": "physical-electrical"
       },
       {

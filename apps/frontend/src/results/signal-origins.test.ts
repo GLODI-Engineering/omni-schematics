@@ -65,11 +65,11 @@ describe("the compiler's map, as the engine emits it", () => {
   });
 
   it("resolves a node voltage to every drawn port on that node", () => {
-    // `n_cout_p` is where the inductor, the output capacitor and the load meet — three ports of
+    // `out` is where the inductor, the output capacitor and the load meet — three ports of
     // three different blocks, which is why a node voltage gets no single `block`.
     // The example is drawn with junction dots (#536), and the dot where the output rail meets
     // the capacitor is a drawn point of this node too: the map lists it by its one port, `node`.
-    const origins = originsOfSignal(index, "V(n_cout_p)");
+    const origins = originsOfSignal(index, "V(out)");
     expect(origins.length).toBeGreaterThan(1);
     const parts = origins.filter((origin) => origin.port !== "node");
     expect(new Set(parts.map((origin) => origin.blocks.join(".")))).toEqual(
@@ -79,8 +79,8 @@ describe("the compiler's map, as the engine emits it", () => {
       expect(origin.port).toBeTruthy();
     }
     // Ambiguous, so no narrowed answer — but the full one is carried.
-    expect(originFieldsOf(index, "V(n_cout_p)").block).toBeUndefined();
-    expect(originFieldsOf(index, "V(n_cout_p)").origins).toEqual(origins);
+    expect(originFieldsOf(index, "V(out)").block).toBeUndefined();
+    expect(originFieldsOf(index, "V(out)").origins).toEqual(origins);
   });
 
   it("resolves a signal-domain block's own output name through the elements", () => {

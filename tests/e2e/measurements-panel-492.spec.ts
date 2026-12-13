@@ -51,13 +51,13 @@ test("e2e #492: a measurement added in the panel is in the text, and deleted in 
   await expect(list.getByRole("button", { name: "I(l1)" })).toBeVisible();
   // Every element current is a produced signal since gsim-core 0.20.0 (#291), the capacitor's too.
   await expect(list.getByRole("button", { name: "I(cout)" })).toBeVisible();
-  await signal.pressSequentially("n_cout");
-  await expect(list.getByRole("button")).toHaveText(["V(n_cout_p)"]);
-  await list.getByRole("button", { name: "V(n_cout_p)" }).click();
-  await expect(signal).toHaveValue("V(n_cout_p)");
+  await signal.pressSequentially("V(out");
+  await expect(list.getByRole("button")).toHaveText(["V(out)"]);
+  await list.getByRole("button", { name: "V(out)" }).click();
+  await expect(signal).toHaveValue("V(out)");
   await appPage.getByLabel("m1 from").fill("4m");
   await appPage.getByLabel("m1 to").fill("5m");
-  await expect(text).toHaveValue("m1 type=avg out=V(n_cout_p) from=4m to=5m");
+  await expect(text).toHaveValue("m1 type=avg out=V(out) from=4m to=5m");
 
   // A second one typed in the text becomes a row.
   await text.click();

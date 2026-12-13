@@ -708,8 +708,17 @@ suite("Omni Schematics — VS Code integration", () => {
           .sort();
       await api.probe("schematic", "run", { tEnd: 1e-4, tStep: 1e-7 }, 120_000);
       await showSheet();
+      // The example names its input, switching and output nodes (#531); the gate's node is the
+      // one left for the editor to name.
+      const given = (
+        await api.probe<Array<{ text: string; auto: boolean }>>("schematic", "netNames")
+      )
+        .filter((tag) => !tag.auto)
+        .map((tag) => tag.text)
+        .sort();
+      assert.deepEqual(given, ["in", "out", "sw"], "the example's own names are drawn");
       const first = await autoNames();
-      assert.ok(first.length >= 3, `unnamed nodes show names after a run: ${first.join(", ")}`);
+      assert.deepEqual(first, ["S1.g"], "the unnamed node shows a name after a run");
       for (const name of first) assert.match(name, /^[A-Za-z]+\d*\.[A-Za-z0-9_]+$/, name);
 
       await api.probe("schematic", "run", { tEnd: 1e-4, tStep: 1e-7 }, 120_000);
@@ -732,6 +741,9 @@ suite("Omni Schematics — VS Code integration", () => {
       for (const name of first) {
         assert.ok(list.includes(`V(${name})`), `the list has V(${name}): ${list.join(", ")}`);
       }
+      for (const name of given) {
+        assert.ok(list.includes(`V(${name})`), `the list has V(${name}): ${list.join(", ")}`);
+      }
       assert.ok(list.includes("I(L1)"), `a branch current reads by designator: ${list.join(", ")}`);
     });
 
@@ -746,7 +758,7 @@ suite("Omni Schematics — VS Code integration", () => {
       // The axes that holds neither trace yet, so landing there is the probe's doing: on the
       // buck's default layout that is the second axes after the currents, the signal one.
       const fresh = (names: string[]) =>
-        !names.some((name) => /^I\(l1\)$/i.test(name) || /^V\(n_cout_p\)$/i.test(name));
+        !names.some((name) => /^I\(l1\)$/i.test(name) || /^V\(out\)$/i.test(name));
       let selected: { axesId: string | null; active: string | null } = {
         axesId: null,
         active: null,
@@ -860,7 +872,7 @@ suite("Omni Schematics — VS Code integration", () => {
       assert.deepEqual(part.request?.blocks, ["l1"], JSON.stringify(part));
       assert.deepEqual(part.selection, ["l1"], "the inductor is selected on the sheet");
 
-      await click("V(n_cout_p)");
+      await click("V(out)");
       const node = await shown((got) => got.highlighted.length > 0 && got.selection.length === 0);
       assert.ok(
         node.highlighted.length >= 3,
@@ -1163,7 +1175,7 @@ suite("Omni Schematics — VS Code integration", () => {
         quiet: { instances: number; draws: number };
         scales: [number, number][];
       };
-      const plot = ["I(l1)", "I(vin)", "V(n_cout_p)"];
+      const plot = ["I(l1)", "I(vin)", "V(out)"];
       let whole: [number, number] | undefined;
       for (const gesture of [
         "idle",
@@ -1253,7 +1265,7 @@ suite("Omni Schematics — VS Code integration", () => {
           tEnd: 1e-4,
           tStep: 1e-7,
           measurements: [
-            { name: "vout_avg", type: "avg", out: "V(n_cout_p)", from: 5e-5, to: 1e-4 },
+            { name: "vout_avg", type: "avg", out: "V(out)", from: 5e-5, to: 1e-4 },
             { name: "il_max", type: "max", out: "I(l1)" },
           ],
         },
@@ -1335,12 +1347,12 @@ suite("Omni Schematics — VS Code integration", () => {
         name: "vout",
       });
       assert.equal(named.refusal, null, "naming the output node is accepted");
-      // #538: the #492 test above leaves its measurements in the sheet, reading V(n_cout_p), the
-      // generated name this rename removes. They follow the rename now, so the run keeps them
+      // #538: the #492 test above leaves its measurements in the sheet, reading V(out), the
+      // example's name for the node (#531), which this rename removes. They follow the rename now, so the run keeps them
       // (this test used to run with none, which is how the owner's DAB sheet broke unseen).
       const document = await api.probe<string>("schematic", "documentText");
       assert.match(document, /"out": "V\(vout\)"/, "vout_avg reads the node's new name");
-      assert.doesNotMatch(document, /V\(n_cout_p\)/, "nothing still reads the generated name");
+      assert.doesNotMatch(document, /"V\(out\)"/, "nothing still reads the old name");
       const report = await api.probe<{ netlist: string | null; toasts: string[] }>(
         "schematic",
         "run",
@@ -1371,7 +1383,7 @@ suite("Omni Schematics — VS Code integration", () => {
     /**
      * #539: a refused run says so in a VS Code notification with the fix and the place, and is
      * logged on this machine. The node is named `vout` by the test above; a measurement written
-     * outside the editor still reads the generated `V(n_cout_p)`, the owner's #538 scenario.
+     * outside the editor still reads the old `V(out)`, the owner's #538 scenario.
      */
     test("a refused run offers its fix in a notification, and the fix makes the next run work", async () => {
       const refused = await api.probe<{ toasts: string[] }>(
@@ -1380,7 +1392,7 @@ suite("Omni Schematics — VS Code integration", () => {
         {
           tEnd: 1e-4,
           tStep: 1e-7,
-          measurements: [{ name: "vout_avg", type: "avg", out: "V(n_cout_p)" }],
+          measurements: [{ name: "vout_avg", type: "avg", out: "V(out)" }],
         },
         120_000,
       );
@@ -1392,7 +1404,7 @@ suite("Omni Schematics — VS Code integration", () => {
       assert.ok(notice, "a notification was shown");
       assert.equal(
         notice.text,
-        "Measurement 'vout_avg' reads 'V(n_cout_p)' in its 'out', which this sheet does not produce. Did you mean 'V(vout)'?",
+        "Measurement 'vout_avg' reads 'V(out)' in its 'out', which this sheet does not produce. Did you mean 'V(vout)'?",
       );
       assert.deepEqual(notice.buttons, ["Use V(vout)", "Open Measurements", "Show details"]);
 

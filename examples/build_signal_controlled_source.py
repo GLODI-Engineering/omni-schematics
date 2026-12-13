@@ -59,7 +59,7 @@ def build() -> Schematic:
         assert block is not None
 
     sheet.connect(("sine", "out"), ("vs", "u"), kind=SIG)
-    sheet.connect(("vs", "p"), ("rload", "p"), kind=EL)
+    sheet.connect(("vs", "p"), ("rload", "p"), kind=EL, net="out", label="out")
     sheet.connect(("rload", "n"), ("vs", "n"), kind=EL)
     sheet.connect(("gnd", "gnd"), ("rload", "n"), kind=EL)
 

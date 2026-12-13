@@ -21,6 +21,12 @@ it("puts the renamed node first in closest (#539)", async () => {
   const document = JSON.parse(
     readFileSync(join(ROOT, "examples/buck_converter.gsim_sch"), "utf8"),
   ) as ModelDocument;
+  // The case is a node that had the generated name and was then named: the example names its
+  // nodes (#531), so they are taken off first, and the output node is `n_cout_p` again.
+  for (const wire of document.model.wires) {
+    wire.net = null;
+    wire.label = null;
+  }
   const output = document.model.wires.find(
     (wire) => wire.from.block === "l1" && wire.from.port === "n",
   );

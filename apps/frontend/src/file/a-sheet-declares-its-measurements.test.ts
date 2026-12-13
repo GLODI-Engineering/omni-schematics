@@ -40,9 +40,9 @@ const validate = new Ajv({ strict: false, allErrors: true }).compile(
 );
 
 const MEASUREMENTS = [
-  { name: "Vload_rms", type: "rms", out: "V(n_rload_p)", from: 0.02, to: 0.04 },
-  { name: "Vload_pp", type: "pp", out: "V(n_rload_p)" },
-  { name: "Vload_four", type: "four", out: "V(n_rload_p)", fundamental: 50, harmonics: 5 },
+  { name: "Vload_rms", type: "rms", out: "V(out)", from: 0.02, to: 0.04 },
+  { name: "Vload_pp", type: "pp", out: "V(out)" },
+  { name: "Vload_four", type: "four", out: "V(out)", fundamental: 50, harmonics: 5 },
 ];
 
 function sheetWith(measurements: unknown): Record<string, unknown> {
@@ -66,7 +66,7 @@ describe("a sheet declares its measurements", () => {
   });
 
   it("the schema refuses an entry with no type, or a name that is not one token", () => {
-    expect(validate(sheetWith([{ name: "Vload_rms", out: "V(n_rload_p)" }]))).toBe(false);
+    expect(validate(sheetWith([{ name: "Vload_rms", out: "V(out)" }]))).toBe(false);
     expect(validate(sheetWith([{ name: "Vload rms", type: "rms", out: "V(n)" }]))).toBe(false);
     expect(validate(sheetWith([{ name: "x", type: "thd", out: "V(n)" }]))).toBe(false);
   });
@@ -81,9 +81,9 @@ describe("a sheet declares its measurements", () => {
     const { netlist } = compileSchematic(engine, sheetWith(MEASUREMENTS));
     const cards = netlist.split("\n").filter((line) => line.includes("kind=measure"));
     expect(cards).toEqual([
-      "Vload_rms kind=measure type=rms out=V(n_rload_p) from=0.02 to=0.04",
-      "Vload_pp kind=measure type=pp out=V(n_rload_p)",
-      "Vload_four kind=measure type=four out=V(n_rload_p) fundamental=50 harmonics=5",
+      "Vload_rms kind=measure type=rms out=V(out) from=0.02 to=0.04",
+      "Vload_pp kind=measure type=pp out=V(out)",
+      "Vload_four kind=measure type=four out=V(out) fundamental=50 harmonics=5",
     ]);
   });
 });

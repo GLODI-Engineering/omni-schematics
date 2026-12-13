@@ -68,11 +68,11 @@ def build() -> Schematic:
     d.part("routing.ground", "gnd", pin_at=("gnd", (x_in, bottom + 40)))
 
     # Input through the inductor to the switching node.
-    d.wire(("vin", "p"), ("l1", "p"), (x_in, top))
+    d.wire(("vin", "p"), ("l1", "p"), (x_in, top), name="in")
     node = d.junction(x_node, top)
     d.wire(("l1", "n"), node)
     d.wire(node, ("sw", "d"))
-    d.wire(node, ("dout", "a"))
+    d.wire(node, ("dout", "a"), name="sw")
 
     d.wire(("gate", "out"), ("gate_drive", "u"), kind=SIG)
     d.wire(("gate_drive", "p"), ("sw", "g"))
@@ -81,7 +81,7 @@ def build() -> Schematic:
     out = d.junction(x_cap, top)
     d.wire(("dout", "k"), out)
     d.wire(out, ("cout", "p"))
-    d.wire(out, ("rload", "p"), (x_load, top))
+    d.wire(out, ("rload", "p"), (x_load, top), name="out")
 
     # The ground rail, left to right, with a dot at every return.
     rail = d.junction(x_in, bottom)

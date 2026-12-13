@@ -2,16 +2,16 @@
 * Do not edit by hand: regenerate from the .gsim_sch document.
 
 vac n_d1_a n_d3_a SIN(0 325 50 0 0 0)
-d1 n_d1_a n_d1_k idealdiodemodel
-d3 n_d3_a n_d1_k idealdiodemodel
+d1 n_d1_a rect idealdiodemodel
+d3 n_d3_a rect idealdiodemodel
 d2 0 n_d1_a idealdiodemodel
 d4 0 n_d3_a idealdiodemodel
-lboost n_d1_k n_dboost_a 0.001
-Dsw n_dboost_a 0 idealswitchmodel
+lboost rect sw 0.001
+Dsw sw 0 idealswitchmodel
 Vgate_drive n_gate_drive_p 0 Vgate_drive_u
-dboost n_dboost_a n_cbus_p idealdiodemodel
-cbus n_cbus_p 0 0.0001
-rload n_cbus_p 0 400
+dboost sw bus idealdiodemodel
+cbus bus 0 0.0001
+rload bus 0 400
 d1 kind=ideal_diode g_breakdown=0 v_breakdown=-100 g_off=1e-9 v_f=0.6 g_on=5
 d3 kind=ideal_diode g_breakdown=0 v_breakdown=-100 g_off=1e-9 v_f=0.6 g_on=5
 d2 kind=ideal_diode g_breakdown=0 v_breakdown=-100 g_off=1e-9 v_f=0.6 g_on=5
@@ -23,4 +23,4 @@ dboost kind=ideal_diode g_breakdown=0 v_breakdown=-100 g_off=1e-9 v_f=0.6 g_on=5
 
 * DC references added by the compiler for nodes nothing else ties down.
 Rgsim_dcref_1 n_d1_a 0 1e15
-Rgsim_dcref_2 n_d1_k 0 1e15
+Rgsim_dcref_2 rect 0 1e15

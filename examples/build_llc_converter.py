@@ -117,7 +117,7 @@ def build() -> Schematic:
     d.part("routing.ground", "gnd", pin_at=("gnd", (x_bus, rail + 40)))
 
     # Bus across the half bridge.
-    d.wire(("vbus", "p"), ("sw_hi", "d"), (x_bus, top))
+    d.wire(("vbus", "p"), ("sw_hi", "d"), (x_bus, top), name="bus")
 
     # The midpoint: high-side source, the high-side drive's -, the tank, the low-side drain.
     tap = d.junction(x_leg, mid_drive)
@@ -133,7 +133,7 @@ def build() -> Schematic:
         d.wire((drive, "p"), (switch, "g"))
 
     # Tank: midpoint -> lr -> cr -> primary, with lm across the primary.
-    d.wire(node, ("lr", "p"))
+    d.wire(node, ("lr", "p"), name="sw")
     d.wire(("lr", "n"), ("cr", "p"))
     primary = d.junction(x_lm, mid_tank)
     d.wire(("cr", "n"), primary)
@@ -157,7 +157,7 @@ def build() -> Schematic:
     d.wire(("ds3", "k"), cathodes)
     d.wire(cathodes, out)
     d.wire(out, ("cout", "p"))
-    d.wire(out, ("rload", "p"), (x_load, out_rail))
+    d.wire(out, ("rload", "p"), (x_load, out_rail), name="out")
 
     # The ground rail, left to right, with a dot at every return.
     here = d.junction(x_bus, rail)

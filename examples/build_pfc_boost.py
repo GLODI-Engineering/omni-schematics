@@ -107,11 +107,11 @@ def build() -> Schematic:
     cathodes = d.junction(x_leg2, top)
     d.wire(("d1", "k"), cathodes, (x_leg1, top))
     d.wire(("d3", "k"), cathodes)
-    d.wire(cathodes, ("lboost", "p"))
+    d.wire(cathodes, ("lboost", "p"), name="rect")
     node = d.junction(x_node, top)
     d.wire(("lboost", "n"), node)
     d.wire(node, ("sw", "d"))
-    d.wire(node, ("dboost", "a"))
+    d.wire(node, ("dboost", "a"), name="sw")
 
     d.wire(("gate", "out"), ("gate_drive", "u"), kind=SIG)
     d.wire(("gate_drive", "p"), ("sw", "g"))
@@ -120,7 +120,7 @@ def build() -> Schematic:
     bus = d.junction(x_cap, top)
     d.wire(("dboost", "k"), bus)
     d.wire(bus, ("cbus", "p"))
-    d.wire(bus, ("rload", "p"), (x_load, top))
+    d.wire(bus, ("rload", "p"), (x_load, top), name="bus")
 
     # The ground rail, left to right, with a dot at every return.
     here = d.junction(x_leg1, rail)
