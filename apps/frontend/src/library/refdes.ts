@@ -152,3 +152,56 @@ export function deriveDisplayLabels(blocks: Block[]): Map<string, string> {
   }
   return labels;
 }
+
+/** What `keepDrawnDesignators` needs of a block from before an edit. */
+export type DesignatorSnapshot = Pick<Block, "id" | "type" | "paradigm" | "label">;
+
+/** A copy of the fields the designators depend on, safe to keep across an in-place edit. */
+export function designatorSnapshot(blocks: readonly Block[]): DesignatorSnapshot[] {
+  return blocks.map(({ id, type, paradigm, label }) => ({ id, type, paradigm, label }));
+}
+
+/**
+ * Keeps the designator drawn beside every unlabelled part through an edit (#577).
+ *
+ * An unlabelled part's designator is derived from its place in document order
+ * (`deriveDisplayLabels`), so deleting the input source of the buck would draw
+ * the gate drive as V1 instead of V2. Every part that stored no label before
+ * the edit and stores none after it, whose derived designator the edit changed,
+ * now stores the designator it was drawn with. Only those parts: an edit that
+ * moves no designator writes nothing, so opening a sheet or moving a part never
+ * turns its derived names into stored ones.
+ *
+ * A part is left to move when it should: its own type changed prefix (a variant
+ * change), it has no designator any more, or another part now *stores* the name
+ * it had (the author chose that name for the other part).
+ *
+ * Returns `after` itself when nothing needs storing.
+ */
+export function keepDrawnDesignators(
+  before: readonly DesignatorSnapshot[],
+  after: Block[],
+): Block[] {
+  const drawnBefore = deriveDisplayLabels(before as Block[]);
+  const drawnAfter = deriveDisplayLabels(after);
+  const wasUnlabelled = new Map(before.map((block) => [block.id, !block.label?.trim()]));
+  const typeBefore = new Map(before.map((block) => [block.id, block.type]));
+  const stored = new Set(
+    after.map((block) => block.label?.trim()).filter((label): label is string => !!label),
+  );
+  const keep = new Map<string, string>();
+  for (const block of after) {
+    if (block.label?.trim() || !wasUnlabelled.get(block.id)) continue;
+    const was = drawnBefore.get(block.id);
+    const now = drawnAfter.get(block.id);
+    if (!was || !now || was === now || stored.has(was)) continue;
+    const oldType = typeBefore.get(block.id);
+    if (!oldType || refdesPrefix(oldType) !== refdesPrefix(block.type)) continue;
+    keep.set(block.id, was);
+  }
+  if (keep.size === 0) return after;
+  return after.map((block) => {
+    const label = keep.get(block.id);
+    return label ? { ...block, label } : block;
+  });
+}
