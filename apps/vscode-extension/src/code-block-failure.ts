@@ -247,6 +247,13 @@ export function readCompilerDiagnostics(lines: readonly string[]): CodeBlockFail
   const found: CodeBlockFailure[] = [];
   for (const raw of lines) {
     const line = raw.trimEnd();
+    if (UNPLACED_BUILD_FAILURE.test(line)) {
+      // #500: no file and line, so it lands on the `.gsim_sch`; the block, when the step has
+      // one, is marked on the canvas.
+      const block = QUOTED_BLOCK.exec(line)?.groups?.block;
+      found.push({ message: line, origin: "compiler", ...(block === undefined ? {} : { block }) });
+      continue;
+    }
     const match = GCC_DIAGNOSTIC.exec(line) ?? MSVC_DIAGNOSTIC.exec(line);
     if (!match?.groups) {
       continue;
@@ -266,4 +273,89 @@ export function readCompilerDiagnostics(lines: readonly string[]): CodeBlockFail
     });
   }
   return found;
+}
+
+/**
+ * The part of a build step that a no-location compiler error can be blamed on (#500).
+ *
+ * Structural, so that this module still imports nothing from `code-build.ts`.
+ */
+export interface BuildPlanStep {
+  id: string;
+  blocks: readonly string[];
+  flags: readonly string[];
+  includes: readonly string[];
+  libs: readonly string[];
+}
+
+/** `build step `ctl` for block `CTRL` failed: …`, the line `unplacedBuildFailureLine` writes. */
+const UNPLACED_BUILD_FAILURE = /^build step `[^`]+`(?: for block `[^`]+`)? failed: /;
+
+/** The line a compiler's complaint is most likely on, when it names no file and line. */
+const FIRST_ERROR =
+  /\berror\b|cannot find|undefined reference|unresolved external|not found|no such file|fatal/i;
+
+/** Words a compiler quotes or a flag-shaped token: `'-Wbogus-flag'`, `-lfoo`. */
+const QUOTED_OR_FLAG = /['‘"`]([^'’"`]+)['’"`]|(?:^|\s)(-[^\s'’"`:]+)/g;
+
+const LIBRARY_ERROR =
+  /cannot find -l|library not found|undefined reference|unresolved external|LNK1181|LNK2019/i;
+const FLAG_ERROR =
+  /unrecognized (command[- ]line )?option|unknown (command[- ]line )?(argument|option)|invalid (argument|option)|D8021|D9002/i;
+const INCLUDE_ERROR = /missing include|include (directory|path)/i;
+
+/**
+ * Which field of the build plan a no-location compiler error most likely came from: a token the
+ * error quotes that is one of the step's flags, include directories or libraries, else what the
+ * error's wording says. `undefined` when neither tells.
+ */
+export function likelyBuildField(
+  step: Pick<BuildPlanStep, "flags" | "includes" | "libs">,
+  error: string,
+): "flags" | "include directories" | "libraries" | undefined {
+  for (const match of error.matchAll(QUOTED_OR_FLAG)) {
+    const token = (match[1] ?? match[2] ?? "").trim();
+    if (token === "") continue;
+    if (step.flags.includes(token)) return "flags";
+    if (step.libs.some((lib) => token === lib || token === `-l${lib}` || token === `${lib}.lib`)) {
+      return "libraries";
+    }
+    if (
+      step.includes.some((dir) => token === dir || token === `-I${dir}` || token === `/I${dir}`)
+    ) {
+      return "include directories";
+    }
+  }
+  // `cc1: error: vendor/inc: No such file or directory`: a directory named bare, before a colon.
+  if (step.includes.some((dir) => error.includes(`${dir}:`))) return "include directories";
+  if (LIBRARY_ERROR.test(error)) return "libraries";
+  if (FLAG_ERROR.test(error)) return "flags";
+  if (INCLUDE_ERROR.test(error)) return "include directories";
+  return undefined;
+}
+
+/**
+ * The one line that puts a failed build step on the Problems panel when the compiler's output
+ * has no `file:line` error to put there (#500): a flag it rejects, a library the linker cannot
+ * find. `null` when the output already has such an error, which `readCompilerDiagnostics`
+ * publishes on its own line.
+ *
+ * Written into the run's output by `code-build.ts` and read back by `readCompilerDiagnostics`,
+ * both through this module, so the sentence and its grammar cannot drift apart.
+ */
+export function unplacedBuildFailureLine(step: BuildPlanStep, output: string): string | null {
+  const lines = output.split("\n").map((line) => line.trimEnd());
+  const placed = readCompilerDiagnostics(lines).some((failure) =>
+    failure.message.startsWith("error"),
+  );
+  if (placed) return null;
+  const said = lines.filter((line) => line.trim() !== "");
+  const error = said.find((line) => FIRST_ERROR.test(line)) ?? said[0];
+  const field = error === undefined ? undefined : likelyBuildField(step, error);
+  const block = step.blocks.length === 1 ? ` for block \`${step.blocks[0]}\`` : "";
+  return [
+    `build step \`${step.id}\`${block} failed: `,
+    error === undefined ? "the compiler printed nothing" : error.trim(),
+    field === undefined ? "" : ` (most likely from the build plan's ${field})`,
+  ].join("");
 }
