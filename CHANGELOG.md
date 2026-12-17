@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-12-17 — Omni Schematics (0.23.0)
+
+**Current and voltage sensors are parts you place and plot by their drawn names, a measurement names its signal and unit, a block's label can be dragged where you want it, and a comparison of two traces is read beside them.**
+
+### The engine and the solver
+
+The engine in this package is still
+[gsim-core 0.21.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.21.0).
+The solver it was tested with is
+[general-simulator 0.19.0](https://github.com/GLODI-Engineering/general-simulator/releases/tag/v0.19.0).
+The recommended solver is now
+[general-simulator 0.20.1](https://github.com/GLODI-Engineering/general-simulator/releases/tag/v0.20.1).
+With it, a voltage sensor's output (`Vm1.v`) reads in V, and `err2` is never negative
+(general-simulator#298, #303). It was checked by hand on `sensed_series_rl`; CI still runs 0.19.0.
+
+### Sensing and measuring
+
+- **Four parts that cross between the circuit and signals** (#596). You can now find, place, run and plot all four:
+  - the current sensor (ammeter), which goes in series;
+  - the voltage sensor (voltmeter);
+  - the signal-controlled voltage source (VSIG) and current source (ISIG).
+
+  Search the library for "ammeter", "voltmeter", "VSIG" or "ISIG". A sensor is designated `Am1` or `Vm1`, and its output is listed as `Am1.i` or `Vm1.v`, not under a generated id. A new example, `sensed_series_rl`, uses all four.
+- **A sheet measurement names its signal as drawn** (#597). The Measurements picker shows `Am1.i`, with the engine's name in grey beside it. The run's measurement table gains a Signal column. A unit now comes from the run itself, so a sensor's current reads in A.
+- **A part's internal signals are hidden** (#599). The node reads and converter cards that a part compiles to, such as `vm_p` and `vs_u`, are no longer listed, plotted by default or offered in the picker. The list says how many it hides, and a search still finds them.
+- **A comparison is read beside its traces** (#109). A `kind=measure` of type `error`, `err1` or `err2` is shown on the axes that draws both of its signals. It says which norm it is, which two signals, and over what span: "L2 norm of the difference, Am1.i against I(L1), whole run = 4.211 mA".
+  A relative error (`err1`, `err2`) against a reference that crosses zero divides by values near zero and comes out very large. The engine's comparisons take no time window, so set `minval` (a floor for the denominator) or `ymin` (skip samples where the reference is small).
+
+### Editing
+
+- **A block's label can be pinned by hand** (#600). Select a block and drag its name and value label. It goes to the face nearest where you drop it, at that offset, and the automatic placement leaves it there. Ctrl+Z undoes the drag. **Reset label position** in the block's context menu hands it back to the automatic placement. The sheet stores the pin as `label_pin`.
+- **Ctrl+G warns when grouping breaks a Goto/From pair** (#601). A local Goto is seen only inside its own subsystem. Grouping that separates a pair now tells you at once which tag broke and how to fix it: make the Goto scoped or global, or press Ctrl+Z. Before, you found out only when a run refused the sheet.
+
+### Code blocks
+
+- **The C stub includes the engine's header** (#602). A new C block's source starts with `#include "gsim_cscript.h"`, so an entry point with the wrong signature is refused by the compiler at your own line ("conflicting types for 'cscript_output'"). Before, it loaded and ran with undefined behaviour. The editor's build always finds the header, even for a solver installed with `cargo install`: such a solver carries the header inside it, and the run writes it out for the compiler.
+
+Distributed as a `.vsix` on the GitHub release; not published to the VS Code Marketplace.
+
 ## 2026-12-17 — Omni Schematics (0.22.0)
 
 **Datasheet ratings and measured currents are set from the editor, designators stay put while you edit, and a native crash names the C block that likely caused it.**
