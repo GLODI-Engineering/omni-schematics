@@ -466,6 +466,44 @@ def add(
     return sheet.add(type_name, id=block_id, params=params, **placement)
 
 
+#: Significant digits a generated parameter keeps (#514).
+#:
+#: The generators derive values -- `EDGE = PERIOD / 100`, `pw = PERIOD * DUTY` -- and
+#: IEEE-754 makes `10e-6 / 100` the double `1.0000000000000001e-07`. The engine writes
+#: the shortest text that round-trips the stored double, so that noise reached the
+#: sheets, the netlists and the Output panel. Twelve digits is far more than any
+#: component value means and far fewer than the 17 the noise lives in.
+SIGNIFICANT_DIGITS = 12
+
+
+def tidy_number(value: Any) -> Any:
+    """`value` rounded to `SIGNIFICANT_DIGITS`, recursively through lists and dicts.
+
+    Only floats move: an int, a bool or a string is returned as it is.
+    """
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, float):
+        if value != value or value in (float("inf"), float("-inf")):
+            return value
+        return float(f"{value:.{SIGNIFICANT_DIGITS}g}")
+    if isinstance(value, list):
+        return [tidy_number(item) for item in value]
+    if isinstance(value, dict):
+        return {key: tidy_number(item) for key, item in value.items()}
+    return value
+
+
+def _tidy_params(model: dict[str, Any]) -> None:
+    """Round every block's parameters, at every level of the sheet (#514)."""
+    for block in model.get("blocks", []):
+        if isinstance(block.get("params"), dict):
+            block["params"] = tidy_number(block["params"])
+        inner = block.get("model") or block.get("subsystem")
+        if isinstance(inner, dict):
+            _tidy_params(inner)
+
+
 def write_document(
     sheet,
     path: Any,
@@ -512,6 +550,7 @@ def write_document(
             }
         ],
     }
+    _tidy_params(model)
     apply_declared_number_forms(model)
     text = dumps_canonical(document)
     pathlib.Path(path).write_text(text)
