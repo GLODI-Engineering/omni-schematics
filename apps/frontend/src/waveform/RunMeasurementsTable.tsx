@@ -1,7 +1,7 @@
 /**
  * The run's measurement results (#492): every `kind=measure` result from its `.log`, with the
  * unit and window its card gives. Before this the numbers were written to a file in the run
- * directory and shown nowhere.
+ * directory and shown nowhere. Each row names the signal it measured as the drawing does (#594).
  */
 import { useIpcStore } from "../store";
 
@@ -27,6 +27,7 @@ export function RunMeasurementsTable() {
         <thead>
           <tr>
             <th scope="col">Name</th>
+            <th scope="col">Signal</th>
             <th scope="col">Value</th>
             <th scope="col">Unit</th>
             <th scope="col">Window</th>
@@ -36,6 +37,8 @@ export function RunMeasurementsTable() {
           {rows.map((row) => (
             <tr key={row.name}>
               <td>{row.name}</td>
+              {/* #594: the drawn label (`Am1.i`), with the engine's name in the title. */}
+              <td title={row.signal ?? ""}>{row.signalLabel ?? row.signal ?? ""}</td>
               <td
                 className="run-measurements__value"
                 title={row.value === null ? "" : String(row.value)}

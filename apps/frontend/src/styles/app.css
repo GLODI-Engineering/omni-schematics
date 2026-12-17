@@ -4447,6 +4447,11 @@ textarea:focus-visible {
 .signal-picker__option:hover {
   background: #dbeafe;
 }
+/* #594: the engine's name, after the drawn label it is offered by. */
+.signal-picker__engine-name {
+  opacity: 0.6;
+  font-size: 0.85em;
+}
 .signal-picker__option {
   display: block;
   width: 100%;

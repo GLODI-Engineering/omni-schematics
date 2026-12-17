@@ -217,6 +217,14 @@
         "type": {
           "description": "The card's type=, when a card names the result.",
           "type": "string"
+        },
+        "signal": {
+          "description": "The signal the card measures, as the deck spells it, for example am_i or V(n1).",
+          "type": "string"
+        },
+        "signalLabel": {
+          "description": "That signal as the drawing names it, for example Am1.i, when the drawing names it otherwise.",
+          "type": "string"
         }
       }
     },

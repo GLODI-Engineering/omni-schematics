@@ -17,6 +17,8 @@ import { compileSchematic } from "../engine/engine";
 import type { Measurement, MeasurementType, Simulation } from "../model/types";
 import { parseSpiceNumber } from "../netlist/spice-number";
 import { useParamEngine } from "../params/readout";
+import { labelOf, signalLabelsFor } from "../results/signal-labels";
+import type { RunProvenance } from "../shell/run-host";
 import { useGraphStore, useIpcStore, useUiStore } from "../store";
 import {
   MEASUREMENT_TYPES,
@@ -97,9 +99,34 @@ export function placeList(
   };
 }
 
+/** The drawn label of each signal (`Am1.i` for `am_i`), keyed by the engine name in lower case. */
+type SignalLabels = Readonly<Record<string, string>>;
+
+/**
+ * The engine name a typed text stands for: a drawn label resolves to the signal it labels, so a
+ * user who types `Am1.i` stores `am_i`, the spelling the compile reads (#594). Anything else is
+ * kept as typed.
+ */
+export function signalOfText(
+  text: string,
+  signals: readonly string[] | null,
+  labels: SignalLabels,
+): string {
+  const needle = text.trim().toLowerCase();
+  if (needle === "") return "";
+  for (const signal of signals ?? []) {
+    if (signal.toLowerCase() === needle) return signal;
+  }
+  for (const signal of signals ?? []) {
+    if (labelOf(labels, signal).toLowerCase() === needle) return signal;
+  }
+  return text.trim();
+}
+
 interface RowProps {
   entry: Measurement;
   signals: readonly string[] | null;
+  labels: SignalLabels;
   /** The compile's net map, for the stale-reference fix (#538). */
   nets?: readonly NetOfPorts[] | null;
   result: string | null;
@@ -109,7 +136,9 @@ interface RowProps {
 
 /**
  * The signal a measurement reads: free text, with the sheet's produced signals (gsim-core's
- * `producedSignals`) offered as a list under the field that narrows as you type. Drawn in the
+ * `producedSignals`) offered as a list under the field that narrows as you type. Each signal is
+ * offered and shown by its drawn label, `Am1.i` rather than `sensor-current-3f2a…_i` (#594);
+ * the document keeps the engine's name, which is what the compile reads. Drawn in the
  * page rather than as a `<datalist>`, whose popup is the browser's own and differs between
  * VS Code builds.
  *
@@ -123,6 +152,7 @@ function SignalPicker({
   placeholder,
   value,
   signals,
+  labels,
   onChange,
 }: {
   label: string;
@@ -130,14 +160,23 @@ function SignalPicker({
   placeholder: string;
   value: string;
   signals: readonly string[] | null;
-  onChange: (text: string) => void;
+  labels: SignalLabels;
+  onChange: (signal: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  // What is being typed, shown as typed: a typed engine name must not turn into its label under
+  // the cursor. Out of focus the field shows the stored signal's label.
+  const [typing, setTyping] = useState<string | null>(null);
   const listId = useId();
-  const needle = value.trim().toLowerCase();
+  const shownText = typing ?? labelOf(labels, value);
+  const needle = shownText.trim().toLowerCase();
   const all = signals ?? [];
-  const matches = all.filter((signal) => signal.toLowerCase().includes(needle));
+  const matches = all.filter(
+    (signal) =>
+      signal.toLowerCase().includes(needle) ||
+      labelOf(labels, signal).toLowerCase().includes(needle),
+  );
   // An exact match still shows the rest, so the list is a picker and not only a completion.
   const offered = matches.length === 1 && matches[0] === value ? all : matches;
   const shown = open && offered.length > 0;
@@ -160,6 +199,7 @@ function SignalPicker({
   }, [shown]);
   const choose = (signal: string) => {
     onChange(signal);
+    setTyping(null);
     setOpen(false);
   };
   return (
@@ -169,11 +209,15 @@ function SignalPicker({
         title={title}
         className="measurements-row__field measurements-row__field--signal"
         placeholder={placeholder}
-        value={value}
+        value={shownText}
         onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
+        onBlur={() => {
+          setOpen(false);
+          setTyping(null);
+        }}
         onChange={(event) => {
-          onChange(event.target.value);
+          setTyping(event.target.value);
+          onChange(signalOfText(event.target.value, signals, labels));
           setActive(0);
           setOpen(true);
         }}
@@ -240,7 +284,10 @@ function SignalPicker({
                       choose(signal);
                     }}
                   >
-                    {signal}
+                    {labelOf(labels, signal)}
+                    {labelOf(labels, signal) === signal ? null : (
+                      <span className="signal-picker__engine-name"> {signal}</span>
+                    )}
                   </button>
                 </li>
               ))}
@@ -256,11 +303,13 @@ function FieldInput({
   entry,
   field,
   signals,
+  labels,
   onChange,
 }: {
   entry: Measurement;
   field: MeasurementField;
   signals: readonly string[] | null;
+  labels: SignalLabels;
   onChange: (entry: Measurement) => void;
 }) {
   // What is being typed, shown as typed while the field has focus: `4m` is stored as 0.004,
@@ -293,7 +342,8 @@ function FieldInput({
         placeholder={field.required ? `${field.name} (required)` : field.name}
         value={value === undefined ? "" : String(value)}
         signals={signals}
-        onChange={(text) => onChange(withField(entry, field.name, text.trim()))}
+        labels={labels}
+        onChange={(signal) => onChange(withField(entry, field.name, signal))}
       />
     );
   }
@@ -313,7 +363,7 @@ function FieldInput({
   );
 }
 
-function MeasurementRow({ entry, signals, nets, result, onChange, onDelete }: RowProps) {
+function MeasurementRow({ entry, signals, labels, nets, result, onChange, onDelete }: RowProps) {
   const spec = measurementSpec(entry.type);
   const fields = spec?.fields ?? [];
   const out = fields.find((field) => field.name === "out");
@@ -390,7 +440,13 @@ function MeasurementRow({ entry, signals, nets, result, onChange, onDelete }: Ro
       </td>
       <td>
         {out ? (
-          <FieldInput entry={entry} field={out} signals={signals} onChange={onChange} />
+          <FieldInput
+            entry={entry}
+            field={out}
+            signals={signals}
+            labels={labels}
+            onChange={onChange}
+          />
         ) : null}
         {signalMissing ? (
           <span className="measurements-row__warning" role="note">
@@ -403,7 +459,7 @@ function MeasurementRow({ entry, signals, nets, result, onChange, onDelete }: Ro
                   className="measurements-row__fix"
                   onClick={() => onChange({ ...entry, out: fix })}
                 >
-                  Use {fix}
+                  Use {labelOf(labels, fix)}
                 </button>
               </>
             ) : null}
@@ -417,6 +473,7 @@ function MeasurementRow({ entry, signals, nets, result, onChange, onDelete }: Ro
             entry={entry}
             field={field}
             signals={signals}
+            labels={labels}
             onChange={onChange}
           />
         ))}
@@ -425,7 +482,13 @@ function MeasurementRow({ entry, signals, nets, result, onChange, onDelete }: Ro
         {others.map((field) => (
           <span key={field.name} className="measurements-row__other">
             <span>{field.name}</span>
-            <FieldInput entry={entry} field={field} signals={signals} onChange={onChange} />
+            <FieldInput
+              entry={entry}
+              field={field}
+              signals={signals}
+              labels={labels}
+              onChange={onChange}
+            />
           </span>
         ))}
       </td>
@@ -488,18 +551,21 @@ export function MeasurementsEditor() {
     [engine, modelKey],
   );
 
-  // The compile's net map, for the stale-reference fix (#538): which node a pin is on now.
+  // The compile's provenance: its net map, for the stale-reference fix (#538), and the drawn
+  // label of each signal, for the picker (#594).
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on modelKey on purpose.
-  const nets = useMemo((): NetOfPorts[] | null => {
+  const provenance = useMemo((): RunProvenance | null => {
     if (!engine) return null;
     try {
       const bare = { ...model, simulation: { ...model.simulation, measurements: [], rules: [] } };
-      const { provenance } = compileSchematic(engine, bare);
-      return (provenance as { nets?: NetOfPorts[] } | null)?.nets ?? null;
+      return (compileSchematic(engine, bare).provenance as RunProvenance | null) ?? null;
     } catch {
       return null;
     }
   }, [engine, modelKey]);
+  const nets = (provenance as { nets?: NetOfPorts[] } | null)?.nets ?? null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on modelKey on purpose.
+  const labels = useMemo(() => signalLabelsFor(model, provenance), [provenance, modelKey]);
 
   // The text view: the document's list as text, unless the person is mid-edit in it.
   const [draft, setDraft] = useState<string | null>(null);
@@ -570,6 +636,7 @@ export function MeasurementsEditor() {
               key={index}
               entry={entry}
               signals={signals}
+              labels={labels}
               nets={nets}
               result={resultOf(entry.name)}
               onChange={(next) => onRow(index, next)}

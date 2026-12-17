@@ -43,6 +43,7 @@ describe("a run's measurement results (#492)", () => {
       unit: "V",
       window: "0 s to 0.2 s",
       type: "rms",
+      signal: "V(a)",
     });
     expect(rows.m_imax).toMatchObject({ unit: "A", window: "whole run" });
     expect(rows.m_t).toMatchObject({ unit: "s", window: "at 0.01 s" });
@@ -56,5 +57,31 @@ describe("a run's measurement results (#492)", () => {
     expect(readMeasurements("", "x = 1\n")).toEqual([
       { name: "x", value: 1, unit: "", window: "" },
     ]);
+  });
+
+  it("takes a signal's unit from the run's container, and its drawn label (#594)", () => {
+    const deck = `${DECK}m_am kind=measure type=rms out=am_i from=0.1 to=0.2\n`;
+    const log = "m_am = 0.67\nm_sig = 1\nm_rms = 7\n";
+    const rows = Object.fromEntries(
+      readMeasurements(deck, log, {
+        units: new Map([
+          ["am_i", "A"],
+          ["v(a)", "V"],
+        ]),
+        labels: { am_i: "Am1.i", "v(a)": "V(R1.p)" },
+      }).map((row) => [row.name, row]),
+    );
+    // A sensor's output is a block's output, which no prefix names; the container does.
+    expect(rows.m_am).toMatchObject({ unit: "A", signal: "am_i", signalLabel: "Am1.i" });
+    expect(rows.m_rms).toMatchObject({ unit: "V", signal: "V(a)", signalLabel: "V(R1.p)" });
+    // A signal the container gives no unit, and the drawing no other name, claims neither.
+    expect(rows.m_sig).toEqual({
+      name: "m_sig",
+      value: 1,
+      unit: "",
+      window: "from 0.1 s",
+      type: "avg",
+      signal: "ctrl",
+    });
   });
 });

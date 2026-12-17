@@ -65,9 +65,30 @@ function cardFor(key: string, cards: Map<string, MeasureCard>): MeasureCard | un
   return best;
 }
 
-/** The unit of the signal a card measures: volts for `V(...)`, amperes for `I(...)`. */
-function signalUnit(card: MeasureCard): string {
-  const out = card.fields.out ?? card.fields.trig ?? card.fields.targ ?? "";
+/** The signal a card measures, as the deck spells it. */
+function signalOf(card: MeasureCard): string {
+  return card.fields.out ?? card.fields.trig ?? card.fields.targ ?? "";
+}
+
+/**
+ * What the run knows about its signals (#594): the unit the result container gives each one, and
+ * the drawn label (`Am1.i`) the schematic gives it. Both keyed by the engine name in lower case.
+ */
+export interface SignalContext {
+  units?: ReadonlyMap<string, string>;
+  labels?: Readonly<Record<string, string>>;
+}
+
+/**
+ * The unit of the signal a card measures. The run's container says it for every signal it
+ * carries, a block's output included (a current sensor's `am_i` is `A`), so it is asked first.
+ * A deck read without its container falls back to the netlist's own grammar: `V(...)` is a
+ * voltage and `I(...)` a current whatever the node or branch.
+ */
+function signalUnit(card: MeasureCard, context: SignalContext): string {
+  const out = signalOf(card);
+  const known = context.units?.get(out.toLowerCase());
+  if (known) return known;
   if (/^V\(/i.test(out)) return "V";
   if (/^I\(/i.test(out)) return "A";
   return "";
@@ -76,14 +97,14 @@ function signalUnit(card: MeasureCard): string {
 /** Types whose result is a time, in seconds, whatever they measure. */
 const TIME_TYPES = new Set(["max_at", "min_at", "when", "trig_targ", "on_time", "off_time"]);
 
-function unitOf(key: string, card: MeasureCard | undefined): string {
+function unitOf(key: string, card: MeasureCard | undefined, context: SignalContext): string {
   if (!card) return "";
   const suffix = key === card.name ? "" : key.slice(card.name.length + 1);
   if (suffix.endsWith("phase_deg")) return "deg";
   if (suffix.endsWith("percent")) return "%";
   if (TIME_TYPES.has(card.type)) return "s";
   if (card.type === "freq") return "Hz";
-  const unit = signalUnit(card);
+  const unit = signalUnit(card, context);
   if (card.type === "integ") return unit === "" ? "s" : `${unit}·s`;
   if (card.type === "deriv") return unit === "" ? "1/s" : `${unit}/s`;
   return unit;
@@ -99,17 +120,25 @@ function windowOf(card: MeasureCard | undefined): string {
   return "whole run";
 }
 
-/** The rows the editor shows: every `.log` result with its unit and window. */
-export function readMeasurements(netlist: string, log: string): RunMeasurementResult[] {
+/** The rows the editor shows: every `.log` result with its signal, unit and window. */
+export function readMeasurements(
+  netlist: string,
+  log: string,
+  context: SignalContext = {},
+): RunMeasurementResult[] {
   const cards = measureCards(netlist);
   return logResults(log).map(({ name, value }) => {
     const card = cardFor(name, cards);
+    const signal = card ? signalOf(card) : "";
+    const signalLabel = signal === "" ? undefined : context.labels?.[signal.toLowerCase()];
     return {
       name,
       value,
-      unit: unitOf(name, card),
+      unit: unitOf(name, card, context),
       window: windowOf(card),
       ...(card ? { type: card.type } : {}),
+      ...(signal === "" ? {} : { signal }),
+      ...(signalLabel && signalLabel !== signal ? { signalLabel } : {}),
     };
   });
 }

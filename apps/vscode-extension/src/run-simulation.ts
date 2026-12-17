@@ -50,7 +50,7 @@ import { type Diagnostic, describeDiagnostic } from "./diagnostic";
 import { type EventLog, emptyEventLog, parseEventLogText, worstSeverity } from "./event-log";
 import { type BesideIo, writeBesideSheet } from "./result-beside-sheet";
 import { buildManifest, serializeManifest } from "./result-manifest";
-import { readMeasurements } from "./run-measurements";
+import { type SignalContext, readMeasurements } from "./run-measurements";
 import { type ProgressPoint, tailProgress } from "./run-progress";
 import { workingDirectoryFor } from "./run-working-directory";
 import { type SamplesIndex, readSamplesIndex } from "./samples-index";
@@ -767,7 +767,14 @@ export async function runSimulation(
 
   // #492: the engine writes every `kind=measure` result to `<netlist stem>.log`. Read here, once,
   // so the numbers reach the Output channel, the result document and the waveform panel.
-  const measurements = readRunMeasurements(netlistPath, onOutput);
+  const measurements = readRunMeasurements(netlistPath, onOutput, {
+    units: new Map(
+      index.signals
+        .filter((signal) => signal.unit !== "")
+        .map((signal) => [signal.name.toLowerCase(), signal.unit]),
+    ),
+    ...(request.signalLabels === undefined ? {} : { labels: request.signalLabels }),
+  });
 
   const origins = indexProvenance(request.provenance);
   const manifest = buildManifest({
@@ -877,6 +884,7 @@ export async function runSimulation(
 function readRunMeasurements(
   netlistPath: string,
   onOutput: (lines: RunOutputLine[]) => void,
+  context: SignalContext,
 ): RunMeasurementResult[] {
   const logPath = path.join(
     path.dirname(netlistPath),
@@ -888,6 +896,7 @@ function readRunMeasurements(
     measurements = readMeasurements(
       fs.readFileSync(netlistPath, "utf8"),
       fs.readFileSync(logPath, "utf8"),
+      context,
     );
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
