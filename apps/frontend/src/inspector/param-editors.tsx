@@ -10,6 +10,7 @@
  */
 import type { BlockMetadata, ParamValue } from "../model/types";
 import { useGraphStore } from "../store";
+import { BranchPicker } from "./BranchPicker";
 import { ParamExpressionInput } from "./ParamExpressionInput";
 import { Dropdown } from "./editors/Dropdown";
 import { ListInput } from "./editors/ListInput";
@@ -54,6 +55,20 @@ export function renderParamEditor(
    * starts from its own value.
    */
   const key = `${blockIds.join(",")}:${param.name}`;
+
+  // A current is read through `branch`, which holds a netlist element name: offered as the
+  // sheet's parts by drawn name rather than typed (#497).
+  if (metadata.name === "converter.phys2sig" && param.name === "branch") {
+    return (
+      <div key={key} data-param-name={param.name}>
+        <BranchPicker
+          label={param.label}
+          value={typeof value === "string" ? value : undefined}
+          onCommit={(next) => commitParam(blockIds, param.name, next)}
+        />
+      </div>
+    );
+  }
 
   switch (param.type) {
     case "number":
