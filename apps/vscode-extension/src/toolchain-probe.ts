@@ -262,6 +262,12 @@ export interface EngineCapabilities {
    * cannot compile without it.
    */
   cscriptInclude?: string;
+  /**
+   * `cscript_header=embedded`: the binary carries `gsim_cscript.h` in itself and prints it with
+   * `--cscript-header` (#499). A binary installed with `cargo install` has no directory to name
+   * in `cscript_include`, but still has the header, which the host writes out for the build.
+   */
+  cscriptHeaderEmbedded?: boolean;
   /** True when the binary did not recognise `--capabilities` at all. */
   tooOldToAsk: boolean;
 }
@@ -316,9 +322,45 @@ export function readEngineCapabilities(
  * An empty value is treated as absent rather than as a directory named "": putting `-I` with
  * nothing after it on a compile line is a worse failure than not adding one at all.
  */
-function includeFrom(fields: Map<string, string>): { cscriptInclude?: string } {
+function includeFrom(fields: Map<string, string>): {
+  cscriptInclude?: string;
+  cscriptHeaderEmbedded?: boolean;
+} {
   const directory = fields.get("cscript_include")?.trim();
-  return directory === undefined || directory === "" ? {} : { cscriptInclude: directory };
+  const embedded = fields.get("cscript_header")?.trim() === "embedded";
+  return {
+    ...(directory === undefined || directory === "" ? {} : { cscriptInclude: directory }),
+    ...(embedded ? { cscriptHeaderEmbedded: true } : {}),
+  };
+}
+
+/**
+ * A directory holding the engine's `gsim_cscript.h`, for the build's `-I` (#499): the one the
+ * engine names, or, for an engine that carries the header in itself, `directory` with the
+ * header written into it from `--cscript-header`. `undefined` when neither is possible.
+ *
+ * The C stub includes the header, so that a wrong entry-point signature is a compile error at
+ * the user's own line rather than a library that loads and runs with undefined behaviour.
+ */
+export function cscriptIncludeDirectory(
+  io: Pick<ProbeIo, "run">,
+  binary: string,
+  capabilities: EngineCapabilities,
+  directory: string,
+  write: (file: string, text: string) => void,
+): string | undefined {
+  if (capabilities.cscriptInclude !== undefined) return capabilities.cscriptInclude;
+  if (!capabilities.cscriptHeaderEmbedded) return undefined;
+  const printed = io.run(binary, ["--cscript-header"], ".");
+  if (!printed.started || printed.code !== 0 || !printed.stdout.includes("cscript_output")) {
+    return undefined;
+  }
+  try {
+    write(`${directory}/gsim_cscript.h`, printed.stdout);
+  } catch {
+    return undefined;
+  }
+  return directory;
 }
 
 export interface PreflightInput {
@@ -386,15 +428,20 @@ export function preflight(input: PreflightInput): PreflightFinding[] {
     // header. But one that calls `gsim_watch` or `gsim_event` cannot, and the compiler's own
     // message for that -- `gsim_cscript.h: No such file or directory` -- sends whoever reads it
     // looking for a missing file in their project rather than for a newer engine.
-    if (input.cNeedsBuilding && input.engine().cscriptInclude === undefined) {
+    if (
+      input.cNeedsBuilding &&
+      input.engine().cscriptInclude === undefined &&
+      !input.engine().cscriptHeaderEmbedded
+    ) {
       findings.push({
         language: "c",
         blocking: false,
         message:
           "This engine does not say where its C header lives (no `cscript_include` in " +
           "--capabilities), so nothing can be added to the compile line for it. A block that " +
-          "only computes is unaffected. One that calls `gsim_watch` or `gsim_event` needs " +
-          '`#include "gsim_cscript.h"` and will fail to compile with "No such file or ' +
+          "only computes and declares its own entry points is unaffected. One that includes " +
+          "`gsim_cscript.h` -- the editor's C stub does, and so does any block that calls " +
+          '`gsim_watch` or `gsim_event` -- will fail to compile with "No such file or ' +
           'directory" — the file is not missing from the sheet, the engine is older than the ' +
           "key that locates it.",
       });

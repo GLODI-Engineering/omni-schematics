@@ -193,6 +193,23 @@ describe("readEngineCapabilities", () => {
     });
   });
 
+  it("records a header the engine carries embedded (#499)", () => {
+    const io = {
+      run: () => ({
+        started: true,
+        code: 0,
+        stdout: "version=0.19.0\npython=no\ncscript=load-only\ncscript_header=embedded\n",
+        stderr: "",
+      }),
+    };
+    expect(readEngineCapabilities(io, "gs")).toEqual({
+      tooOldToAsk: false,
+      python: false,
+      version: "0.19.0",
+      cscriptHeaderEmbedded: true,
+    });
+  });
+
   it("calls an engine that does not know the flag too old, not Python-less", () => {
     // The distinction matters: "older than the flag" and "cannot run Python" are different
     // facts, and only one of them is actionable. Inventing a negative here is how a front end
@@ -343,6 +360,17 @@ describe("preflight", () => {
     expect(advisory, `expected a C advisory in ${JSON.stringify(findings)}`).toBeDefined();
     expect(advisory?.message).toContain("cscript_include");
     expect(advisory?.message).toContain("gsim_event");
+  });
+
+  it("stays quiet about the header when the engine carries it embedded (#499)", () => {
+    const findings = preflight({
+      languages: ["c"],
+      cNeedsBuilding: true,
+      compiler: goodCompiler,
+      engine: () => ({ tooOldToAsk: false, python: true, cscriptHeaderEmbedded: true }),
+      octave: () => ({ started: false }),
+    });
+    expect(findings.filter((finding) => finding.language === "c")).toEqual([]);
   });
 
   it("stays quiet about the header when the engine reports one", () => {

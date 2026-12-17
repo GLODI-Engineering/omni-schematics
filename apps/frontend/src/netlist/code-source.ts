@@ -199,7 +199,12 @@ export function sourceStub(block: ScriptedBlock): string {
     // engine itself checks against the netlist before the first step
     // (general-simulator#30), so the stub declares it rather than leaving the
     // counts to be inferred from how far the code indexes.
+    // The engine's header first (#499): it declares the four entry points, so a signature
+    // edited wrong is a compile error at the user's line ("conflicting types for
+    // 'cscript_output'") instead of a library that loads and runs with undefined behaviour.
     return [
+      '#include "gsim_cscript.h"',
+      "",
       `/* ${block.id}: ${inputs.length} input(s), ${outputs.length} output(s).`,
       " *",
       " * Build this into the shared library the block's `lib` parameter names. A real",
@@ -209,6 +214,10 @@ export function sourceStub(block: ScriptedBlock): string {
       " *",
       ` *     cc -shared -fPIC -O2 -I include -o <lib> ${block.id}.c <shared sources...> -lm`,
       " *",
+      " * The editor's own build adds the directory holding gsim_cscript.h. To build by hand,",
+      " * write the header beside this file first: `general-simulator --cscript-header >",
+      " * gsim_cscript.h`.",
+      " *",
       " * `-lm` because almost every block reaches for math.h. The engine loads the binary;",
       " * it never compiles anything itself.",
       " *",
@@ -216,9 +225,10 @@ export function sourceStub(block: ScriptedBlock): string {
       " * and the engine reports a missing symbol.",
       " *",
       " * The prototypes below are the engine's ABI, from `general-simulator`'s",
-      " * crates/cscript-ffi/src/lib.rs. Copy them exactly: a declaration that merely looks",
-      " * right can pass arguments in the wrong registers on one platform and the right ones",
-      " * on another.",
+      " * crates/cscript-ffi/src/lib.rs, and gsim_cscript.h declares them too, so a",
+      " * definition that does not match is refused by the compiler at its own line. A",
+      " * declaration that merely looks right could otherwise pass arguments in the wrong",
+      " * registers on one platform and the right ones on another.",
       " */",
       "#include <stdlib.h>",
       "",
