@@ -97,7 +97,7 @@ const UNDESIGNATED = /ground|junction|probe|annotation|\bnode\b/;
  * A signal-controlled source is paradigm `converter` because it has a signal
  * input as well as two electrical terminals, but what it compiles to is an
  * element `V` (or `I`) in the netlist, and the reader wants "V1" beside it as on
- * any other source. `converter.sig2phys` is not here: it is a block, not an
+ * any other source. `converter.phys2sig` is not here: it is a block, not an
  * element, and its symbol already says what it is.
  */
 const DESIGNATED_CONVERTERS = /^source\.(voltage|current)\.signal$/;

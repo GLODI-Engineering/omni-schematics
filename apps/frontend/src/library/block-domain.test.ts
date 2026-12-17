@@ -31,7 +31,9 @@ describe("blockDomainOf", () => {
    */
   const PREVIOUSLY_WRONG: Array<[string, string]> = [
     ["converter.phys2sig", "signal"],
-    ["converter.sig2phys", "physical-electrical"],
+    // `converter.sig2phys` was the other one until gsim-core 0.21.0 retired it (gsim-core#287);
+    // the signal-controlled source has the same shape: `mixed`, first port a signal.
+    ["source.voltage.signal", "signal"],
   ];
 
   it.each(PREVIOUSLY_WRONG)("%s keeps its declared domain, not the first port's", (name, guess) => {

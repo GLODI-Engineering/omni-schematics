@@ -26,10 +26,9 @@ export const LEGACY_SPELLING_TAG = "legacy-spelling";
 /**
  * The display-catalogue tag that marks a component kept only until the engine refuses it.
  *
- * `converter.sig2phys` is the first (#518, gsim-core#244): a switch gate is now an electrical
- * pin driven by a `source.voltage.signal`, and the raw converter compiles for one more release
- * with a deprecation note. A sheet that has one still opens, draws and runs; nobody is offered
- * a new one.
+ * `converter.sig2phys` was the first (#518, gsim-core#244): it compiled for one release with
+ * a deprecation note, offered to nobody, and gsim-core 0.21.0 then retired it (gsim-core#287).
+ * No entry carries the tag today; it stays for the next component that goes the same way.
  */
 export const DEPRECATED_TAG = "deprecated";
 

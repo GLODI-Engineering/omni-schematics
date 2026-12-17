@@ -1,8 +1,10 @@
 /**
  * #518: a switch gate is an electrical pin, driven by a signal-controlled voltage source with
  * its + on g and its - on s (gsim-core#244). A sheet saved before that, with a
- * `converter.sig2phys` wired to the gate, must still open and run for one release, and the
- * person must be told, in the Problems panel, that it will stop compiling.
+ * `converter.sig2phys` wired to the gate, compiled for one release with a deprecation warning.
+ *
+ * gsim-core 0.21.0 retired the converter (gsim-core#287): such a sheet is now refused with the
+ * `sig2phys-retired` record, whose hint says what to draw instead.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -63,15 +65,18 @@ describe("an old sheet's sig2phys gate drive (#518)", () => {
     expect(netlist).toContain("ctrl=Vgate_drive_u");
   });
 
-  it("still compiles the old drawing, and the deprecation reaches the panel as a warning", () => {
-    const { netlist, notes } = compileSchematic(engine, oldBuck());
-    expect(netlist).toContain("Dsw ");
-    const deprecation = notes.filter((note) => /deprecated/.test(note));
-    expect(deprecation).toHaveLength(1);
-    expect(deprecation[0]).toContain("source.voltage.signal");
-
-    const problems = compilerNoteProblems(notes);
-    expect(problems.find((p) => /deprecated/.test(p.message))?.severity).toBe("warning");
+  it("refuses the old drawing, and the refusal says what to draw instead (gsim-core#287)", () => {
+    let refusal: unknown;
+    try {
+      compileSchematic(engine, oldBuck());
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal).toBeDefined();
+    const text = String(refusal instanceof Error ? refusal.message : refusal);
+    expect(text).toContain("gate_drive");
+    expect(text).toContain("converter.sig2phys");
+    expect(text).toContain("source.voltage.signal");
   });
 
   it("keeps every other note at info", () => {

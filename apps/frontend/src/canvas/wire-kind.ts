@@ -8,7 +8,7 @@
  *
  * | component | block `domain` | the port's own kind |
  * |---|---|---|
- * | `converter.sig2phys` | `mixed` | `out` → `physical-electrical` |
+ * | `source.voltage.signal` | `mixed` | `p` → `physical-electrical` |
  * | `routing.bus_creator` | `signal` | `bus` → `signal-bus` |
  *
  * A converter spans two domains by definition — that is what it is for — so no single domain

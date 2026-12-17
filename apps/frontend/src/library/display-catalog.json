@@ -254,18 +254,6 @@
         "text": "P2S"
       }
     },
-    "converter.sig2phys": {
-      "label": "Signal to Physical",
-      "category": "power",
-      "description": "Deprecated: kept so old sheets open. To drive a gate, a voltage or a current from a signal, draw a Signal-Controlled Voltage or Current Source.",
-      "tags": ["converter", "signal", "electrical", "general-simulator", "deprecated"],
-      "main_param": "domain",
-      "symbol": {
-        "bbox": [60, 40],
-        "shape": "rect",
-        "text": "S2P"
-      }
-    },
     "extensibility.cscript": {
       "label": "C Script",
       "category": "user",

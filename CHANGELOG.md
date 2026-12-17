@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### The engine and the solver
+
+The engine in this package is
+[gsim-core 0.21.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.21.0).
+
+- **`converter.sig2phys` is retired** (gsim-core#287). A sheet that still draws one, such as a switch gate driven the pre-0.20 way, no longer compiles. It is refused with the `sig2phys-retired` record, which names the block and says what to draw in its place: a signal-controlled voltage or current source, with the signal wired to its `u` input. To drive a switch gate, the source's `+` goes on the gate and its `-` on the switch's source terminal. The block still draws on an old sheet, so the refusal has something to point at. It was already absent from the palette since 0.20.0.
+
 ## 2026-12-13 — Omni Schematics (0.21.0)
 
 **Right-click a wire, a part, a probe or a trace to add a measurement, a located block is brought into view, and the waveform list is grouped and leads back to the sheet.**

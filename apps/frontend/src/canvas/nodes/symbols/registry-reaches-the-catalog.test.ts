@@ -129,9 +129,12 @@ const NO_CATALOG_TYPE = new Set([
   "physical_electrical.source.controlled_current",
 
   // Cross-domain converters. The engine models one conversion, signal <-> physical-electrical,
-  // and the library keeps it as `converter.sig2phys`/`phys2sig` — which are reachable and no
-  // longer on this list. These are the long legacy spellings of that same pair, plus the seven
+  // and the library keeps `converter.phys2sig` for it, which is reachable and not on this
+  // list (`converter.sig2phys` is above, retired). These are the long legacy spellings of that same pair, plus the seven
   // thermal/rotational/translational pairs, whose domains have no components left to connect.
+  // Retired by gsim-core 0.21.0 (gsim-core#287): the engine refuses it with `sig2phys-retired`.
+  // The drawing stays so an old sheet still draws the block the refusal points at.
+  "converter.sig2phys",
   "converter.signal_to_physical_signal",
   "converter.physical_signal_to_signal",
   "converter.electrical_to_rotational",

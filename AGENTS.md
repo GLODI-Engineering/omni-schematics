@@ -110,10 +110,11 @@ What that means in practice:
   5 V forward drop. See GLODI-Engineering/general-mna#27. Never reintroduce
   a name whose owning device is not in the name.
 - Engine rules that look like restrictions are part of the contract. A
-  switch gate must be driven through a `converter.sig2phys` in the voltage
-  domain; pointing it straight at a signal source fails with
-  `GateTargetNotSig2Voltage`. The front end should make that shape easy, not
-  paper over it.
+  switch gate is an electrical pin driven by a `source.voltage.signal` with
+  its `p` on the gate and its `n` on the switch's source terminal; the old
+  `converter.sig2phys` drive is refused since gsim-core 0.21.0
+  (`sig2phys-retired`, gsim-core#287). The front end should make that shape
+  easy, not paper over it.
 
 ## Invariant 0 — VS Code is the only host
 

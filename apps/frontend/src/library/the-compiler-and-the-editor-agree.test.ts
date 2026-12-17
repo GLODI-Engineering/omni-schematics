@@ -165,8 +165,8 @@ describe("each rule, watched failing", () => {
   });
 
   it("names a port drawn as a circuit node and compiled as a signal", () => {
-    // gsim-core#90's shape, which is what `converter.sig2phys` does today: an output wired into
-    // a circuit node becomes a node nothing drives, and the two answers say so plainly when
+    // gsim-core#90's shape, which is what the retired `converter.sig2phys` did: an output wired
+    // into a circuit node becomes a node nothing drives, and the two answers say so plainly when
     // anyone compares them.
     const caps = clone(capabilities) as Capabilities;
     registryType(caps, "passive.resistor").output_ports = ["p"];
