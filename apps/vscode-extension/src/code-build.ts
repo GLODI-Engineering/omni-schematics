@@ -37,6 +37,8 @@
  */
 import * as path from "node:path";
 
+import { unplacedBuildFailureLine } from "./code-block-failure";
+
 /** One step of the sheet's build, exactly as `gsim-core` resolved it (0009 §4). */
 export interface CodeBuildStep {
   id: string;
@@ -448,6 +450,12 @@ export function runCodeBuild(
           ? `${step.id}: the compiler exited 0 and wrote no ${artifact}`
           : `${step.id}: the compiler exited ${result.code === null ? "without a status" : String(result.code)}`;
       onOutput("error", detail);
+      // #500: an error with no `file:line` (a rejected flag, a library the linker cannot find)
+      // reached only this channel. This line is what puts it on the Problems panel.
+      const unplaced = unplacedBuildFailureLine(step, said);
+      if (unplaced !== null) {
+        onOutput("error", unplaced);
+      }
       outcomes.push({
         kind: "failed",
         step: step.id,
