@@ -677,7 +677,12 @@ export async function runSimulation(
   const ruleExit =
     outcome.kind === "failed" && outcome.code !== null && RULE_EXIT_CODES.has(outcome.code);
   if (outcome.kind !== "completed" && !ruleExit) {
-    const summary = describeOutcome(outcome);
+    const summary = describeOutcome(
+      outcome,
+      (request.codeBlocks ?? [])
+        .filter((block) => block.language === "c")
+        .map((block) => block.blockId),
+    );
     onOutput([line("error", summary)]);
     // A process that exited on its own wrote its failure's record before it did (#390). Read it
     // here, before returning, or the one record that explains the failure is never seen: its
