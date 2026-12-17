@@ -31,6 +31,7 @@ import { installWaveformRenderHook } from "./waveform/render-hook";
 import { KeymapProvider } from "./canvas/KeymapProvider";
 import { copySelection, cutSelection, pasteSelection } from "./canvas/clipboard";
 import { getBlockBoundingBox } from "./canvas/geometry";
+import { brokenGotoFromPairs, brokenPairsMessage } from "./canvas/goto-from-pairs";
 import { groupBlocksIntoSubsystem } from "./canvas/group-blocks";
 import { addProbe, createIProbe, createVProbe, removeProbe } from "./canvas/probes";
 import { resolveBlockMetadata } from "./canvas/subckt-metadata";
@@ -904,6 +905,7 @@ function handleAction(actionId: string, event?: KeyboardEvent): void {
       // boundary blocks and rewiring them to the parent-side ports.
       {
         const catalog = useLibraryStore.getState().catalog;
+        const rootBefore = useGraphStore.getState().document.model;
         let newSubsystemId: string | null = null;
         mutateActiveModel("group selection", (active) => {
           const result = groupBlocksIntoSubsystem(active, ids, catalog);
@@ -916,6 +918,11 @@ function handleAction(actionId: string, event?: KeyboardEvent): void {
         });
         if (newSubsystemId) {
           ui.setSelection([newSubsystemId]);
+          // #381: say at once what the group broke, rather than leave it to the compile.
+          const message = brokenPairsMessage(
+            brokenGotoFromPairs(rootBefore, useGraphStore.getState().document.model),
+          );
+          if (message) useToastStore.getState().pushToast(message, 12_000);
         } else {
           useToastStore
             .getState()
