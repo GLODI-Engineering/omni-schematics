@@ -177,7 +177,7 @@
       },
       {
         "id": "conv1",
-        "type": "converter.sig2phys",
+        "type": "source.voltage.signal",
         "paradigm": "converter",
         "domain": "mixed",
         "fidelity": "ideal",
@@ -187,9 +187,7 @@
         ],
         "rotation": 0,
         "mirror": "none",
-        "params": {
-          "domain": "voltage"
-        },
+        "params": {},
         "ic": {}
       },
       {
@@ -392,7 +390,7 @@
         },
         "to": {
           "block": "conv1",
-          "port": "in"
+          "port": "u"
         },
         "waypoints": [],
         "pinned": false,
@@ -404,7 +402,7 @@
         "id": "w_cv1_cv2",
         "from": {
           "block": "conv1",
-          "port": "out"
+          "port": "p"
         },
         "to": {
           "block": "conv2",
@@ -413,7 +411,7 @@
         "waypoints": [],
         "pinned": false,
         "net": null,
-        "kind": "physical-signal",
+        "kind": "physical-electrical",
         "label": null
       },
       {

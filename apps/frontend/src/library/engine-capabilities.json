@@ -1,6 +1,6 @@
 {
   "schema_version": 5,
-  "generator": "gsim-core 0.20.0",
+  "generator": "gsim-core 0.21.0",
   "types": [
     {
       "type": "routing.ground",
@@ -1435,30 +1435,6 @@
         "hold",
         "on_violation",
         "severity"
-      ]
-    },
-    {
-      "type": "converter.sig2phys",
-      "emits": {
-        "card": "block",
-        "kind": "sig2phys"
-      },
-      "node_ports": [],
-      "unstamped_ports": [
-        "out"
-      ],
-      "output_ports": [
-        "out"
-      ],
-      "dynamic_outputs": false,
-      "vector_output": false,
-      "params": [
-        {
-          "param": "domain",
-          "field": "domain",
-          "required": true,
-          "form": "scalar"
-        }
       ]
     },
     {

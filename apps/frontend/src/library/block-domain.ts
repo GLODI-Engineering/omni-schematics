@@ -18,7 +18,8 @@ import type { Block, BlockMetadata } from "../model/types";
  * Measured against the engine's 239 components, the guess disagreed with the
  * declaration for ten of them:
  *
- * - `converter.sig2phys` is `mixed`; the first port made it `physical-electrical`
+ * - `converter.sig2phys` (retired in gsim-core 0.21.0) was `mixed`; the first
+ *   port made it `physical-electrical`
  * - `converter.phys2sig` is `mixed`; the first port made it `signal`
  * - the three `physical_translational.sensor.*` blocks are translational; their
  *   first port is their signal output, so they became `physical-signal`

@@ -39,8 +39,10 @@ describe("a wire's kind", () => {
    * gsim-core#61 decides whether a bus comes back as a universal component.
    */
   it.each([
-    { type: "converter.sig2phys", port: "out", blockDomain: "mixed", kind: "physical-electrical" },
-    { type: "converter.sig2phys", port: "in", blockDomain: "mixed", kind: "signal" },
+    // gsim-core 0.21.0 retired `converter.sig2phys`; the signal-controlled source is the
+    // component that brings a signal into the circuit now, and it is `mixed` the same way.
+    { type: "source.voltage.signal", port: "p", blockDomain: "mixed", kind: "physical-electrical" },
+    { type: "source.voltage.signal", port: "u", blockDomain: "mixed", kind: "signal" },
   ])(
     "on $type.$port is $kind, not the block's $blockDomain",
     ({ type, port, blockDomain, kind }) => {
@@ -85,10 +87,10 @@ describe("a wire's kind", () => {
   });
 
   it("gives the same answer from metadata already in hand", () => {
-    const converter = blockOf("converter.sig2phys");
-    const metadata = CATALOG["converter.sig2phys"] as BlockMetadata;
-    expect(wireKindFromMetadata(converter, metadata, "out")).toBe(
-      wireKindOf(converter, "out", CATALOG),
+    const converter = blockOf("source.voltage.signal");
+    const metadata = CATALOG["source.voltage.signal"] as BlockMetadata;
+    expect(wireKindFromMetadata(converter, metadata, "p")).toBe(
+      wireKindOf(converter, "p", CATALOG),
     );
   });
 
