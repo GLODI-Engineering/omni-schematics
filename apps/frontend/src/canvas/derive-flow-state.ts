@@ -75,7 +75,11 @@ export function deriveFlowNodes(
         block,
         metadata,
         displayLabel: displayLabels.get(block.id),
-        ...(labelSides.has(block.id) ? { labelSide: labelSides.get(block.id) } : {}),
+        ...(block.label_pin
+          ? { labelSide: block.label_pin.side }
+          : labelSides.has(block.id)
+            ? { labelSide: labelSides.get(block.id) }
+            : {}),
       },
       draggable: true,
       selectable: true,

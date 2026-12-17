@@ -4690,3 +4690,8 @@ textarea:focus-visible {
 .signal-row {
   cursor: pointer;
 }
+
+/* #573: a selected block's name and value can be dragged to pin them. */
+.block-symbol__labels.nodrag:hover text {
+  fill: #2563eb;
+}

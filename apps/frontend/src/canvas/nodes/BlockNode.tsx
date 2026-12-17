@@ -1,5 +1,5 @@
-import { memo } from "react";
-import { Handle, type NodeProps, Position } from "reactflow";
+import { type PointerEvent as ReactPointerEvent, memo, useState } from "react";
+import { Handle, type NodeProps, Position, useStore } from "reactflow";
 
 import { unknownTypeHint } from "../../engine/unknown-type-hint";
 import { useParamEngine } from "../../params/readout";
@@ -7,8 +7,9 @@ import { showProblems } from "../../shell/show-problems";
 import { useGraphStore, useUiStore } from "../../store";
 import { faultsAtLevel, useFaultStore } from "../../store/faults";
 import type { FlowBlockData } from "../derive-flow-state";
+import { pinFromDrag } from "../label-placement";
 import { isSubcktInstance } from "../subckt-metadata";
-import { BlockSymbol } from "./BlockSymbol";
+import { BlockSymbol, blockLabelPlan } from "./BlockSymbol";
 import { getMetadataPortCenters } from "./port-hit-test";
 
 /** The ReactFlow side of a handle, from the side its lead leaves by. */
@@ -54,8 +55,67 @@ function UnknownBlock({
   );
 }
 
+/**
+ * Dragging a block's name and value pins them (#573). The drag is drawn as an offset while the
+ * pointer moves and written once, on release, as the face the text landed nearest and the offset
+ * from that face's own place, so one drag is one undo step. A press that does not move writes
+ * nothing. Only a selected block's label drags: on an unselected block a press on its name still
+ * selects and moves the block, as it always did, so nobody pins a label by accident.
+ */
+function useLabelDrag(data: FlowBlockData) {
+  const zoom = useStore((state) => state.transform[2]);
+  const [dragDelta, setDragDelta] = useState<[number, number] | null>(null);
+  const pinned = data.block.label_pin;
+  const offset: readonly [number, number] = pinned?.offset ?? [0, 0];
+  const onPointerDown = (event: ReactPointerEvent<SVGGElement>) => {
+    const metadata = data.metadata;
+    if (event.button !== 0 || !metadata) return;
+    const label = data.displayLabel ?? data.block.label;
+    // The face the text is on now: the placer's, or the block's own default when it kept that.
+    const side =
+      data.labelSide ??
+      blockLabelPlan(
+        metadata,
+        data.block.rotation,
+        data.block.mirror,
+        data.block.params,
+        data.block.position,
+        label,
+      ).labelSide;
+    event.stopPropagation();
+    const target = event.currentTarget;
+    target.setPointerCapture?.(event.pointerId);
+    const start: [number, number] = [event.clientX, event.clientY];
+    const deltaOf = (e: PointerEvent): [number, number] => [
+      Math.round((e.clientX - start[0]) / zoom),
+      Math.round((e.clientY - start[1]) / zoom),
+    ];
+    const move = (e: PointerEvent) => setDragDelta(deltaOf(e));
+    const up = (e: PointerEvent) => {
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", up);
+      target.removeEventListener("pointercancel", up);
+      setDragDelta(null);
+      const delta = deltaOf(e);
+      if (e.type === "pointercancel" || (delta[0] === 0 && delta[1] === 0)) return;
+      const pin = pinFromDrag(data.block, metadata, label, { side, offset }, delta);
+      if (!pin) return;
+      const graph = useGraphStore.getState();
+      graph.transact("pin label", () => graph.setLabelPin(data.block.id, pin));
+    };
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", up);
+    target.addEventListener("pointercancel", up);
+  };
+  const shown: readonly [number, number] = dragDelta
+    ? [offset[0] + dragDelta[0], offset[1] + dragDelta[1]]
+    : offset;
+  return { onPointerDown, offset: shown, pinned: pinned !== undefined };
+}
+
 function BlockNodeImpl({ data, selected }: NodeProps<FlowBlockData>) {
   const metadata = data.metadata;
+  const labelDrag = useLabelDrag(data);
   // What the last run found fault with (#256), on the level the user has open (#401): the block
   // here that holds a fault, or is one. Each selector returns a primitive or a value that
   // changes only with a run or a navigation, so a run that marks one block of forty still
@@ -208,6 +268,9 @@ function BlockNodeImpl({ data, selected }: NodeProps<FlowBlockData>) {
         blockPosition={data.block.position}
         label={data.displayLabel ?? data.block.label}
         labelSide={data.labelSide}
+        labelOffset={labelDrag.offset}
+        labelPinned={labelDrag.pinned}
+        {...(selected ? { onLabelPointerDown: labelDrag.onPointerDown } : {})}
       />
       {handles.flatMap((handle) =>
         (["source", "target"] as const).map((type) => (
@@ -252,6 +315,10 @@ export const BlockNode = memo(BlockNodeImpl, (prev, next) => {
     a.position[0] === b.position[0] &&
     a.position[1] === b.position[1] &&
     a.params === b.params &&
+    a.label === b.label &&
+    a.label_pin === b.label_pin &&
+    prev.data.labelSide === next.data.labelSide &&
+    prev.data.displayLabel === next.data.displayLabel &&
     prev.data.metadata === next.data.metadata
   );
 });

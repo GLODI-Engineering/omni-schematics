@@ -9,12 +9,16 @@
  * sheet metrics (and the gate that holds the examples to them) see it instead of a person having
  * to.
  *
+ * A block whose label the author pinned (`label_pin`, #573) is left where it is: its face and
+ * offset are the author's, and the placer only measures it, so a pin that covers a wire is still
+ * counted in `labelCrossings`.
+ *
  * The geometry is the canvas's own: wires as `drawnWires` draws them, label text as
  * `blockLabelPlan`/`labelBoxes` measure what `BlockSymbol` draws. Text width is estimated from
  * the font size, not measured, since this runs where there is no DOM; the estimate is on the
  * generous side.
  */
-import type { Block, ModelDocument } from "../model/types";
+import type { Block, LabelPin, ModelDocument } from "../model/types";
 import { getBlockBoundingBox } from "./geometry";
 import {
   type LabelBox,
@@ -98,6 +102,7 @@ function boxesOn(
   metadataFor: MetadataFor,
   label: string | undefined,
   side?: PortSide,
+  offset: readonly [number, number] = [0, 0],
 ): { boxes: LabelBox[]; candidates: PortSide[]; side: PortSide } | null {
   if (block.type === "routing.junction") return null;
   const metadata = metadataFor(block);
@@ -113,8 +118,8 @@ function boxesOn(
   );
   const boxes = labelBoxes(plan).map((box) => ({
     ...box,
-    x: box.x + block.position[0],
-    y: box.y + block.position[1],
+    x: box.x + block.position[0] + offset[0],
+    y: box.y + block.position[1] + offset[1],
   }));
   return { boxes, candidates: labelSideCandidates(plan.occupiedSides), side: plan.labelSide };
 }
@@ -155,6 +160,11 @@ export function placeLabels(
   const obstacles = obstaclesOf(model, metadataFor);
   const placed = new Map<string, PortSide>();
   for (const block of model.blocks) {
+    // #573: a pinned label is the author's; only its face is reported, for the canvas to draw.
+    if (block.label_pin) {
+      placed.set(block.id, block.label_pin.side);
+      continue;
+    }
     const label = labels.get(block.id) ?? block.label ?? undefined;
     const first = boxesOn(block, metadataFor, label);
     if (!first || first.boxes.length === 0) continue;
@@ -185,8 +195,58 @@ export function labelCrossings(
   const out: LabelCrossing[] = [];
   for (const block of model.blocks) {
     const label = labels.get(block.id) ?? block.label ?? undefined;
-    const placed = boxesOn(block, metadataFor, label, sides.get(block.id));
+    const placed = boxesOn(
+      block,
+      metadataFor,
+      label,
+      sides.get(block.id),
+      block.label_pin?.offset ?? [0, 0],
+    );
     if (placed) out.push(...hitsOf(block, placed.boxes, obstacles));
   }
   return out;
+}
+
+/**
+ * The pin a drag of a block's label writes (#573). The label's first box moves by `delta`; the
+ * face it lands nearest becomes its face, and what is left is the offset from that face's own
+ * place, rounded to whole canvas units. A drop back on a face's own place is a pin with no offset.
+ */
+export function pinFromDrag(
+  block: Block,
+  metadata: Parameters<typeof blockLabelPlan>[0],
+  label: string | undefined,
+  from: { side: PortSide; offset: readonly [number, number] },
+  delta: readonly [number, number],
+): LabelPin | null {
+  const centreOn = (side: PortSide): [number, number] | null => {
+    const plan = blockLabelPlan(
+      metadata,
+      block.rotation,
+      block.mirror,
+      block.params,
+      block.position,
+      label,
+      side,
+    );
+    const box = labelBoxes(plan)[0];
+    return box ? [box.x + box.width / 2, box.y + box.height / 2] : null;
+  };
+  const start = centreOn(from.side);
+  if (!start) return null;
+  const target: [number, number] = [
+    start[0] + from.offset[0] + delta[0],
+    start[1] + from.offset[1] + delta[1],
+  ];
+  let best: { side: PortSide; centre: [number, number]; distance: number } | null = null;
+  for (const side of ["top", "bottom", "left", "right"] as const) {
+    const centre = centreOn(side);
+    if (!centre) continue;
+    const distance = Math.hypot(target[0] - centre[0], target[1] - centre[1]);
+    if (!best || distance < best.distance) best = { side, centre, distance };
+  }
+  if (!best) return null;
+  const dx = Math.round(target[0] - best.centre[0]);
+  const dy = Math.round(target[1] - best.centre[1]);
+  return dx === 0 && dy === 0 ? { side: best.side } : { side: best.side, offset: [dx, dy] };
 }

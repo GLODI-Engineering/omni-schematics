@@ -25,6 +25,7 @@ import type {
   Annotation,
   Block,
   CodeBuild,
+  LabelPin,
   Mirror,
   ModelDocument,
   ParamValue,
@@ -735,6 +736,11 @@ export interface GraphStoreState {
    */
   setRating: (blockId: string, field: string, value: ParamValue | undefined) => void;
   /**
+   * Pin a block's name and value where the author dragged them (#573), or unpin them with
+   * `undefined`, which hands the label back to automatic placement.
+   */
+  setLabelPin: (blockId: string, pin: LabelPin | undefined) => void;
+  /**
    * The sheet's build plan (§20, #263), or `undefined` to remove it.
    *
    * Removed rather than stored empty: a document carrying `"code_build": {"steps": []}` claims
@@ -1073,6 +1079,24 @@ export const useGraphStore = create<GraphStoreState>((set, get) => ({
           const ratings = value === undefined ? others : { ...others, [field]: value };
           const { ratings: _old, ...rest } = block;
           return Object.keys(ratings).length === 0 ? rest : { ...rest, ratings };
+        });
+        if (inside) resolved?.commit();
+      }),
+    );
+  },
+  setLabelPin: (blockId, pin) => {
+    set((state) =>
+      withDocumentMutation(state, (document) => {
+        // The hierarchy walk `setBlockField` does, for the same reason.
+        const path = useUiStore.getState().hierarchyPath;
+        const resolved = resolveModelTargetAtPath(document.model, path);
+        const active = resolved?.model;
+        const inside = active?.blocks.some((block) => block.id === blockId) === true;
+        const target = inside ? (active as typeof document.model) : document.model;
+        target.blocks = target.blocks.map((block) => {
+          if (block.id !== blockId) return block;
+          const { label_pin: _old, ...rest } = block;
+          return pin === undefined ? rest : { ...rest, label_pin: pin };
         });
         if (inside) resolved?.commit();
       }),
