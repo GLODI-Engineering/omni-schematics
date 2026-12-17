@@ -1283,6 +1283,20 @@ function CanvasSurface() {
           onSelect: () => useUiStore.getState().openParamPanel(contextBlock.id),
         },
         ...measureItems,
+        // #573: a label pinned by hand goes back to automatic placement.
+        ...(contextBlock.label_pin
+          ? [
+              {
+                label: "Reset label position",
+                onSelect: () => {
+                  const graph = useGraphStore.getState();
+                  graph.transact("unpin label", () =>
+                    graph.setLabelPin(contextBlock.id, undefined),
+                  );
+                },
+              },
+            ]
+          : []),
         ...(isScriptedBlockType(contextBlock.type)
           ? [
               { label: "Open source", onSelect: () => void openBlockSource(contextBlock) },

@@ -66,6 +66,13 @@ export interface BusType {
   doc?: string;
 }
 
+/** A block's label pinned by hand (#573): its face, after rotation, and an offset from it. */
+export interface LabelPin {
+  side: "top" | "bottom" | "left" | "right";
+  /** [dx, dy] in canvas units from the face's own place. */
+  offset?: [number, number];
+}
+
 export interface Block {
   id: string;
   type: string;
@@ -83,6 +90,8 @@ export interface Block {
    */
   ratings?: Record<string, ParamValue>;
   label?: string;
+  /** Where the author pinned the block's name and value (#573); absent when placed automatically. */
+  label_pin?: LabelPin;
   /** Authoring comment emitted above this block's card(s); annotation only. */
   comment_before?: BlockComment;
   /** Authoring comment emitted below this block's card(s); annotation only. */

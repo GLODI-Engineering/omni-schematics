@@ -1,3 +1,4 @@
+import type { PointerEvent as ReactPointerEvent } from "react";
 import { isAutoRefdes } from "../../library/refdes";
 import type { BlockMetadata, Mirror, ParamValue, Rotation } from "../../model/types";
 import { WIRE_STROKE } from "../edges/WireEdge";
@@ -459,6 +460,12 @@ interface BlockSymbolProps {
   label?: string;
   /** #151: the face the labels go on, chosen by the canvas to clear the wires. */
   labelSide?: PortSide;
+  /** #573: how far the author dragged the labels from that face's own place. */
+  labelOffset?: readonly [number, number];
+  /** #573: a press on the name or value, which starts dragging them. Absent: not draggable. */
+  onLabelPointerDown?: (event: ReactPointerEvent<SVGGElement>) => void;
+  /** #573: whether the labels are pinned by hand, drawn with a marker so it can be seen. */
+  labelPinned?: boolean;
 }
 
 /**
@@ -743,6 +750,9 @@ export function BlockSymbol({
   showLabels = true,
   label,
   labelSide: labelSideProp,
+  labelOffset,
+  onLabelPointerDown,
+  labelPinned = false,
 }: BlockSymbolProps) {
   const {
     resolvedBbox,
@@ -810,41 +820,57 @@ export function BlockSymbol({
           </>
         )}
       </g>
-      {showLabels && topLabel ? (
-        <text
-          {...labelAnchorFor(
-            labelSide,
-            0,
-            scaledWidth,
-            scaledHeight,
-            crowded,
-            inkHeight,
-            pinLabelled,
-          )}
-          fontSize={14}
-          fontWeight={700}
-          fill="#0f172a"
+      {showLabels && (topLabel || valueLabel) ? (
+        <g
+          className={`block-symbol__labels${onLabelPointerDown ? " nodrag" : ""}${
+            labelPinned ? " is-pinned" : ""
+          }`}
+          data-testid="block-labels"
+          transform={
+            labelOffset && (labelOffset[0] !== 0 || labelOffset[1] !== 0)
+              ? `translate(${labelOffset[0]} ${labelOffset[1]})`
+              : undefined
+          }
+          onPointerDown={onLabelPointerDown}
+          style={onLabelPointerDown ? { cursor: "move" } : undefined}
         >
-          {topLabel}
-        </text>
-      ) : null}
-      {showLabels && valueLabel ? (
-        <text
-          {...labelAnchorFor(
-            valueSide,
-            valueRow,
-            scaledWidth,
-            scaledHeight,
-            crowded,
-            inkHeight,
-            pinLabelled,
-          )}
-          fontSize={13}
-          fontWeight={500}
-          fill="#1f2937"
-        >
-          {valueLabel}
-        </text>
+          {topLabel ? (
+            <text
+              {...labelAnchorFor(
+                labelSide,
+                0,
+                scaledWidth,
+                scaledHeight,
+                crowded,
+                inkHeight,
+                pinLabelled,
+              )}
+              fontSize={14}
+              fontWeight={700}
+              fill="#0f172a"
+            >
+              {topLabel}
+            </text>
+          ) : null}
+          {valueLabel ? (
+            <text
+              {...labelAnchorFor(
+                valueSide,
+                valueRow,
+                scaledWidth,
+                scaledHeight,
+                crowded,
+                inkHeight,
+                pinLabelled,
+              )}
+              fontSize={13}
+              fontWeight={500}
+              fill="#1f2937"
+            >
+              {valueLabel}
+            </text>
+          ) : null}
+        </g>
       ) : null}
       {ports.map((port) => {
         const inputPort = resolvedPorts.inputs.find((candidate) => candidate.id === port.id);

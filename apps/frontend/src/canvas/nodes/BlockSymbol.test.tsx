@@ -146,9 +146,11 @@ function renderSymbol(
   if (!svg) {
     throw new Error("BlockSymbol rendered no <svg>");
   }
-  const outerTexts = [...svg.children].filter(
-    (child): child is SVGTextElement => child.tagName.toLowerCase() === "text",
-  );
+  // The name and value outside the body, grouped since #573 so a drag moves them together.
+  const outerTexts = [
+    ...[...svg.children].filter((child) => child.tagName.toLowerCase() === "text"),
+    ...svg.querySelectorAll(".block-symbol__labels > text"),
+  ] as SVGTextElement[];
   const group = svg.querySelector("g");
   const bodyTexts = [...(group?.querySelectorAll("text") ?? [])].map(
     (node) => node.textContent ?? "",

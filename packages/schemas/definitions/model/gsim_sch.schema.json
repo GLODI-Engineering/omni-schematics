@@ -347,6 +347,21 @@
         }
       }
     },
+    "LabelPin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["side"],
+      "properties": {
+        "side": {
+          "enum": ["top", "bottom", "left", "right"],
+          "description": "The face of the block, after rotation, the name and value sit on."
+        },
+        "offset": {
+          "$ref": "#/$defs/IntegerPair",
+          "description": "[dx, dy] in canvas units from that face's own place for the text. Absent means no offset."
+        }
+      }
+    },
     "Block": {
       "type": "object",
       "additionalProperties": false,
@@ -411,6 +426,10 @@
         },
         "label": {
           "type": "string"
+        },
+        "label_pin": {
+          "$ref": "#/$defs/LabelPin",
+          "description": "Where the author put this block's name and value by hand (#573): the face they sit on and an optional offset from that face's own place. The editor's label placer leaves a pinned label where it is and still measures it, so a pin that covers a wire is counted in labelCrossings. Presentation only: never reaches the netlist. Absent when the label is placed automatically."
         },
         "comment_before": {
           "$ref": "#/$defs/BlockComment",

@@ -128,6 +128,7 @@ export const CANONICAL_OBJECTS: Readonly<Record<string, CanonicalObject>> = {
       "ic",
       "ratings",
       "label",
+      "label_pin",
       "comment_before",
       "comment_after",
       "subckt_ref",
@@ -136,6 +137,7 @@ export const CANONICAL_OBJECTS: Readonly<Record<string, CanonicalObject>> = {
       "subsystem"
     ],
     "children": {
+      "label_pin": "LabelPin",
       "subsystem": "SubsystemModel"
     }
   },
@@ -216,6 +218,13 @@ export const CANONICAL_OBJECTS: Readonly<Record<string, CanonicalObject>> = {
       "kind",
       "name",
       "value"
+    ],
+    "children": {}
+  },
+  "LabelPin": {
+    "keys": [
+      "side",
+      "offset"
     ],
     "children": {}
   },

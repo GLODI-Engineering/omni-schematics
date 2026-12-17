@@ -2,6 +2,7 @@ export type {
   Analysis,
   Annotation,
   Block,
+  LabelPin,
   BlockMetadata,
   CodeBuild,
   CodeBuildStep,
