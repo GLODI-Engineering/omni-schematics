@@ -49,6 +49,7 @@ import {
   type SamplesSignal,
   hostFetcher,
 } from "./samples-source";
+import { internalSignalsOf } from "./signal-labels";
 import { indexProvenance, originFieldsOf } from "./signal-origins";
 
 /** Open containers, by the sim id their signals are cached under. */
@@ -434,6 +435,8 @@ export async function plotContainer(options: {
 }): Promise<ContainerPlotReport> {
   const { simId, target, maxPoints, provenance, recorded } = options;
   useWaveformStore.getState().setSignalLabels(simId, options.labels);
+  const internal = internalSignalsOf(provenance);
+  useWaveformStore.getState().setInternalSignals(simId, internal);
 
   const source = await ContainerSource.open(hostFetcher(target));
   sources.get(simId)?.close();
@@ -461,7 +464,12 @@ export async function plotContainer(options: {
   // Labels and layout first, from the prologue alone: the axes exist, carry
   // their units and sit at the run's own extent before a sample is asked for.
   const details = detailsOf(source.signals, origins);
-  populateWaveformViewer({ sim_id: simId, signals: names, details });
+  // A part's internal cards (#595) are not laid out: they are not on the drawing.
+  populateWaveformViewer({
+    sim_id: simId,
+    signals: names.filter((name) => !internal.has(name.toLowerCase())),
+    details,
+  });
 
   // And the same answer where the *schematic* side reads it (#70).
   //
