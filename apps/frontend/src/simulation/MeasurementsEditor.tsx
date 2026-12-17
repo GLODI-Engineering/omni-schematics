@@ -17,7 +17,7 @@ import { compileSchematic } from "../engine/engine";
 import type { Measurement, MeasurementType, Simulation } from "../model/types";
 import { parseSpiceNumber } from "../netlist/spice-number";
 import { useParamEngine } from "../params/readout";
-import { labelOf, signalLabelsFor } from "../results/signal-labels";
+import { internalSignalsOf, labelOf, signalLabelsFor } from "../results/signal-labels";
 import type { RunProvenance } from "../shell/run-host";
 import { useGraphStore, useIpcStore, useUiStore } from "../store";
 import {
@@ -126,6 +126,8 @@ export function signalOfText(
 interface RowProps {
   entry: Measurement;
   signals: readonly string[] | null;
+  /** The signals the picker lists: `signals` less the parts' internal cards (#595). */
+  offered: readonly string[] | null;
   labels: SignalLabels;
   /** The compile's net map, for the stale-reference fix (#538). */
   nets?: readonly NetOfPorts[] | null;
@@ -152,6 +154,7 @@ function SignalPicker({
   placeholder,
   value,
   signals,
+  offered: listed,
   labels,
   onChange,
 }: {
@@ -160,6 +163,7 @@ function SignalPicker({
   placeholder: string;
   value: string;
   signals: readonly string[] | null;
+  offered: readonly string[] | null;
   labels: SignalLabels;
   onChange: (signal: string) => void;
 }) {
@@ -171,7 +175,7 @@ function SignalPicker({
   const listId = useId();
   const shownText = typing ?? labelOf(labels, value);
   const needle = shownText.trim().toLowerCase();
-  const all = signals ?? [];
+  const all = listed ?? [];
   const matches = all.filter(
     (signal) =>
       signal.toLowerCase().includes(needle) ||
@@ -303,12 +307,14 @@ function FieldInput({
   entry,
   field,
   signals,
+  offered,
   labels,
   onChange,
 }: {
   entry: Measurement;
   field: MeasurementField;
   signals: readonly string[] | null;
+  offered: readonly string[] | null;
   labels: SignalLabels;
   onChange: (entry: Measurement) => void;
 }) {
@@ -342,6 +348,7 @@ function FieldInput({
         placeholder={field.required ? `${field.name} (required)` : field.name}
         value={value === undefined ? "" : String(value)}
         signals={signals}
+        offered={offered}
         labels={labels}
         onChange={(signal) => onChange(withField(entry, field.name, signal))}
       />
@@ -363,7 +370,16 @@ function FieldInput({
   );
 }
 
-function MeasurementRow({ entry, signals, labels, nets, result, onChange, onDelete }: RowProps) {
+function MeasurementRow({
+  entry,
+  signals,
+  offered,
+  labels,
+  nets,
+  result,
+  onChange,
+  onDelete,
+}: RowProps) {
   const spec = measurementSpec(entry.type);
   const fields = spec?.fields ?? [];
   const out = fields.find((field) => field.name === "out");
@@ -444,6 +460,7 @@ function MeasurementRow({ entry, signals, labels, nets, result, onChange, onDele
             entry={entry}
             field={out}
             signals={signals}
+            offered={offered}
             labels={labels}
             onChange={onChange}
           />
@@ -473,6 +490,7 @@ function MeasurementRow({ entry, signals, labels, nets, result, onChange, onDele
             entry={entry}
             field={field}
             signals={signals}
+            offered={offered}
             labels={labels}
             onChange={onChange}
           />
@@ -486,6 +504,7 @@ function MeasurementRow({ entry, signals, labels, nets, result, onChange, onDele
               entry={entry}
               field={field}
               signals={signals}
+              offered={offered}
               labels={labels}
               onChange={onChange}
             />
@@ -566,6 +585,13 @@ export function MeasurementsEditor() {
   const nets = (provenance as { nets?: NetOfPorts[] } | null)?.nets ?? null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on modelKey on purpose.
   const labels = useMemo(() => signalLabelsFor(model, provenance), [provenance, modelKey]);
+  // #595: the picker does not offer a part's internal cards (`vm_p`, `is_u`); one typed by hand
+  // is still a signal the sheet produces, so the full list stays the check.
+  const offered = useMemo(() => {
+    if (signals === null) return null;
+    const internal = internalSignalsOf(provenance);
+    return signals.filter((signal) => !internal.has(signal.toLowerCase()));
+  }, [signals, provenance]);
 
   // The text view: the document's list as text, unless the person is mid-edit in it.
   const [draft, setDraft] = useState<string | null>(null);
@@ -636,6 +662,7 @@ export function MeasurementsEditor() {
               key={index}
               entry={entry}
               signals={signals}
+              offered={offered}
               labels={labels}
               nets={nets}
               result={resultOf(entry.name)}

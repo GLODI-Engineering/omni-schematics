@@ -71,6 +71,22 @@ export function signalLabelsFor(
   return labels;
 }
 
+/**
+ * The signals a run holds only because a drawn part compiles to several cards (#595): a voltage
+ * sensor's two node reads (`vm_p`, `vm_n`), a signal-controlled source's converter (`vs_u`). The
+ * compile marks each such card `role: "part"`; its column has the card's own name. The part's
+ * meaningful output (`Vm1.v`) is a separate `output` card and stays listed. Keyed in lower case.
+ */
+export function internalSignalsOf(provenance: RunProvenance | null | undefined): Set<string> {
+  const internal = new Set<string>();
+  for (const entry of provenance?.elements ?? []) {
+    if (entry?.role === "part" && typeof entry.element === "string") {
+      internal.add(entry.element.toLowerCase());
+    }
+  }
+  return internal;
+}
+
 /** The label for one engine name, or the name itself. */
 export function labelOf(
   labels: Readonly<Record<string, string>> | undefined,

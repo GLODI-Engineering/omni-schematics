@@ -95,6 +95,12 @@ export interface WaveformState {
    */
   signalLabels: Map<string, Record<string, string>>;
   setSignalLabels: (simId: string, labels: Record<string, string> | undefined) => void;
+  /**
+   * Each run's internal signals (#595), engine names in lower case: the cards a drawn part
+   * compiles to besides its output, which the list hides and a run does not plot by default.
+   */
+  internalSignals: Map<string, ReadonlySet<string>>;
+  setInternalSignals: (simId: string, names: ReadonlySet<string> | undefined) => void;
 
   // Figure actions
   createFigure: (name: string, rows: number, cols: number) => string;
@@ -216,6 +222,16 @@ export const useWaveformStore = create<WaveformState>((set, get) => ({
   couplingGroups: new Map(),
   signalCache: new Map(),
   signalLabels: new Map(),
+  internalSignals: new Map(),
+
+  setInternalSignals: (simId, names) => {
+    set((state) => {
+      const internalSignals = new Map(state.internalSignals);
+      if (names && names.size > 0) internalSignals.set(simId, names);
+      else internalSignals.delete(simId);
+      return { internalSignals };
+    });
+  },
 
   setSignalLabels: (simId, labels) => {
     set((state) => {

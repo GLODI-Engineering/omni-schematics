@@ -40,6 +40,7 @@ export function SignalBrowser() {
   const [query, setQuery] = useState("");
   const [foldedGroups, setFoldedGroups] = useState<Record<string, boolean>>({});
   const signalLabels = useWaveformStore((state) => state.signalLabels);
+  const internalSignals = useWaveformStore((state) => state.internalSignals);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -163,7 +164,13 @@ export function SignalBrowser() {
       )}
       {simGroups.map(({ simId, signals }) => {
         const isCollapsed = collapsed[simId] ?? false;
-        const groups = groupSignals(signals, signalLabels.get(simId), query);
+        // #595: a part's internal cards are hidden, unless the search names one.
+        const internal = internalSignals.get(simId);
+        const listed = query.trim()
+          ? signals
+          : signals.filter((name) => !internal?.has(name.toLowerCase()));
+        const hidden = signals.length - listed.length;
+        const groups = groupSignals(listed, signalLabels.get(simId), query);
         const shown = groups.reduce((sum, group) => sum + group.signals.length, 0);
         return (
           <section key={simId} className="signal-browser__section">
@@ -178,7 +185,7 @@ export function SignalBrowser() {
                 {simId}
               </span>
               <span className="signal-browser__count">
-                {shown === signals.length ? signals.length : `${shown} of ${signals.length}`}
+                {shown === listed.length ? listed.length : `${shown} of ${listed.length}`}
               </span>
             </button>
             {!isCollapsed && shown === 0 && (
@@ -240,6 +247,12 @@ export function SignalBrowser() {
                   </div>
                 );
               })}
+            {!isCollapsed && hidden > 0 && (
+              <p className="signal-browser__hidden" role="note">
+                {hidden} internal signal{hidden === 1 ? "" : "s"} of drawn parts hidden; search to
+                show {hidden === 1 ? "it" : "them"}.
+              </p>
+            )}
           </section>
         );
       })}
