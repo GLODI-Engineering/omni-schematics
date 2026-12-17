@@ -20,6 +20,7 @@ import {
 import { resolveBlockMetadata } from "../canvas/subckt-metadata";
 import { emit as emitAutosave } from "../file/autosave";
 import { type SwapResult, swap as swapFidelity } from "../library/fidelity-swap";
+import { designatorSnapshot, keepDrawnDesignators } from "../library/refdes";
 import type {
   Annotation,
   Block,
@@ -926,7 +927,11 @@ export const useGraphStore = create<GraphStoreState>((set, get) => ({
     set((state) =>
       withDocumentMutation(state, (document) => {
         const idSet = new Set(ids);
-        document.model.blocks = document.model.blocks.filter((block) => !idSet.has(block.id));
+        const before = designatorSnapshot(document.model.blocks);
+        document.model.blocks = keepDrawnDesignators(
+          before,
+          document.model.blocks.filter((block) => !idSet.has(block.id)),
+        );
         document.model.wires = document.model.wires.filter(
           (wire) => !idSet.has(wire.from.block) && !idSet.has(wire.to.block),
         );
@@ -1128,7 +1133,10 @@ export const useGraphStore = create<GraphStoreState>((set, get) => ({
           return;
         }
         const { model, commit } = target;
+        const before = designatorSnapshot(model.blocks);
         mutate(model);
+        // #577: an edit never renames another part's drawn designator.
+        model.blocks = keepDrawnDesignators(before, model.blocks);
         commit();
         // The single funnel for every edit inside a subsystem body, so a
         // parent-side block's ports follow what the body declares.
