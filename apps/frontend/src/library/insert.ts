@@ -26,7 +26,21 @@ function nextInsertPosition(): [number, number] {
   return [x, y];
 }
 
-function inferParadigm(type: string): Block["paradigm"] {
+/**
+ * The paradigm a block of this type is stored with: the catalogue's (#584).
+ *
+ * This used to be guessed from the type name's prefix, which only knew `signal-flow.`,
+ * `physical-`, `converter.`, ... and called everything else signal-flow. So a resistor, an
+ * inductor or a DC source placed from the palette, or reached by a variant change, was saved
+ * as `signal-flow`. `deriveDisplayLabels` designates only `physical-network` blocks, so such a
+ * part lost its drawn designator (V1 became `source-voltage-sin-...`), and dimension
+ * propagation took it for a signal block. The catalogue entry already says what the type is;
+ * `catalog-core` fills it for every entry it loads. The guess remains only for hand-built
+ * metadata that carries none.
+ */
+export function paradigmOf(metadata: Pick<BlockMetadata, "name" | "paradigm">): Block["paradigm"] {
+  if (metadata.paradigm) return metadata.paradigm as Block["paradigm"];
+  const type = metadata.name;
   if (type.startsWith("signal-flow.")) return "signal-flow";
   if (type.startsWith("physical-")) return "physical-network";
   if (type.startsWith("converter.")) return "converter";
@@ -89,7 +103,7 @@ export function createBlockFromMetadata(
   return {
     id: `${sanitizeId(metadata.name)}-${crypto.randomUUID()}`,
     type: metadata.name,
-    paradigm: inferParadigm(metadata.name),
+    paradigm: paradigmOf(metadata),
     domain: blockDomainOf(metadata),
     fidelity,
     position,
