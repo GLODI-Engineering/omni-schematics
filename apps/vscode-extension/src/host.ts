@@ -64,6 +64,7 @@ import { SamplesReadError, readSamplesRanges } from "./samples-read";
 import { instanceFaults } from "./solve-records";
 import { buildSolverEnvironment } from "./solver-environment";
 import { resolveSolver } from "./solver-path";
+import { stopRunningSolvers } from "./stop-running-solvers";
 import {
   SYMBOLS_DIR,
   SymbolLibraryError,
@@ -1446,6 +1447,12 @@ export class GsimHost implements vscode.Disposable {
   }
 
   dispose(): void {
+    // #208: a run still going when the window closes is stopped, not left writing into a run
+    // directory for a window that is gone.
+    const stopped = stopRunningSolvers(this.runningChildren);
+    if (stopped > 0) {
+      this.log.appendLine(`[run] window closing: stopped ${stopped} solver(s) still running`);
+    }
     for (const disposable of this.disposables) {
       disposable.dispose();
     }
