@@ -117,8 +117,6 @@ const NO_CATALOG_TYPE = new Set([
   // Other electrical devices the engine has no card for.
   "passive.memristor",
   "physical_electrical.passive.memristor",
-  "physical_electrical.sensor.voltage",
-  "physical_electrical.sensor.current",
   "physical_electrical.tline.lossless",
   "physical_electrical.tline.lossy",
   "physical_electrical.opamp.ideal",
@@ -127,6 +125,14 @@ const NO_CATALOG_TYPE = new Set([
   "physical_electrical.opamp.comparator",
   "physical_electrical.source.controlled_voltage",
   "physical_electrical.source.controlled_current",
+
+  // The engine has both sensors now (`sensor.current`, `sensor.voltage`, gsim-core#266), but
+  // this artwork is a two-terminal meter with no signal pin, and the catalogue's sensors have
+  // three ports. They are drawn by `sensorRender` in component-symbols.tsx, whose leads end on
+  // all three; `domain-crossing-parts-593.test.tsx` holds that. Keyed where no type reaches it
+  // on purpose: reaching it would hide the sensor's output pin.
+  "physical_electrical.sensor.voltage",
+  "physical_electrical.sensor.current",
 
   // Cross-domain converters. The engine models one conversion, signal <-> physical-electrical,
   // and the library keeps `converter.phys2sig` for it, which is reachable and not on this

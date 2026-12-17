@@ -76,6 +76,7 @@ const EXAMPLE_NAMES = [
   "pfc_boost",
   "psfb_converter",
   "signal_controlled_source",
+  "sensed_series_rl",
 ];
 
 let engine: Engine & {

@@ -112,7 +112,10 @@ describe("every example says how it should be simulated", () => {
   });
 
   /** The examples whose period is not a 100 kHz switching period. */
-  const PERIOD_OF: Record<string, number> = { "signal_controlled_source.gsim_sch": 1 / 50 };
+  const PERIOD_OF: Record<string, number> = {
+    "signal_controlled_source.gsim_sch": 1 / 50,
+    "sensed_series_rl.gsim_sch": 1 / 50,
+  };
 
   it.each(files)("%s resolves its period at least 20 times", (name) => {
     // The fault was not only "no analysis". It was a window that made the result

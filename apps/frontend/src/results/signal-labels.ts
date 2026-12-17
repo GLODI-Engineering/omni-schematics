@@ -43,15 +43,24 @@ export function signalLabelsFor(
 
   // A block that compiles to several elements (a gate drive's source and its sense) would give
   // them one label, so its elements keep the engine's names, which at least tell them apart.
+  // A signal output is not counted: it is labelled by its pin below, so a current sensor's 0 V
+  // source is still its only element and its current is `I(Am1)`.
   const elementsOf = new Map<string, number>();
   for (const entry of provenance.elements ?? []) {
-    if (entry?.blocks?.length === 1) {
+    if (entry?.blocks?.length === 1 && entry.role !== "output") {
       const block = entry.blocks[0] as string;
       elementsOf.set(block, (elementsOf.get(block) ?? 0) + 1);
     }
   }
   for (const entry of provenance.elements ?? []) {
     if (!entry || typeof entry.element !== "string" || entry.blocks?.length !== 1) continue;
+    // A designated part's signal output (a sensor's `i` or `v`) is the part and pin, as a node is:
+    // `Am1.i`. The engine names it after the block's id, which for a placed part is a UUID (#593).
+    if (entry.role === "output" && typeof entry.port === "string") {
+      const designator = designators.get(entry.blocks[0] as string);
+      if (designator) labels[entry.element.toLowerCase()] = `${designator}.${entry.port}`;
+      continue;
+    }
     if ((elementsOf.get(entry.blocks[0] as string) ?? 0) > 1) continue;
     const designator = designators.get(entry.blocks[0] as string);
     if (!designator) continue;
