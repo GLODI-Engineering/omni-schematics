@@ -512,6 +512,7 @@ def write_document(
     t_step: float,
     t_start: float = 0.0,
     analysis_id: str = "tran",
+    measurements: list[dict[str, Any]] | None = None,
 ) -> str:
     """Save `sheet` to `path` with a TRAN analysis written into the document.
 
@@ -550,6 +551,10 @@ def write_document(
             }
         ],
     }
+    if measurements:
+        # Each becomes one kind=measure card after the circuit, and its result is in the run's
+        # .log under its name: the sheet says what it is for, not only what it is.
+        model["simulation"]["measurements"] = [dict(m) for m in measurements]
     _tidy_params(model)
     apply_declared_number_forms(model)
     text = dumps_canonical(document)

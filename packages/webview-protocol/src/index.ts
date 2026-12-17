@@ -477,6 +477,8 @@ export interface RunProvenanceElement {
   role?: RunProvenanceRole;
   /** On a `part` only: which half of a composite — a transformer's `pri`/`sec`. */
   suffix?: string;
+  /** On an `output` only: the drawn signal port the card is the value of — a sensor's `i`. */
+  port?: string;
   /** The `.SUBCKT` whose body it came from; absent at the top level. */
   def?: string;
 }

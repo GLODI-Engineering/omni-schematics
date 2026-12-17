@@ -30,6 +30,10 @@ export function refdesPrefix(type: string): string {
   if (t.includes("source.current")) return "I";
   if (t.includes("switch")) return "S";
   if (t.includes("tline")) return "T";
+  // A meter, after the letter in its circle: "the current through Am1" reads as the instrument,
+  // where the last segment gave "Current1", which reads as a quantity.
+  if (/(^|\.)sensor\.current$/.test(t)) return "Am";
+  if (/(^|\.)sensor\.voltage$/.test(t)) return "Vm";
   if (t.includes("subsystem") || t.includes("hierarchy")) return "X";
   // Signal-flow / control blocks: a readable name from the last path segment.
   const segment = t.split(".").pop() ?? "blk";
@@ -97,10 +101,12 @@ const UNDESIGNATED = /ground|junction|probe|annotation|\bnode\b/;
  * A signal-controlled source is paradigm `converter` because it has a signal
  * input as well as two electrical terminals, but what it compiles to is an
  * element `V` (or `I`) in the netlist, and the reader wants "V1" beside it as on
- * any other source. `converter.phys2sig` is not here: it is a block, not an
+ * any other source. A sensor is a meter wired into the circuit like any other part,
+ * and its signal is named after it in the waveform viewer (`Am1.i`), so it is
+ * designated too (#593). `converter.phys2sig` is not here: it is a block, not an
  * element, and its symbol already says what it is.
  */
-const DESIGNATED_CONVERTERS = /^source\.(voltage|current)\.signal$/;
+const DESIGNATED_CONVERTERS = /^(source\.(voltage|current)\.signal|sensor\.(current|voltage))$/;
 
 /**
  * Reference designators for every physical part that has no authored label.

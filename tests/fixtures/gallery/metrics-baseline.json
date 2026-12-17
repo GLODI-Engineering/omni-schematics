@@ -54,6 +54,14 @@
       "overlaps": 0,
       "labelCrossings": 0
     },
+    "sensed_series_rl.gsim_sch": {
+      "bodyCrossings": 0,
+      "wrongWayLeads": 0,
+      "unmergedRuns": 0,
+      "crossings": 0,
+      "overlaps": 0,
+      "labelCrossings": 0
+    },
     "signal_controlled_source.gsim_sch": {
       "bodyCrossings": 0,
       "wrongWayLeads": 0,
