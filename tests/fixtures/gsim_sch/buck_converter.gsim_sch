@@ -13,10 +13,10 @@
         "domain": "physical-electrical",
         "fidelity": "ideal",
         "position": [
-          120,
-          240
+          60,
+          320
         ],
-        "rotation": 0,
+        "rotation": 90,
         "mirror": "none",
         "params": {
           "V": 12
@@ -53,7 +53,7 @@
         "domain": "signal",
         "fidelity": "ideal",
         "position": [
-          40,
+          120,
           100
         ],
         "rotation": 0,
@@ -76,10 +76,10 @@
         "domain": "mixed",
         "fidelity": "ideal",
         "position": [
-          200,
+          310,
           100
         ],
-        "rotation": 0,
+        "rotation": 270,
         "mirror": "none",
         "params": {},
         "ic": {}
@@ -91,10 +91,10 @@
         "domain": "physical-electrical",
         "fidelity": "ideal",
         "position": [
-          280,
-          360
+          400,
+          340
         ],
-        "rotation": 0,
+        "rotation": 270,
         "mirror": "none",
         "params": {
           "g_breakdown": 0,
@@ -113,7 +113,7 @@
         "fidelity": "ideal",
         "position": [
           460,
-          240
+          260
         ],
         "rotation": 0,
         "mirror": "none",
@@ -131,9 +131,9 @@
         "fidelity": "ideal",
         "position": [
           640,
-          200
+          320
         ],
-        "rotation": 0,
+        "rotation": 90,
         "mirror": "none",
         "params": {
           "C": 0.0001,
@@ -148,10 +148,10 @@
         "domain": "physical-electrical",
         "fidelity": "ideal",
         "position": [
-          640,
+          760,
           320
         ],
-        "rotation": 0,
+        "rotation": 90,
         "mirror": "none",
         "params": {
           "R": 10
@@ -215,16 +215,7 @@
           "block": "vin",
           "port": "n"
         },
-        "waypoints": [
-          [
-            250,
-            390
-          ],
-          [
-            250,
-            280
-          ]
-        ],
+        "waypoints": [],
         "pinned": false,
         "net": null,
         "kind": "physical-electrical"
@@ -239,16 +230,7 @@
           "block": "c1",
           "port": "p"
         },
-        "waypoints": [
-          [
-            570,
-            260
-          ],
-          [
-            570,
-            220
-          ]
-        ],
+        "waypoints": [],
         "pinned": false,
         "net": null,
         "kind": "physical-electrical"
@@ -256,23 +238,14 @@
       {
         "id": "w-l-r",
         "from": {
-          "block": "l1",
-          "port": "n"
+          "block": "c1",
+          "port": "p"
         },
         "to": {
           "block": "rload",
           "port": "p"
         },
-        "waypoints": [
-          [
-            570,
-            260
-          ],
-          [
-            570,
-            340
-          ]
-        ],
+        "waypoints": [],
         "pinned": false,
         "net": null,
         "kind": "physical-electrical"
@@ -284,19 +257,10 @@
           "port": "n"
         },
         "to": {
-          "block": "vin",
-          "port": "n"
+          "block": "d1",
+          "port": "a"
         },
-        "waypoints": [
-          [
-            700,
-            280
-          ],
-          [
-            250,
-            280
-          ]
-        ],
+        "waypoints": [],
         "pinned": false,
         "net": null,
         "kind": "physical-electrical"
@@ -308,23 +272,10 @@
           "port": "n"
         },
         "to": {
-          "block": "vin",
+          "block": "c1",
           "port": "n"
         },
-        "waypoints": [
-          [
-            700,
-            380
-          ],
-          [
-            250,
-            380
-          ],
-          [
-            250,
-            280
-          ]
-        ],
+        "waypoints": [],
         "pinned": false,
         "net": null,
         "kind": "physical-electrical"
