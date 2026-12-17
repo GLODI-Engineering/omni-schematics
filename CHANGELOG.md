@@ -1,13 +1,42 @@
 # Changelog
 
-## Unreleased
+## 2026-12-17 — Omni Schematics (0.22.0)
+
+**Datasheet ratings and measured currents are set from the editor, designators stay put while you edit, and a native crash names the C block that likely caused it.**
 
 ### The engine and the solver
 
 The engine in this package is
 [gsim-core 0.21.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.21.0).
+The solver it was tested with is
+[general-simulator 0.19.0](https://github.com/GLODI-Engineering/general-simulator/releases/tag/v0.19.0).
 
 - **`converter.sig2phys` is retired** (gsim-core#287). A sheet that still draws one, such as a switch gate driven the pre-0.20 way, no longer compiles. It is refused with the `sig2phys-retired` record, which names the block and says what to draw in its place: a signal-controlled voltage or current source, with the signal wired to its `u` input. To drive a switch gate, the source's `+` goes on the gate and its `-` on the switch's source terminal. The block still draws on an old sheet, so the refusal has something to point at. It was already absent from the palette since 0.20.0.
+
+### Editing
+
+- **Datasheet ratings in the editor** (#93). The component dialog and the Property Inspector have a Ratings section for parts that take them:
+  - limits (`i_max`, `i_sat`, `v_max`) and `hold` are typed in the netlist's number grammar and kept as typed;
+  - `on_violation` and `severity` are picked from the engine's own lists.
+  - A modifier is offered only once a limit is set. A sheet holding a modifier with no limit says that it will not compile.
+- **A measured current is picked by the part's drawn name** (#497). A Physical to Signal block's `branch` is a list of the parts whose current the solver can read: voltage sources, inductors, and controlled voltage sources, by designator. You no longer type a netlist name. A variant change that renames the part keeps the measurement on it.
+- **Designators stay where they are**:
+  - placing a part no longer reuses a designator another part already shows (#570);
+  - deleting a part no longer renumbers the unlabelled parts after it (#577).
+- **A part keeps its kind** (#584, #586). Placing a part or changing its variant gave sources and passive parts the wrong paradigm, so a source switched from DC to SIN lost its designator. Sheets saved with the wrong value are corrected when opened, and only saved if you edit them.
+
+### Running and building
+
+- **A native crash names the C blocks** (#495). When the solver dies from SIGSEGV, SIGBUS or SIGFPE with C blocks loaded, the message names them and suggests rebuilding with `-g -fsanitize=address` to see the line.
+- **A compiler error with no file and line reaches the Problems panel** (#500). A compiler error such as an unrecognised flag lands on the sheet, names the build step, quotes the compiler's first error line, and says which build-plan field it most likely came from (flags, libraries or include directories). When the step builds one block, that block is marked on the canvas.
+- **Closing the window stops a solver still running** (#208).
+
+### Examples
+
+- **The example sheets store round numbers** (#514). Timings read `1e-7` and `4e-6`, not floating-point noise, and the examples check fails if noise comes back.
+- **The buck test fixture is drawn the way the circuit reads** (#479).
+
+Distributed as a `.vsix` on the GitHub release; not published to the VS Code Marketplace.
 
 ## 2026-12-13 — Omni Schematics (0.21.0)
 
