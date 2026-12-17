@@ -727,6 +727,14 @@ export interface GraphStoreState {
    */
   setBlockField: (blockId: string, field: "source" | "build", value: string) => void;
   /**
+   * Set one entry of a block's `ratings` (#93), or remove it with `undefined`.
+   *
+   * A sibling of `params`, like `source` and `build`: a fidelity swap rewrites the parameter
+   * table, and a limit that vanished when someone changed a model would be lost without a word.
+   * The map is removed when its last entry goes, because the format says it is absent when empty.
+   */
+  setRating: (blockId: string, field: string, value: ParamValue | undefined) => void;
+  /**
    * The sheet's build plan (§20, #263), or `undefined` to remove it.
    *
    * Removed rather than stored empty: a document carrying `"code_build": {"steps": []}` claims
@@ -1045,6 +1053,26 @@ export const useGraphStore = create<GraphStoreState>((set, get) => ({
           if (block.id !== blockId) return block;
           const { [field]: _dropped, ...rest } = block;
           return trimmed === "" ? rest : { ...rest, [field]: trimmed };
+        });
+        if (inside) resolved?.commit();
+      }),
+    );
+  },
+  setRating: (blockId, field, value) => {
+    set((state) =>
+      withDocumentMutation(state, (document) => {
+        // The hierarchy walk `setBlockField` does, for the same reason.
+        const path = useUiStore.getState().hierarchyPath;
+        const resolved = resolveModelTargetAtPath(document.model, path);
+        const active = resolved?.model;
+        const inside = active?.blocks.some((block) => block.id === blockId) === true;
+        const target = inside ? (active as typeof document.model) : document.model;
+        target.blocks = target.blocks.map((block) => {
+          if (block.id !== blockId) return block;
+          const { [field]: _dropped, ...others } = block.ratings ?? {};
+          const ratings = value === undefined ? others : { ...others, [field]: value };
+          const { ratings: _old, ...rest } = block;
+          return Object.keys(ratings).length === 0 ? rest : { ...rest, ratings };
         });
         if (inside) resolved?.commit();
       }),
