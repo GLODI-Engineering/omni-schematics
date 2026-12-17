@@ -412,6 +412,24 @@ function firstDifference(expected, actual) {
  * `physical-electrical.*` and `physical_electrical.*` are the same type, and a
  * checker that treated them as different would reject correct examples.
  */
+/**
+ * Numbers in a sheet's text that carry IEEE-754 noise rather than a value anyone meant (#514):
+ * `1.0000000000000001e-7`, `0.000004000000000000001`, `0.30000000000000004`, `2.9999999999999996`.
+ *
+ * The test is on the significant digits alone: a run of nine or more zeros followed by another
+ * digit, or a run of nine or more nines. No component value means that many digits, and
+ * shortest-round-trip printing produces exactly that shape when the double is one ulp off.
+ */
+function floatNoiseIn(text) {
+  const found = [];
+  for (const match of text.matchAll(/(?<![\w."])-?\d+\.\d+(?:[eE][-+]?\d+)?/g)) {
+    const mantissa = match[0].replace(/^-/, "").replace(/[eE].*$/, "");
+    const digits = mantissa.replace(".", "").replace(/^0+/, "");
+    if (/0{9,}[1-9]|9{9,}/.test(digits)) found.push(match[0]);
+  }
+  return found;
+}
+
 function loadCatalog() {
   const entries = JSON.parse(readFileSync(CATALOG, "utf8"));
   const canonical = new Map();
@@ -608,6 +626,17 @@ for (const file of files) {
       failures.push(`${name}: block type "${type}" is not in the engine catalogue`);
       console.log(`  ✗ ${type} — not in the catalogue`);
     }
+  }
+
+  const noisy = floatNoiseIn(readFileSync(path, "utf8"));
+  if (noisy.length === 0) {
+    console.log("  · holds no float noise");
+  } else {
+    failures.push(
+      `${name}: holds float noise from its generator's arithmetic (${noisy.slice(0, 3).join(", ")}); ` +
+        "write the value it means, or round it (examples/_builder.py tidy_number)",
+    );
+    console.log(`  ✗ holds float noise: ${noisy.slice(0, 3).join(", ")}`);
   }
 
   const loads = loadsInTheEditor(path);
