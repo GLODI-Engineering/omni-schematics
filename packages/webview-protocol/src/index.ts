@@ -670,6 +670,10 @@ export interface RunMeasurementResult {
   window: string;
   /** The card's `type=`, when a card names this result. */
   type?: string;
+  /** The signal the card measures, as the deck spells it: `am_i`, `V(n1)` (#594). */
+  signal?: string;
+  /** That signal as the drawing names it, `Am1.i`, when the drawing names it otherwise. */
+  signalLabel?: string;
 }
 
 export type RunResult =

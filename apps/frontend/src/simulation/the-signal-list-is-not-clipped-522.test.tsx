@@ -65,7 +65,7 @@ describe("the signal list is drawn outside the dialog (#522)", () => {
     expect(list.parentElement).toBe(document.body);
     expect(document.querySelector(".simulation-editor")?.contains(list)).toBe(false);
     expect(list.style.top).not.toBe("");
-    fireEvent.mouseDown(screen.getByRole("button", { name: "I(l1)" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: "I(L1) I(l1)" }));
     expect(useGraphStore.getState().document.model.simulation.measurements?.[0]?.out).toBe("I(l1)");
     expect(screen.queryByLabelText("m1 out signals")).toBeNull();
   });

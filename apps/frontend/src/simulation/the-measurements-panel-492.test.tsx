@@ -59,10 +59,11 @@ describe("the Measurements panel (#492)", () => {
         (b) => b.textContent,
       );
     expect(offered()).toContain("V(out)");
-    expect(offered()).toContain("I(l1)");
+    // Offered by the drawn label, with the engine's name after it (#594).
+    expect(offered()).toContain("I(L1) I(l1)");
     fireEvent.change(field, { target: { value: "I(" } });
     expect(offered().every((name) => name?.startsWith("I("))).toBe(true);
-    fireEvent.mouseDown(screen.getByRole("button", { name: "I(l1)" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: "I(L1) I(l1)" }));
     expect(measurements()[0]?.out).toBe("I(l1)");
     expect(text().value).toBe("m1 type=avg out=I(l1)");
   });

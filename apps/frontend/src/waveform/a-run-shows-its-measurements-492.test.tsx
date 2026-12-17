@@ -50,7 +50,7 @@ describe("a run's measurements (#492)", () => {
     expect(useIpcStore.getState().runMeasurements).toEqual(MEASUREMENTS);
   });
 
-  it("the table shows name, value, unit and window", () => {
+  it("the table shows name, signal, value, unit and window", () => {
     useIpcStore.getState().setRunMeasurements(MEASUREMENTS);
     render(<RunMeasurementsTable />);
     const table = screen.getByRole("table");
@@ -58,9 +58,10 @@ describe("a run's measurements (#492)", () => {
       [...row.querySelectorAll("td")].map((cell) => cell.textContent),
     );
     expect(rows).toEqual([
-      ["vout_avg", "2.53845", "V", "5e-5 s to 0.0001 s"],
-      ["il_max", "17.1217", "A", "whole run"],
-      ["bad", "not measurable", "", "at 1 s"],
+      // A result recorded before #594 names no signal; its cell is empty.
+      ["vout_avg", "", "2.53845", "V", "5e-5 s to 0.0001 s"],
+      ["il_max", "", "17.1217", "A", "whole run"],
+      ["bad", "", "not measurable", "", "at 1 s"],
     ]);
   });
 
