@@ -1369,6 +1369,8 @@ suite("Omni Schematics — VS Code integration", () => {
         value: number;
         unit: string;
         window: string;
+        signal?: string;
+        signalLabel?: string;
       }[];
       assert.ok(Array.isArray(recorded), "the result document records the measurements");
       const avg = recorded.find((m) => m.name === "vout_avg");
@@ -1387,8 +1389,11 @@ suite("Omni Schematics — VS Code integration", () => {
       }
       const shown = rows.find((row) => row[0] === "vout_avg");
       assert.ok(shown, `the panel shows vout_avg, got ${JSON.stringify(rows)}`);
-      assert.equal(shown[2], "V", "with its unit");
-      assert.equal(shown[3], avg.window, "and its window");
+      // Name, Signal (#594), Value, Unit, Window.
+      assert.equal(avg.signal, "V(out)", "the result names the signal it measured");
+      assert.equal(shown[1], avg.signalLabel ?? avg.signal, "and the panel shows it");
+      assert.equal(shown[3], "V", "with its unit");
+      assert.equal(shown[4], avg.window, "and its window");
 
       // And beside its row in the schematic's Measurements panel (#492).
       const panel = await api.probe<{ name: string; result: string }[]>(
