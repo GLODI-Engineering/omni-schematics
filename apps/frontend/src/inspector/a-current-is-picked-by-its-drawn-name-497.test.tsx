@@ -150,13 +150,14 @@ describe("a renamed part keeps the probe (#497)", () => {
     const source = after.blocks.find((block) => block.type === "source.voltage.sin") as Block;
     expect(source.id).not.toBe(dcId);
     const branch = after.blocks.find((block) => block.id === "meas")?.params.branch;
-    // The compile says `branch` is the renamed source's element. Compared by block, not by
-    // label: a variant change also drops the designator today (#584).
+    // The compile says `branch` is the renamed source's element, and the picker still shows it
+    // under the same designator (a variant change keeps the paradigm since #584).
     const { provenance } = compileSchematic(engine, after);
     const owner = (
       provenance as { elements: Array<{ element: string; blocks: string[] }> }
     ).elements.find((entry) => entry.element === branch);
     expect(owner?.blocks).toEqual([source.id]);
-    expect(branchChoicesOf(engine, after)?.some((choice) => choice.element === branch)).toBe(true);
+    const now = branchChoicesOf(engine, after)?.find((choice) => choice.element === branch);
+    expect(now?.label).toBe(before?.label);
   });
 });
