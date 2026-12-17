@@ -30,6 +30,7 @@ interface CatalogRecord {
     type?: string;
     engineId: string;
     engineType: string | null;
+    paradigm?: string;
     compilable: boolean;
     aliases?: string[];
     params?: Array<{ name: string; type: ParamDeclaredType }>;
@@ -52,6 +53,11 @@ for (const record of RECORDS) {
 /** The component a block type names, under any spelling it answers to. */
 export function componentFor(blockType: string): (typeof RECORDS)[number] | undefined {
   return BY_NAME.get(blockType);
+}
+
+/** The paradigm the catalogue gives a block type, or `undefined` for a type it does not list. */
+export function catalogParadigmOf(blockType: string): string | undefined {
+  return componentFor(blockType)?.paradigm;
 }
 
 /** The engine type a block compiles to, or `undefined` when the engine has no model for it. */

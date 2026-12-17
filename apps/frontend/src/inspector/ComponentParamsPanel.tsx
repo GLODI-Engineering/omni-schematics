@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import { resolveBlockMetadata } from "../canvas/subckt-metadata";
 import { blockDomainOf } from "../library/block-domain";
+import { paradigmOf } from "../library/insert";
 import { supportsBlock } from "../library/simulator-compat";
-import type { Block, BlockMetadata, ParamValue } from "../model/types";
+import type { BlockMetadata, ParamValue } from "../model/types";
 import { useResolvedParams } from "../params/readout";
 import { useGraphStore, useLibraryStore, useUiStore } from "../store";
 import { BusInspector, isBusBlockType } from "./BusInspector";
@@ -42,16 +43,6 @@ function familyKey(type: string): FamilyKey | null {
     return "inductor";
   }
   return null;
-}
-
-function inferParadigm(type: string): Block["paradigm"] {
-  if (type.startsWith("signal-flow.")) return "signal-flow";
-  if (type.startsWith("physical-")) return "physical-network";
-  if (type.startsWith("converter.")) return "converter";
-  if (type.startsWith("hierarchy.")) return "hierarchy";
-  if (type.startsWith("routing.")) return "routing";
-  if (type.startsWith("annotation.")) return "annotation";
-  return "signal-flow";
 }
 
 function defaultParams(metadata: BlockMetadata): Record<string, ParamValue> {
@@ -141,7 +132,7 @@ export function ComponentParamsPanel({ blockId, onClose }: Props) {
           return {
             ...candidate,
             type: nextMeta.name,
-            paradigm: inferParadigm(nextMeta.name),
+            paradigm: paradigmOf(nextMeta),
             domain: blockDomainOf(nextMeta),
             params: mergedParams,
           };
