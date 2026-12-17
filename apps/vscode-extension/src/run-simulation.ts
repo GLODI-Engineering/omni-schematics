@@ -62,6 +62,7 @@ import {
   type EngineCapabilities,
   type ProbeIo,
   chooseCompiler,
+  cscriptIncludeDirectory,
   languagesNeeded,
   preflight,
   probeCompiler,
@@ -612,9 +613,21 @@ export async function runSimulation(
         // Where the engine keeps `gsim_cscript.h` (#304). Without it a block that calls
         // `gsim_watch` or `gsim_event` cannot compile at all, because the header ships beside
         // the solver and a sheet is not allowed to name an absolute path.
-        ...(engineOnce().cscriptInclude === undefined
-          ? {}
-          : { engineInclude: engineOnce().cscriptInclude }),
+        // An engine with the header embedded (`cargo install`) has no directory to name; the
+        // header it prints is written into this run's directory instead (#499).
+        ...(() => {
+          const directory = cscriptIncludeDirectory(
+            probeIo,
+            solver.binary,
+            engineOnce(),
+            path.join(runDirectory, "cscript-include"),
+            (file, text) => {
+              fs.mkdirSync(path.dirname(file), { recursive: true });
+              fs.writeFileSync(file, text);
+            },
+          );
+          return directory === undefined ? {} : { engineInclude: directory };
+        })(),
       },
       // Labelled `build`, not `solver`. The channel prints `[<source>]` before every line, and
       // the whole reason that field exists is that a compiler's complaint and a solver's are
