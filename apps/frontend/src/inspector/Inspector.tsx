@@ -8,9 +8,11 @@ import { resolveModelAtPath } from "../store/model";
 import { BusInspector, isBusBlockType } from "./BusInspector";
 import { CodeBlockSource } from "./CodeBlockSource";
 import { FidelitySwap } from "./FidelitySwap";
+import { RatingsSection } from "./RatingsSection";
 import { SourcePorts } from "./SourcePorts";
 import { commitParam, renderParamEditor } from "./param-editors";
 import { isParamVisible, visibleParams } from "./param-visibility";
+import { ratingsSpecFor } from "./ratings";
 
 export function Inspector() {
   const selection = useUiStore((state) => [...state.selection]);
@@ -167,6 +169,15 @@ export function Inspector() {
         ) : (
           <p>Metadata unavailable for this block.</p>
         )}
+
+        {/* Datasheet limits (#93): a sibling of the parameters, offered only when the engine's
+            manifest says this type takes ratings. */}
+        {(() => {
+          const spec = ratingsSpecFor(block.type);
+          return spec ? (
+            <RatingsSection blockId={block.id} ratings={block.ratings} spec={spec} />
+          ) : null;
+        })()}
 
         {/* For a scripted block, what its source looks like it expects.
             Its ports live here and are handed to the code, so the two can

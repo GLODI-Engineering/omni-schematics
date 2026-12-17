@@ -6,8 +6,10 @@ import type { Block, BlockMetadata, ParamValue } from "../model/types";
 import { useResolvedParams } from "../params/readout";
 import { useGraphStore, useLibraryStore, useUiStore } from "../store";
 import { BusInspector, isBusBlockType } from "./BusInspector";
+import { RatingsSection } from "./RatingsSection";
 import { commitParam as commitParams, renderParamEditor } from "./param-editors";
 import { visibleParams } from "./param-visibility";
+import { ratingsSpecFor } from "./ratings";
 import { idForVariant, renameBlockId } from "./variant-id";
 
 interface Props {
@@ -154,6 +156,8 @@ export function ComponentParamsPanel({ blockId, onClose }: Props) {
     }
   };
 
+  const ratingsSpec = ratingsSpecFor(block.type);
+
   return (
     <div className="params-modal-backdrop" onMouseDown={onClose} aria-label="Component parameters">
       <div
@@ -247,6 +251,20 @@ export function ComponentParamsPanel({ blockId, onClose }: Props) {
                   </div>
                 ))}
               </div>
+            </section>
+          ) : null}
+
+          {/* Datasheet limits (#93), offered only when the engine's manifest says this type
+              takes ratings. Written to the block's `ratings`, never to its parameters. */}
+          {ratingsSpec ? (
+            <section className="params-modal__section">
+              <h3 className="params-modal__group-label">Ratings</h3>
+              <RatingsSection
+                blockId={blockId}
+                ratings={block.ratings}
+                spec={ratingsSpec}
+                showLabel={false}
+              />
             </section>
           ) : null}
         </div>
