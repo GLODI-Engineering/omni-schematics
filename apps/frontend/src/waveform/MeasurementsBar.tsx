@@ -40,10 +40,12 @@
  * Every trace on the axes is measured unless it is unticked, and the table shows without being
  * asked for: "0 of 1 signal" with no numbers was a strip that looked empty (#533).
  */
+import type { RunMeasurementResult } from "@gensim/webview-protocol";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { exactSamples } from "../results/container-plot";
 import { labelOf } from "../results/signal-labels";
+import { useIpcStore } from "../store/ipc";
 import { useWaveformStore } from "../store/waveform";
 import { MEASUREMENT_LABELS, type MeasurementKey } from "./measurements";
 import { type MeasurementTable, measure } from "./measurements-client";
@@ -184,6 +186,34 @@ export function valueAt(signal: WaveformSignal, t: number): number {
   return t1 === t0 ? v0 : v0 + ((v1 - v0) * (t - t0)) / (t1 - t0);
 }
 
+/**
+ * The run's comparisons (`kind=measure type=err1|err2|error`, #109) whose signal and reference
+ * are both drawn on this axes, so the number is read beside the two traces it was computed from.
+ * Matched by engine name, case-insensitively, as the netlist compares names.
+ */
+export function comparisonsOn(
+  results: readonly RunMeasurementResult[] | null,
+  drawn: readonly string[],
+): RunMeasurementResult[] {
+  if (!results) return [];
+  const names = new Set(drawn.map((name) => name.toLowerCase()));
+  return results.filter(
+    (result) =>
+      result.norm !== undefined &&
+      result.signal !== undefined &&
+      result.reference !== undefined &&
+      names.has(result.signal.toLowerCase()) &&
+      names.has(result.reference.toLowerCase()),
+  );
+}
+
+/** "L2 norm of the difference, V(out) against V(ref), 0 s to 0.005 s". */
+export function comparisonText(result: RunMeasurementResult): string {
+  const signal = result.signalLabel ?? result.signal ?? "";
+  const reference = result.referenceLabel ?? result.reference ?? "";
+  return `${result.norm}, ${signal} against ${reference}, ${result.window || "whole run"}`;
+}
+
 export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
   const axes = useWaveformStore((s) => s.axes.get(axesId));
   const signalCache = useWaveformStore((s) => s.signalCache);
@@ -206,6 +236,15 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
   const requestRef = useRef(0);
 
   const measurements = axes?.measurements ?? DEFAULT_MEASUREMENTS;
+  const runMeasurements = useIpcStore((s) => s.runMeasurements);
+  const comparisons = useMemo(
+    () =>
+      comparisonsOn(
+        runMeasurements,
+        (axes?.signals ?? []).map((ref) => ref.signalName),
+      ),
+    [runMeasurements, axes?.signals],
+  );
 
   const signals = useMemo((): WaveformSignal[] => {
     const out: WaveformSignal[] = [];
@@ -392,6 +431,26 @@ export function MeasurementsBar({ axesId }: MeasurementsBarProps) {
           </span>
         ) : null}
       </div>
+
+      {/* #109: the engine's comparison of two traces drawn here, beside them. Shown folded or
+          not: it is a result, not a choice. */}
+      {comparisons.length > 0 ? (
+        <ul className="measurements-bar__comparisons" aria-label="Comparisons">
+          {comparisons.map((result) => (
+            <li key={result.name} title={`${result.name} (kind=measure type=${result.type})`}>
+              <span className="measurements-bar__comparison-what">{comparisonText(result)}</span>
+              {" = "}
+              <strong>
+                {result.value === null
+                  ? "not measurable"
+                  : result.unit
+                    ? formatValue(result.value, result.unit)
+                    : String(Number(result.value.toPrecision(4)))}
+              </strong>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {/* Two horizontal grids, in the order the question is asked: *which
           measurement*, then *on which trace*. A dropdown held roughly one

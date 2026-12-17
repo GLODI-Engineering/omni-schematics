@@ -674,6 +674,12 @@ export interface RunMeasurementResult {
   signal?: string;
   /** That signal as the drawing names it, `Am1.i`, when the drawing names it otherwise. */
   signalLabel?: string;
+  /** A comparison's reference signal (`ref=` of `err1`/`err2`/`error`), as the deck spells it (#109). */
+  reference?: string;
+  /** That reference as the drawing names it, when the drawing names it otherwise. */
+  referenceLabel?: string;
+  /** What a comparison's number is: "L2 norm of the difference", "RMS relative error". */
+  norm?: string;
 }
 
 export type RunResult =

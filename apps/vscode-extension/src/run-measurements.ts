@@ -94,6 +94,24 @@ function signalUnit(card: MeasureCard, context: SignalContext): string {
   return "";
 }
 
+/**
+ * What a comparison type's number is (#109), said beside it, because "0.0047" alone is not a
+ * measurement. `err1`/`err2` are relative, so they have no unit; `error` is a norm of the
+ * difference, in the signal's own unit, and its `norm=` is `l2` when left out.
+ */
+function normOf(card: MeasureCard): string | undefined {
+  if (card.type === "err1") return "mean relative error";
+  if (card.type === "err2") return "RMS relative error";
+  if (card.type !== "error") return undefined;
+  const norm = (card.fields.norm ?? "l2").toLowerCase();
+  if (norm === "l1") return "L1 norm of the difference";
+  if (norm === "infnorm") return "infinity norm of the difference";
+  return "L2 norm of the difference";
+}
+
+/** Types whose result is a ratio, with no unit, whatever they measure. */
+const RELATIVE_TYPES = new Set(["err1", "err2"]);
+
 /** Types whose result is a time, in seconds, whatever they measure. */
 const TIME_TYPES = new Set(["max_at", "min_at", "when", "trig_targ", "on_time", "off_time"]);
 
@@ -103,6 +121,7 @@ function unitOf(key: string, card: MeasureCard | undefined, context: SignalConte
   if (suffix.endsWith("phase_deg")) return "deg";
   if (suffix.endsWith("percent")) return "%";
   if (TIME_TYPES.has(card.type)) return "s";
+  if (RELATIVE_TYPES.has(card.type)) return "";
   if (card.type === "freq") return "Hz";
   const unit = signalUnit(card, context);
   if (card.type === "integ") return unit === "" ? "s" : `${unit}·s`;
@@ -131,6 +150,10 @@ export function readMeasurements(
     const card = cardFor(name, cards);
     const signal = card ? signalOf(card) : "";
     const signalLabel = signal === "" ? undefined : context.labels?.[signal.toLowerCase()];
+    const reference = card?.fields.ref;
+    const referenceLabel =
+      reference === undefined ? undefined : context.labels?.[reference.toLowerCase()];
+    const norm = card ? normOf(card) : undefined;
     return {
       name,
       value,
@@ -139,6 +162,10 @@ export function readMeasurements(
       ...(card ? { type: card.type } : {}),
       ...(signal === "" ? {} : { signal }),
       ...(signalLabel && signalLabel !== signal ? { signalLabel } : {}),
+      // #109: the pair a comparison was computed from, and which norm it is.
+      ...(reference === undefined ? {} : { reference }),
+      ...(referenceLabel && referenceLabel !== reference ? { referenceLabel } : {}),
+      ...(norm === undefined ? {} : { norm }),
     };
   });
 }
