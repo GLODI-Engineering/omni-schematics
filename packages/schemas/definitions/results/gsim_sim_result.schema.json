@@ -225,6 +225,18 @@
         "signalLabel": {
           "description": "That signal as the drawing names it, for example Am1.i, when the drawing names it otherwise.",
           "type": "string"
+        },
+        "reference": {
+          "description": "A comparison's reference signal, the ref= of an err1, err2 or error card, as the deck spells it.",
+          "type": "string"
+        },
+        "referenceLabel": {
+          "description": "That reference as the drawing names it, when the drawing names it otherwise.",
+          "type": "string"
+        },
+        "norm": {
+          "description": "What a comparison's number is, for example \"L2 norm of the difference\" or \"RMS relative error\".",
+          "type": "string"
         }
       }
     },

@@ -4695,3 +4695,14 @@ textarea:focus-visible {
 .block-symbol__labels.nodrag:hover text {
   fill: #2563eb;
 }
+
+/* #109: a comparison of two traces on this axes, read beside them. */
+.measurements-bar__comparisons {
+  list-style: none;
+  margin: 2px 0;
+  padding: 0 8px;
+  font-size: 0.85em;
+}
+.measurements-bar__comparison-what {
+  opacity: 0.8;
+}

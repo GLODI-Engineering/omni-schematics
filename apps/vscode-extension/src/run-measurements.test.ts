@@ -84,4 +84,35 @@ describe("a run's measurement results (#492)", () => {
       signal: "ctrl",
     });
   });
+
+  it("says which comparison an err1, err2 or error result is, and against what (#109)", () => {
+    const deck = [
+      "c_l2 kind=measure type=error out=V(a) ref=cap",
+      "c_inf kind=measure type=error out=V(a) ref=cap norm=infnorm",
+      "c_rel kind=measure type=err2 out=V(a) ref=cap",
+      "c_mean kind=measure type=err1 out=V(a) ref=cap",
+      "",
+    ].join("\n");
+    const log = "c_l2 = 0.0047\nc_inf = 0.02\nc_rel = 0.01\nc_mean = 0.008\n";
+    const rows = Object.fromEntries(
+      readMeasurements(deck, log, {
+        units: new Map([["v(a)", "V"]]),
+        labels: { "v(a)": "V(C1.p)", cap: "Cap1.y" },
+      }).map((row) => [row.name, row]),
+    );
+    expect(rows.c_l2).toMatchObject({
+      unit: "V",
+      // A comparison takes no window: the engine compares the whole run.
+      window: "whole run",
+      signal: "V(a)",
+      signalLabel: "V(C1.p)",
+      reference: "cap",
+      referenceLabel: "Cap1.y",
+      norm: "L2 norm of the difference",
+    });
+    expect(rows.c_inf).toMatchObject({ norm: "infinity norm of the difference", unit: "V" });
+    // Relative errors are ratios: no unit, whatever the signal's.
+    expect(rows.c_rel).toMatchObject({ norm: "RMS relative error", unit: "" });
+    expect(rows.c_mean).toMatchObject({ norm: "mean relative error", unit: "" });
+  });
 });
