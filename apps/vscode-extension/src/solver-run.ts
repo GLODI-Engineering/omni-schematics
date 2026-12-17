@@ -196,15 +196,39 @@ export function runTransient(options: RunOptions): Promise<SolverOutcome> {
   });
 }
 
-/** What to show a user for an outcome, without the Output panel's detail. */
-export function describeOutcome(outcome: SolverOutcome): string {
+/**
+ * The signals a crash in native code dies of: a bad pointer, a misaligned access, an integer
+ * divided by zero. Any of them, in a run that loaded a C block, most likely came from that block.
+ */
+const NATIVE_CRASH_SIGNALS: ReadonlySet<string> = new Set(["SIGSEGV", "SIGBUS", "SIGFPE"]);
+
+/**
+ * What to show a user for an outcome, without the Output panel's detail.
+ *
+ * `cBlocks` are the ids of the C blocks the run loaded. A process killed by a signal writes
+ * nothing about it, so "See the Output panel" sent the user to a channel holding only the build
+ * lines (#495). A crash signal in a run with C blocks now says native code crashed, names the
+ * blocks, and says how to rebuild them to find where; any other signal says only what it was.
+ */
+export function describeOutcome(outcome: SolverOutcome, cBlocks: readonly string[] = []): string {
   switch (outcome.kind) {
     case "completed":
       return "Simulation finished.";
     case "failed":
-      return outcome.signal
-        ? `The solver was killed by ${outcome.signal}. See the Output panel.`
-        : `The solver exited with status ${outcome.code}. See the Output panel.`;
+      if (!outcome.signal) {
+        return `The solver exited with status ${outcome.code}. See the Output panel.`;
+      }
+      if (NATIVE_CRASH_SIGNALS.has(outcome.signal) && cBlocks.length > 0) {
+        const named = cBlocks.map((id) => `'${id}'`).join(", ");
+        const which =
+          cBlocks.length === 1 ? `the C block ${named}` : `one of the C blocks ${named}`;
+        return (
+          `The solver crashed with ${outcome.signal} in native code, most likely in ${which} it ` +
+          "had loaded. Rebuild with -g -fsanitize=address (the block's build flags) and run " +
+          "again to see the line."
+        );
+      }
+      return `The solver was killed by ${outcome.signal}. It prints nothing when that happens.`;
     case "timed-out":
       return `The solver was still running after ${outcome.afterMs} ms and was stopped.`;
     case "could-not-start":
