@@ -11,6 +11,7 @@
 
 import { sanitizeId } from "../library/insert";
 import type { Model } from "../model/types";
+import { branchAfterRename } from "./branch-choices";
 
 /** The block's id under `nextType`, or the same id when it was not named after `previousType`. */
 export function idForVariant(
@@ -30,7 +31,8 @@ export function idForVariant(
 
 /**
  * Rename block `from` to `to` in `model`, in place: the block, both ends of every wire, a
- * subsystem port's boundary block, and the probes that clicked it (`metadata.probes[].blockId`).
+ * subsystem port's boundary block, the probes that clicked it (`metadata.probes[].blockId`),
+ * and every `converter.phys2sig` reading its current through `branch` (#497).
  */
 export function renameBlockId(model: Model, from: string, to: string): void {
   if (from === to) return;
@@ -40,6 +42,13 @@ export function renameBlockId(model: Model, from: string, to: string): void {
   for (const wire of model.wires) {
     if (wire.from.block === from) wire.from = { ...wire.from, block: to };
     if (wire.to.block === from) wire.to = { ...wire.to, block: to };
+  }
+  for (const block of model.blocks) {
+    const branch = block.params?.branch;
+    if (block.type === "converter.phys2sig" && typeof branch === "string" && branch !== "") {
+      const next = branchAfterRename(branch, from, to);
+      if (next !== branch) block.params = { ...block.params, branch: next };
+    }
   }
   for (const port of model.ports ?? []) {
     if (port.boundary_block === from) port.boundary_block = to;
