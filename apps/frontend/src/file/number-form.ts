@@ -57,7 +57,10 @@ export type NumberForm = "real" | "integer";
 type SiteDeclaration =
   | { form: NumberForm; why: string }
   | { form: "catalogue"; why: string }
-  | { form: "undeclared"; why: string };
+  // `unreachable` says no document path lands here, with the reason. Only an `undeclared` site
+  // may say it: a site that states the form of its numbers and that `siteKeyFor` cannot reach is
+  // a declaration nothing can act on, which is what #276 is about. The test enforces both halves.
+  | { form: "undeclared"; why: string; unreachable?: string };
 
 /**
  * Every place the `.gsim_sch` schema admits a real number, and what it is.
@@ -142,6 +145,8 @@ export const DOCUMENT_SITES: Record<string, SiteDeclaration> = {
   StructuredValue: {
     form: "undeclared",
     why: "a table, vector or matrix -- the same reason a catalogue `matrix` says nothing: the shape is declared and the element kind is not",
+    unreachable:
+      "not a position in the document but the shape of a value: a structured value appears where a parameter value appears, so a path through one is already `Block.params` or `ParamEntry.value` and is answered there",
   },
 };
 
@@ -184,15 +189,29 @@ export function siteKeyFor(path: ReadonlyArray<PathStep>, root: unknown): string
     // thing carrying both a `type` and a `fidelity`, which is what tells it
     // apart from a `SubcktInstance`'s `params` and from `model.params` -- an
     // array, so its own steps are numbers and never reach here.
-    if (container === "params" || container === "ic") {
+    if (container === "params" || container === "ic" || container === "ratings") {
       const owner = at(root, path.slice(0, -2));
       if (stringField(owner, "type") && stringField(owner, "fidelity")) {
-        return container === "params" ? "Block.params" : "Block.ic";
+        if (container === "params") return "Block.params";
+        return container === "ic" ? "Block.ic" : "Block.ratings";
       }
       if (container === "params" && stringField(owner, "def_ref")) {
         return "SubcktInstance.params";
       }
       return undefined;
+    }
+
+    // `measurements[i].<field>` and `rules[i].<field>`. Keyed by the definition rather than the
+    // field, as the table is: the fields belong to the engine, which publishes their forms.
+    if (typeof container === "number") {
+      const owner = path[length - 3];
+      if (owner === "measurements") return "Measurement";
+      if (owner === "rules") return "Rule";
+    }
+
+    // `code_build.defines[i].literal`.
+    if (last === "literal" && path[length - 3] === "defines") {
+      return "CodeDefine.literal";
     }
 
     // `analyses[i].<field>`, named by the analysis's own `type`.

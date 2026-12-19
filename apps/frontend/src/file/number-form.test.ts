@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import type { ModelDocument } from "../model/types";
-import { DOCUMENT_SITES, numberFormAt, siteKeyFor } from "./number-form";
+import { DOCUMENT_SITES, type PathStep, numberFormAt, siteKeyFor } from "./number-form";
 
 const SCHEMA_PATH = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -277,5 +277,107 @@ describe("every place the format admits a real number is declared", () => {
     for (const [site, declaration] of Object.entries(DOCUMENT_SITES)) {
       expect(declaration.why.length, `${site} has no reason`).toBeGreaterThan(10);
     }
+  });
+});
+
+/**
+ * The table and the matcher, against each other (#276).
+ *
+ * `every place the format admits a real number is declared` checks the table against the schema,
+ * and the cases above check the matcher against hand-written paths. Nothing checked the two
+ * against each other, so a site could be typed in the table and reachable by no path at all —
+ * declared `real`, never asked about, and written in whatever form it arrived in, which is the
+ * defect #268 was about reappearing through the file written to prevent it, with a green suite.
+ *
+ * The document below carries one of everything. Every path in it goes through `siteKeyFor`, and
+ * what comes back is the set of sites the matcher can actually produce.
+ */
+function everySitePathDocument(): ModelDocument {
+  return documentWith({
+    params: [{ name: "gain", value: 2.5 }],
+    blocks: [
+      {
+        ...block("source.voltage.dc", { V: 48 }),
+        ic: { i_l: 0.5 },
+        ratings: { i_max: 10 },
+      },
+      { id: "x1", def_ref: "opamp", connections: [], params: { gbw: 1e6 } },
+    ],
+    code_build: { defines: [{ name: "STEPS", literal: 16 }] },
+    simulation: {
+      analyses: [
+        { type: "TRAN", t_start: 0, t_end: 1e-3, t_step: 1e-6 },
+        { type: "AC", f_start: 1, f_end: 1e6, n_points: 100 },
+        { type: "DC", start: 0, stop: 5, step: 0.1 },
+        {
+          type: "TRAN",
+          t_end: 1,
+          sweeps: [
+            { param: "R", lin: { start: 1, stop: 10, n: 5 } },
+            { param: "R", dec: { start: 1, stop: 1e3, n_per_decade: 10 } },
+            { param: "R", values: [1, 2, 3] },
+          ],
+        },
+      ],
+      solver: { abstol: 1e-12, reltol: 1e-6, vntol: 1e-6 },
+      initial_conditions: [
+        { kind: "node", name: "out", value: 0.5 },
+        { kind: "block", block: "c1", var: "v", value: 0.25 },
+      ],
+      measurements: [{ name: "thd", type: "thd", harmonics: 7, from: 0, to: 1 }],
+      rules: [{ name: "overvoltage", type: "max", level: 400 }],
+    },
+  });
+}
+
+/** Every path from the root to a leaf, in the form `siteKeyFor` takes. */
+function allPaths(value: unknown, prefix: PathStep[] = []): PathStep[][] {
+  if (value === null || typeof value !== "object") return [prefix];
+  const out: PathStep[][] = [];
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => out.push(...allPaths(item, [...prefix, index])));
+  } else {
+    for (const [key, item] of Object.entries(value)) {
+      out.push(...allPaths(item, [...prefix, key]));
+    }
+  }
+  return out;
+}
+
+describe("the table and the matcher reach each other", () => {
+  const document = everySitePathDocument();
+  const reached = new Set<string>();
+  for (const path of allPaths(document)) {
+    const key = siteKeyFor(path, document);
+    if (key !== undefined) reached.add(key);
+  }
+
+  it("a site that types a number is one the matcher can reach", () => {
+    const unreachable = Object.entries(DOCUMENT_SITES)
+      .filter(([site, declaration]) => declaration.form !== "undeclared" && !reached.has(site))
+      .map(([site, declaration]) => `${site} (declared ${declaration.form})`);
+    expect(
+      unreachable,
+      "these sites say what form their numbers take, and no document path reaches them to ask",
+    ).toEqual([]);
+  });
+
+  it("a site the matcher cannot reach says so, and says why", () => {
+    const silent = Object.entries(DOCUMENT_SITES)
+      .filter(([site, declaration]) => !reached.has(site) && !("unreachable" in declaration))
+      .map(([site]) => site);
+    expect(
+      silent,
+      "no path reaches these sites; mark each `unreachable` in DOCUMENT_SITES with the reason, " +
+        "or give `siteKeyFor` an arm for it",
+    ).toEqual([]);
+  });
+
+  it("a site marked unreachable really is unreached", () => {
+    const claimed = Object.entries(DOCUMENT_SITES)
+      .filter(([, declaration]) => "unreachable" in declaration)
+      .map(([site]) => site)
+      .filter((site) => reached.has(site));
+    expect(claimed, "these are marked unreachable and the matcher reaches them").toEqual([]);
   });
 });
