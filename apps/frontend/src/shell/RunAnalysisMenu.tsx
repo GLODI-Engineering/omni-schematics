@@ -52,6 +52,24 @@ export function describeAnalysis(analysis: Analysis): string {
   }
 }
 
+/**
+ * Can this analysis be continued from a checkpoint?
+ *
+ * Only a transient that asked for checkpoints. The first half is the engine's rule -- it refuses
+ * all three checkpoint flags under `--mode dc`, because a checkpoint is the state of a stepping
+ * run -- and the second is this editor's: a run writes a checkpoint only when its analysis
+ * declares `checkpoint_every`, so for any other analysis there has never been a file to continue
+ * from and offering the entry would be offering a refusal (#498).
+ */
+function canResume(analysis: Analysis): boolean {
+  return (
+    analysis.type === "TRAN" &&
+    typeof analysis.checkpoint_every === "number" &&
+    Number.isFinite(analysis.checkpoint_every) &&
+    analysis.checkpoint_every > 0
+  );
+}
+
 const EMPTY: Analysis[] = [];
 
 export function RunAnalysisMenu() {
@@ -154,7 +172,7 @@ export function RunAnalysisMenu() {
                   This sheet declares no analysis
                 </button>
               ) : (
-                analyses.map((analysis) => (
+                analyses.flatMap((analysis) => [
                   <button
                     key={analysis.id}
                     type="button"
@@ -170,8 +188,35 @@ export function RunAnalysisMenu() {
                     }}
                   >
                     {describeAnalysis(analysis)}
-                  </button>
-                ))
+                  </button>,
+                  // Resuming is an entry of this menu rather than a control of its own (#498).
+                  // It belongs to one analysis -- the checkpoint is that run's state -- and only
+                  // to one that asked to be resumable, so a sheet that declares no
+                  // `checkpoint_every` sees nothing new. The host finds the checkpoint and
+                  // refuses with a sentence when there is none, which is why this offers the
+                  // continuation without checking for a file the webview cannot see.
+                  ...(canResume(analysis)
+                    ? [
+                        <button
+                          key={`${analysis.id}:resume`}
+                          type="button"
+                          role="menuitem"
+                          className="gs-toolbar__overflow-item"
+                          // The title is what a screen reader announces -- it replaces the text
+                          // as the accessible name -- so it names the analysis. Read in the
+                          // accessibility tree of a real browser, where the first draft
+                          // announced a sentence with no id in it.
+                          title={`Continue ${analysis.id} from the checkpoint its last run left, up to its current end time`}
+                          onClick={() => {
+                            setOpen(false);
+                            void triggerRun(analysis.id, { resume: true });
+                          }}
+                        >
+                          {`${analysis.id} — resume from checkpoint`}
+                        </button>,
+                      ]
+                    : []),
+                ])
               )}
             </div>,
             document.body,

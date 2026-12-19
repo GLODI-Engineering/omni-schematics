@@ -111,3 +111,26 @@ describe("serializeManifest", () => {
     expect(JSON.parse(text).run.id).toBe("run-1");
   });
 });
+
+describe("a resumed run's result (#498)", () => {
+  it("records the checkpoint it continued from, and the schema accepts it", () => {
+    // Recorded because the samples are not the samples of one solve: the state they start from
+    // was computed by an earlier run, possibly days earlier.
+    const manifest = buildManifest({
+      ...request,
+      resumedFrom: { checkpoint: "/work/results/run-1/run.gsim_checkpoint" },
+    });
+    expect(manifest.run.resumed_from).toEqual({
+      checkpoint: "/work/results/run-1/run.gsim_checkpoint",
+    });
+    expect(validateGsimSimResultDocument(JSON.parse(serializeManifest(manifest)))).toBe(true);
+  });
+
+  it("says nothing about a checkpoint on a run that did not resume", () => {
+    // Not `resumed_from: null`: a reader asks whether the key is there, and an ordinary run is
+    // every run written before #498 as well as every run since that started from the beginning.
+    const manifest = buildManifest(request);
+    expect("resumed_from" in manifest.run).toBe(false);
+    expect(validateGsimSimResultDocument(JSON.parse(serializeManifest(manifest)))).toBe(true);
+  });
+});

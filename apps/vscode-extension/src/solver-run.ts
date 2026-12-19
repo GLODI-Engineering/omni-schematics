@@ -60,6 +60,21 @@ export interface TransientRequest {
   tEnd?: number;
   /** The fixed step, in seconds. Required by `transient`, unused by `dc`. */
   tStep?: number;
+  /**
+   * Where to write the run's checkpoint, and how often in seconds of simulated time (#498).
+   *
+   * Both or neither: the engine refuses `--checkpoint-every` without `--checkpoint-out`, so a
+   * path with no interval would write one checkpoint at the end and an interval with no path is
+   * a usage error. `transientArgs` sends them together or not at all.
+   */
+  checkpointPath?: string;
+  /** @see {@link TransientRequest.checkpointPath} */
+  checkpointEvery?: number;
+  /**
+   * A checkpoint to continue from (#498). The run goes on from the state in it, bit-identically,
+   * to this request's own `tEnd`.
+   */
+  resumeFrom?: string;
   /** Abandon the run after this long. `undefined` waits indefinitely. */
   timeoutMs?: number;
   /**
@@ -88,6 +103,24 @@ export function transientArgs(request: TransientRequest): string[] {
     // Only under `transient`: `--mode dc` rejects neither, it simply solves one
     // point, so a window here would be a line that reads like it did something.
     args.push("--tfinal", String(request.tEnd), "--dt", String(request.tStep));
+  }
+  if (request.mode === "transient") {
+    // Checkpoints, under `transient` only, for the same reason `--tfinal` is: the engine refuses
+    // all three checkpoint flags under `--mode dc`, because a checkpoint is the state of a
+    // stepping run and `dc` solves one point. It refuses them with a usage error rather than
+    // ignoring them, so sending one here would turn a run into a failure to start.
+    //
+    // The pair goes out together: `--checkpoint-every` without `--checkpoint-out` is a usage
+    // error too, and a path with no interval writes a checkpoint only at the end, which is not
+    // what a run asking to be resumable wants.
+    if (request.checkpointPath !== undefined && request.checkpointEvery !== undefined) {
+      args.push("--checkpoint-out", request.checkpointPath);
+      args.push("--checkpoint-every", String(request.checkpointEvery));
+    }
+    // Last of the transient flags, and never with `dc`: resuming continues a stepping run.
+    if (request.resumeFrom !== undefined) {
+      args.push("--resume", request.resumeFrom);
+    }
   }
   args.push("--format", "samples", "--out", request.samplesPath);
   if (request.eventsPath !== undefined) {

@@ -763,6 +763,10 @@
         "uic": {
           "type": "boolean"
         },
+        "checkpoint_every": {
+          "$ref": "#/$defs/ParamValue",
+          "description": "Seconds of simulated time between checkpoints of this run's state, so a long run can be resumed to a later t_end rather than started again. Simulated time, not wall-clock: a run asked for one every 1 ms writes at 1 ms, 2 ms and so on however long each takes. Absent means no checkpoint is written."
+        },
         "sweeps": {
           "type": "array",
           "items": {

@@ -93,6 +93,10 @@ export const DOCUMENT_SITES: Record<string, SiteDeclaration> = {
   },
   "AnalysisTRAN.t_start": { form: "real", why: "a time in seconds" },
   "AnalysisTRAN.t_end": { form: "real", why: "a time in seconds" },
+  "AnalysisTRAN.checkpoint_every": {
+    form: "real",
+    why: "seconds of simulated time between checkpoints -- a time like the window it divides, and a document asking for one every 500 us means 5e-4, not 0",
+  },
   "AnalysisTRAN.t_step": { form: "real", why: "a time in seconds" },
   "AnalysisAC.f_start": { form: "real", why: "a frequency in hertz" },
   "AnalysisAC.f_end": { form: "real", why: "a frequency in hertz" },

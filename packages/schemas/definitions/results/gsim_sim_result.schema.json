@@ -37,6 +37,19 @@
         "engine": {
           "type": "string",
           "description": "Engine build that produced it, so a result can be reproduced."
+        },
+        "resumed_from": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["checkpoint"],
+          "description": "Present only when this run continued from a checkpoint rather than starting its timestep loop at the beginning. The samples in a resumed result are not the samples of one solve: the state they start from was computed by an earlier run, possibly days earlier, and a reader comparing two results needs to know that.",
+          "properties": {
+            "checkpoint": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Path of the checkpoint file the run continued from. The path and nothing else: the simulated time it had reached is in that file, behind the engine's own binary format, and re-implementing the format here to read one number would be a second source of truth for it."
+            }
+          }
         }
       }
     },

@@ -91,11 +91,12 @@ export interface AnalysisLike {
   id?: unknown;
   t_end?: unknown;
   t_step?: unknown;
+  checkpoint_every?: unknown;
 }
 
 /** What a run needs from an analysis, or why it cannot have it. */
 export type AnalysisTiming =
-  | { ok: true; tEnd: number; tStep: number }
+  | { ok: true; tEnd: number; tStep: number; checkpointEvery?: number }
   | { ok: false; reason: string };
 
 /**
@@ -159,5 +160,31 @@ export function timingForAnalysis(analysis: AnalysisLike): AnalysisTiming {
         "sheet declares. Write the number.",
     };
   }
-  return { ok: true, tEnd: analysis.t_end as number, tStep: analysis.t_step as number };
+  // `checkpoint_every` is optional, so its absence is not a refusal -- but a value that is
+  // present and unusable is (#498). Dropping it quietly is the one outcome that must not happen:
+  // a sheet asks for checkpoints precisely because the run is long, and the way the user would
+  // discover the request was ignored is by losing a multi-hour run. The same argument as #244's,
+  // one field along.
+  const every = analysis.checkpoint_every;
+  if (every !== undefined && (!readable(every) || every <= 0)) {
+    const where =
+      typeof analysis.id === "string" && analysis.id.length > 0
+        ? `analysis '${analysis.id}'`
+        : "this analysis";
+    return {
+      ok: false,
+      reason:
+        `${where} declares checkpoint_every = ${JSON.stringify(every)}, which is not a ` +
+        "positive number of seconds. A checkpoint interval is simulated time between " +
+        "snapshots, so the engine refuses zero or less, and it does not evaluate a param " +
+        "expression here either (#199). Write the number, or remove the field to run without " +
+        "checkpoints.",
+    };
+  }
+  return {
+    ok: true,
+    tEnd: analysis.t_end as number,
+    tStep: analysis.t_step as number,
+    ...(every === undefined ? {} : { checkpointEvery: every as number }),
+  };
 }
