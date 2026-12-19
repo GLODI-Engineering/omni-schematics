@@ -222,3 +222,58 @@ describe("readCompilerDiagnostics", () => {
     expect(diagnostic?.location?.file).toBe("C:\\project\\ctrl.c");
   });
 });
+
+describe("a C block that crashes the solver (#582)", () => {
+  // The engine's own CLI tests raise real faults and pin this wording; these two lines are
+  // copied from them, so a change to the engine's sentence breaks a test here rather than
+  // silently un-marking the block.
+  const SEGV =
+    "error: the C-script block `CTL` (./libcrash) crashed with SIGSEGV (an invalid memory access) " +
+    "inside `cscript_output`, at t = 3e-6 s, step 2. The fault is in that library's code; the run " +
+    "cannot continue.";
+  const FPE =
+    "error: the C-script block `pwm` (./libctl.so) crashed with SIGFPE (an arithmetic fault, such " +
+    "as an integer division by zero) inside `cscript_update`. The fault is in that library's code; " +
+    "the run cannot continue.";
+
+  it("names the block, and the entry is the engine's own sentence", () => {
+    const [failure, ...rest] = readSolverFailures([SEGV]);
+    expect(rest).toEqual([]);
+    expect(failure.block).toBe("CTL");
+    expect(failure.origin).toBe("solver");
+    expect(failure.message).toBe(SEGV.replace(/^error: /, ""));
+  });
+
+  it("reads one with no step or instant, which a crash before the loop has", () => {
+    // `set_step` is called by the transient loop, so a fault in `cscript_start` has neither.
+    expect(readSolverFailures([FPE])[0]?.block).toBe("pwm");
+  });
+
+  it("gives it no location, because a C block's runtime failure has none", () => {
+    expect(readSolverFailures([SEGV])[0]?.location).toBeUndefined();
+  });
+
+  it("does not take the entry point for the block", () => {
+    // The line quotes two things: the block and the function it was inside. The second is not a
+    // block and must not be marked as one.
+    expect(readSolverFailures([SEGV])[0]?.block).not.toBe("cscript_output");
+  });
+
+  it("leaves an ordinary engine error alone", () => {
+    // The guard against a grammar that reaches too far: this line also says `error:` and also
+    // quotes a block, and it is not a crash.
+    const ordinary =
+      "error: CodeBlock(cscript): the C-script block `CTL` could not load `./libctl.so`: no such file";
+    const [failure] = readSolverFailures([ordinary]);
+    expect(failure.block).toBe("CTL");
+    expect(failure.message).toBe(ordinary.replace(/^error: /, ""));
+  });
+
+  it("does not match a sentence that only mentions a crash", () => {
+    expect(
+      readSolverFailures([
+        "error: the C-script block `CTL` (./libctl.so) was rebuilt after the last crashed run",
+      ])[0]?.message,
+    ).toBeUndefined();
+  });
+});

@@ -149,3 +149,36 @@ describe("the list itself", () => {
     expect(faultedBlocks(failures, BLOCKS)).toHaveLength(1);
   });
 });
+
+describe("a crash marks the block it came from (#582)", () => {
+  const SEGV =
+    "error: the C-script block `CTL` (./libcrash) crashed with SIGSEGV (an invalid memory access) " +
+    "inside `cscript_output`, at t = 3e-6 s, step 2. The fault is in that library's code; the run " +
+    "cannot continue.";
+
+  const blocks = [
+    { blockId: "CTL", sourceCandidates: ["ctrl.c"], artifact: "libcrash" },
+    { blockId: "PWM", sourceCandidates: ["pwm.c"], artifact: "libpwm" },
+  ];
+
+  it("marks that block and no other, through the one reading of the transcript", () => {
+    // The whole point of #582: the run dies with an empty-looking failure, and the canvas has to
+    // say which of the sheet's C blocks it was. Fed through `readSolverFailures` rather than a
+    // hand-made failure, so this and the Problems entry cannot disagree.
+    expect(faultedBlocks(readSolverFailures([SEGV]), blocks)).toEqual([
+      { id: "CTL", severity: "error" },
+    ]);
+  });
+
+  it("marks it even when the sheet never listed that block", () => {
+    // A `cscript` block whose library the engine refused before the editor listed it is still a
+    // real fault, and the existing rule puts it last rather than dropping it.
+    expect(faultedBlocks(readSolverFailures([SEGV]), [])).toEqual([
+      { id: "CTL", severity: "error" },
+    ]);
+  });
+
+  it("marks nothing when the run printed no crash", () => {
+    expect(faultedBlocks(readSolverFailures(["t = 1e-6 s, step 1"]), blocks)).toEqual([]);
+  });
+});
