@@ -32,13 +32,14 @@ import { fileURLToPath } from "node:url";
 
 import { chromium } from "@playwright/test";
 
+import {
+  DEFAULT_BASE,
+  PREVIEW_HOST,
+  PREVIEW_PORT,
+  previewIsReusable,
+} from "./preview-identity.mjs";
+
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-// 127.0.0.1, not "localhost": vite binds loopback as IPv6 (::1) by default while
-// Chromium resolves "localhost" to 127.0.0.1, and the render then fails with
-// ERR_CONNECTION_REFUSED against a server that is demonstrably up.
-const PREVIEW_HOST = "127.0.0.1";
-const PREVIEW_PORT = 5173;
-const DEFAULT_BASE = `http://${PREVIEW_HOST}:${PREVIEW_PORT}`;
 
 function parseArgs(argv) {
   const args = { width: 1600, height: 1000, theme: "light", full: false };
@@ -194,17 +195,16 @@ async function main() {
   let server = null;
   const base = args.base ?? DEFAULT_BASE;
   if (!args.base) {
-    // Reuse a preview already listening on the port. Spawning a second one
-    // under --strictPort leaves a child that can never bind, and killing it at
-    // the end would take down the server the render actually used.
-    let alreadyUp = false;
-    try {
-      const probe = await fetch(DEFAULT_BASE, { method: "HEAD" });
-      alreadyUp = probe.ok || probe.status === 404;
-    } catch {
-      alreadyUp = false;
-    }
-    if (!alreadyUp) server = await startPreview();
+    // Reuse a preview already listening on the port -- but only one serving the bundle built
+    // above. Spawning a second one under --strictPort leaves a child that can never bind, and
+    // killing it at the end would take down the server the render actually used; reusing a
+    // *stranger's* renders someone else's code under this checkout's name (#485).
+    const reusable = await previewIsReusable({
+      base: DEFAULT_BASE,
+      repoRoot: REPO_ROOT,
+      hint: "render against it deliberately with --base <url>",
+    });
+    if (!reusable) server = await startPreview();
   }
 
   // Prefer Playwright's own bundled build; fall back to the system Chrome

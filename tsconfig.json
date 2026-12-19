@@ -6,6 +6,7 @@
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
+    "allowJs": true,
     "types": ["node"]
   },
   "include": ["tests/e2e/**/*.ts", "playwright.config.ts"]

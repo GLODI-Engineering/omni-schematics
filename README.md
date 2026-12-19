@@ -418,6 +418,12 @@ test notices that two labels overlap. See
 node scripts/render-schematic.mjs --doc examples/buck_converter.gsim_sch
 ```
 
+It rebuilds the bundle, and refuses to photograph a preview server that is
+serving a different one — a preview left running by another clone of this
+repository answers on the same port, and the picture would then be of that
+clone's code (#485). Pass `--base <url>` to render against a server
+deliberately.
+
 ## Roadmap
 
 Honest about what is not done:

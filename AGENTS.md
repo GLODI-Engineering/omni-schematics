@@ -179,6 +179,10 @@ Produce a PNG (`scripts/render-schematic.mjs`), open the image, and judge
 it. Unit tests cannot see that two labels overlap or that a wire crosses a
 symbol body.
 
+Look at *this* checkout's render: the script refuses a preview server that is
+serving another build, because a preview left behind by another clone answers
+on the same port and the PNG would be of its code (#485).
+
 ## Commit conventions
 
 Conventional Commits enforced by the `commit-msg` hook. Types: `feat`,
