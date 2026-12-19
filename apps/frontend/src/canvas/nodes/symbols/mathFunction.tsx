@@ -23,17 +23,30 @@ function param(ctx: DrawContext, key: string, fallback: string): string {
   if (raw === undefined || raw === null || raw === "") return fallback;
   return String(raw);
 }
-const L = (x1: number, y1: number, x2: number, y2: number) => (
-  <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={STROKE} strokeWidth={SW} />
-);
-
 function draw(ctx: DrawContext): ReactNode {
+  // The box is the component's own, not a constant. Three components share this artwork and
+  // their boxes differ: `math.fn1` is 60x40 with one input, `math.fn2` 60x44 with two, and
+  // `math.fn3` 60x66 with three. Drawn at a fixed 48x28 body inset into a 60x40 box, the body
+  // reached none of the taller two's ports -- rendered, `fn3`'s second and third inputs and its
+  // output were arrows floating in empty space below a box that stopped short of them (#115).
+  //
+  // It fills the box, as a generic catalogue block does, so a port on any edge at any offset
+  // meets the body. That also makes the two fixed terminal stubs this used to draw unnecessary:
+  // they ran from the edge to the inset body at y=20, which was the one offset `fn2` and `fn3`
+  // do not have a port at.
+  const { width, height } = ctx;
   return (
     <g>
-      {L(0, 20, 6, 20)}
-      {L(54, 20, 60, 20)}
-      <rect x={6} y={6} width={48} height={28} fill={FILL} stroke={STROKE} strokeWidth={SW} />
-      <SymbolLabel ctx={ctx} x={30} y={20} size="lg" maxWidth={42}>
+      <rect
+        x={0}
+        y={0}
+        width={width}
+        height={height}
+        fill={FILL}
+        stroke={STROKE}
+        strokeWidth={SW}
+      />
+      <SymbolLabel ctx={ctx} x={width / 2} y={height / 2} size="lg" maxWidth={width - 18}>
         {param(ctx, "name", "f(x)")}
       </SymbolLabel>
     </g>

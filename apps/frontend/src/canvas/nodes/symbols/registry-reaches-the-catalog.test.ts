@@ -92,8 +92,17 @@ function candidates(key: string): string[] {
  * now, the last two because gsim-core#54 made the editor's own universal components part of
  * the library. The other five — `math.fn1`/`fn2`/`fn3` and `source.dependent.cccs`/`ccvs` —
  * carried a note that their artwork is drawn for a bigger box than the catalogue gives them,
- * which is a rendering question and not a reachability one; it is now
- * omni-schematics#115 so the concern outlives this list.
+ * which is a rendering question and not a reachability one; it became omni-schematics#115.
+ *
+ * #115 is settled, and the note it carried was wrong about which components it was about. All
+ * five were placed on a sheet and rendered. `source.dependent.cccs`/`ccvs` are right: their
+ * diamond is centred at (40, 30) and spans the full 80 of an 80x60 box, so both leads meet pins
+ * that sit at 30 on each side. `math.fn1` is right too, at 60x40 with its one port pair at 20.
+ * The two the note did not name were the broken ones: `math.fn2` (60x44, ports at 15 and 29)
+ * and `math.fn3` (60x66, ports at 16, 33 and 50) share `fn1`'s drawing, which painted a fixed
+ * 48x28 body with stubs at y=20 only — so their pins met nothing, and `fn3`'s third input sat
+ * 16 units below the body altogether. The drawing now fills the box it is given, and
+ * `artwork-reaches-its-ports-115.test.tsx` asserts that for all five without a browser.
  */
 const NO_CATALOG_TYPE = new Set([
   // Semiconductors. No `TypeSpec` emits one, so the engine has no model to run behind the
