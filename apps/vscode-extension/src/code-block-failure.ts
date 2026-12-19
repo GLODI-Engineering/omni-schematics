@@ -150,6 +150,23 @@ const TRAILING_TRACEBACK_HEADING = /:?\s*Traceback \(most recent call last\):\s*
 const QUOTED_BLOCK = /block `(?<block>[^`]+)`/;
 
 /**
+ * A fatal signal raised inside a C-script library, which the engine names before it dies (#582).
+ *
+ * It does not match `ENGINE_ERROR`, and cannot be made to: that grammar wants
+ * `error: <variant>: <sentence>`, and this line is a sentence straight after `error:` with no
+ * variant word to put in front of it. There is no variant to give it, either -- the line is not
+ * raised by a stage of the solve, it is written by a signal handler on its way out of the
+ * process.
+ *
+ * Deliberately anchored on both halves of what the engine writes, the block and the signal:
+ * `crashed with` alone would also match a sentence about a crash the engine only heard about,
+ * and the block name alone matches every ordinary code-block error. The engine's own CLI tests
+ * (`cscript_crash_cli.rs`) pin the wording this reads, by raising real faults.
+ */
+const CSCRIPT_CRASH =
+  /^error:\s+the C-script block `(?<block>[^`]+)`.*\bcrashed with (?<signal>SIG[A-Z]+)\b/;
+
+/**
  * The engine's sentence as a failure's `message`: without the `error: ` the CLI prints before it,
  * and without a trailing traceback heading, which belongs to the lines after it.
  *
@@ -177,6 +194,22 @@ export function readSolverFailures(lines: readonly string[]): CodeBlockFailure[]
   let current: CodeBlockFailure | undefined;
 
   for (const raw of lines) {
+    // Before the engine grammar, because this line begins `error: ` too and that grammar would
+    // have to be loosened to reach it -- loosening it would let every `error:` line through.
+    const crash = CSCRIPT_CRASH.exec(raw);
+    if (crash?.groups?.block !== undefined) {
+      // No location, and there will never be one: `cscript_output` returns `void`, so a C block
+      // has no channel to report a position through, and a signal handler has less. The block is
+      // the whole answer -- which is the question #256 says a user asks first.
+      current = {
+        message: solverSentence(raw),
+        origin: "solver",
+        block: crash.groups.block,
+      };
+      failures.push(current);
+      continue;
+    }
+
     const engine = ENGINE_ERROR.exec(raw);
     if (engine?.groups) {
       const message = solverSentence(raw);
