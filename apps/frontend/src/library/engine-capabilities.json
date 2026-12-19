@@ -4109,6 +4109,24 @@
           "form": "number",
           "name": "ymax",
           "required": false
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
         }
       ],
       "needs": [],
@@ -4149,6 +4167,24 @@
           "form": "number",
           "name": "ymax",
           "required": false
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
+          "required": false
         }
       ],
       "needs": [],
@@ -4181,6 +4217,24 @@
           "doc": "Which norm; l2 when left out.",
           "form": "choice",
           "name": "norm",
+          "required": false
+        },
+        {
+          "doc": "Start of the window, in seconds.",
+          "form": "number",
+          "name": "from",
+          "required": false
+        },
+        {
+          "doc": "End of the window, in seconds.",
+          "form": "number",
+          "name": "to",
+          "required": false
+        },
+        {
+          "doc": "Delay before the window opens, in seconds.",
+          "form": "number",
+          "name": "td",
           "required": false
         }
       ],
