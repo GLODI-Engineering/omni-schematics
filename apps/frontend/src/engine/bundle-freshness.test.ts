@@ -30,6 +30,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   ENGINE_CODE_PATHS,
+  ENGINE_DOC_SUFFIXES,
   changedPaths,
   engineCodeFingerprint,
   isEngineCode,
@@ -76,9 +77,22 @@ describe("which engine files the bundle is built from", () => {
       "crates/gsim-py/src/lib.rs",
       "README.md",
       ".github/workflows/ci.yml",
+      // Inside a counted prefix, and still prose: the crate `include_str!`s the JSON beside it,
+      // not this (#613).
+      "crates/gsim-core/data/gsim-sch-canonical-form/README.md",
     ]) {
       expect(isEngineCode(path), path).toBe(false);
     }
+  });
+
+  it("counts the JSON beside that prose, which is what include_str! reads", () => {
+    for (const path of [
+      "crates/gsim-core/data/gsim-sch-canonical-form/key-order.json",
+      "crates/gsim-core/data/gsim-sch-canonical-form/numbers.json",
+    ]) {
+      expect(isEngineCode(path), path).toBe(true);
+    }
+    expect([...ENGINE_DOC_SUFFIXES]).toEqual([".md"]);
   });
 
   it("selects a real number of files out of a real tree", () => {
@@ -101,7 +115,15 @@ describe("which engine files the bundle is built from", () => {
       .filter((name) => name.endsWith(".txt"))
       .map((name) => name.replace(/\.txt$/, ""))
       .sort();
-    expect(recorded).toEqual(["2b1cc2a", "3df5e09", "4e30fd6", "6f8d1b0", "872efda"]);
+    expect(recorded).toEqual([
+      "2b1cc2a",
+      "2e15673",
+      "3df5e09",
+      "4e30fd6",
+      "6f8d1b0",
+      "872efda",
+      "b552a23",
+    ]);
   });
 });
 
@@ -122,6 +144,58 @@ describe("a gsim-core merge that moves no engine code", () => {
   it("says so for all three in one line, so the chain is visible", () => {
     const chain = ["4e30fd6", "2b1cc2a", "872efda"].map(digestOf);
     expect(new Set(chain).size).toBe(1);
+  });
+});
+
+describe("prose inside a counted prefix", () => {
+  // #613. `crates/gsim-core/data/` is counted because the crate `include_str!`s the JSON in it,
+  // and a prefix takes the prose with it. `b552a23` is `chore(contract): re-copy the .gsim_sch
+  // key order, which now declares a block's label_pin` — it changed exactly two files, the
+  // canonical-form README and `key-order.json`, and the drift report on #611 named both. Only one
+  // of them can reach a byte of the bundle.
+  it("names only the file that can reach the bundle, out of the two that moved", () => {
+    const moved = changedPaths(
+      engineCodeFingerprint(tree("2e15673")).blobs,
+      engineCodeFingerprint(tree("b552a23")).blobs,
+    );
+    expect(moved).toEqual([
+      "changed: crates/gsim-core/data/gsim-sch-canonical-form/key-order.json",
+    ]);
+    expect(moved.join("\n")).not.toContain("gsim-sch-canonical-form/README.md");
+  });
+
+  it("leaves the digest alone when only the prose moves", () => {
+    // The commit above moved both files at once, so neither it nor any other commit in the
+    // engine's history isolates the prose. The isolation is done here instead, on a real tree:
+    // one blob hash changed, the one the bundle cannot read.
+    const base = tree("b552a23");
+    const prose = base.map((blob) =>
+      blob.path === "crates/gsim-core/data/gsim-sch-canonical-form/README.md"
+        ? { ...blob, sha: "f".repeat(40) }
+        : blob,
+    );
+    expect(prose).not.toEqual(base);
+    expect(engineCodeFingerprint(prose).digest).toBe(engineCodeFingerprint(base).digest);
+  });
+
+  it("moves the digest when the JSON beside it moves", () => {
+    // The other half of #613's "done when": narrowing the selection must not have narrowed it
+    // onto nothing. Same tree, same single-blob edit, the embedded file this time.
+    const base = tree("b552a23");
+    const embedded = base.map((blob) =>
+      blob.path === "crates/gsim-core/data/gsim-sch-canonical-form/key-order.json"
+        ? { ...blob, sha: "f".repeat(40) }
+        : blob,
+    );
+    expect(engineCodeFingerprint(embedded).digest).not.toBe(engineCodeFingerprint(base).digest);
+  });
+
+  it("still counts the rest of the directory, prose excluded", () => {
+    const selected = engineCodeFingerprint(tree("b552a23")).blobs.map((blob) => blob.path);
+    expect(selected).toContain("crates/gsim-core/data/component-library.json");
+    expect(selected).toContain("crates/gsim-core/data/gsim-sch-canonical-form/key-order.json");
+    expect(selected).toContain("crates/gsim-core/data/gsim-sch-canonical-form/numbers.json");
+    expect(selected.filter((path) => path.endsWith(".md"))).toEqual([]);
   });
 });
 
@@ -189,6 +263,9 @@ describe("the bundle in this repository", () => {
     // catching a collapse: a fingerprint over three files would still look like a digest.
     expect(provenance.engine.code_fingerprint.paths).toBeGreaterThan(30);
     expect(provenance.engine.code_fingerprint.inputs).toEqual([...ENGINE_CODE_PATHS]);
+    // What the selection excludes is part of it too (#613): a digest that counted the prose
+    // under `data/` answers a different question from one that does not.
+    expect(provenance.engine.code_fingerprint.excluding).toEqual([...ENGINE_DOC_SUFFIXES]);
   });
 
   it("was not built from a checkout with uncommitted engine changes", () => {

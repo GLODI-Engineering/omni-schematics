@@ -58,6 +58,7 @@ import { fileURLToPath } from "node:url";
 import {
   ENGINE_CODE_PATHS,
   ENGINE_CRATE,
+  ENGINE_DOC_SUFFIXES,
   changedPaths,
   engineCodeFingerprint,
   engineDefaultBranchHead,
@@ -203,6 +204,21 @@ async function checkEngineCode() {
         "now uses, so the two digests are not comparable.\n" +
         `  recorded: ${(recorded.inputs ?? []).join(", ")}\n` +
         `  now:      ${ENGINE_CODE_PATHS.join(", ")}\n\n${REBUILD}`,
+    );
+    return;
+  }
+  // What the prefixes *exclude* is as much a part of the selection as the prefixes themselves
+  // (#613): a digest that counted the prose under `data/` answers a different question from one
+  // that does not, even though both list the same five inputs. A record written before #613 has
+  // no `excluding` at all, which is exactly that case and is caught here rather than surfacing
+  // as a mystifying "does not match the engine code".
+  const excluding = [...(recorded.excluding ?? [])].sort().join(",");
+  if (excluding !== [...ENGINE_DOC_SUFFIXES].sort().join(",")) {
+    fail(
+      "provenance.json's fingerprint excludes different documentation suffixes than this script\n" +
+        "now uses, so the two digests are not comparable.\n" +
+        `  recorded: ${(recorded.excluding ?? ["(none)"]).join(", ")}\n` +
+        `  now:      ${ENGINE_DOC_SUFFIXES.join(", ")}\n\n${REBUILD}`,
     );
     return;
   }

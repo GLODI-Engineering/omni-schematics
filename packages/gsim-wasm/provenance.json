@@ -6,14 +6,17 @@
     "version": "0.21.0",
     "commit": "bd9529a90c475ae7b41bf85330a6c2dd75581542",
     "code_fingerprint": {
-      "digest": "684c038d30254b838f9f47caa44acdf016f968fe2a20b330bb118e742ed07c8d",
-      "paths": 55,
+      "digest": "0b0ddaac69d0d259614c09f58f9b6a55e3d89f76cf785fbea9c54d14ea3ca5cf",
+      "paths": 54,
       "inputs": [
         "crates/gsim-wasm/",
         "crates/gsim-core/src/",
         "crates/gsim-core/data/",
         "crates/gsim-core/Cargo.toml",
         "Cargo.toml"
+      ],
+      "excluding": [
+        ".md"
       ]
     }
   },
