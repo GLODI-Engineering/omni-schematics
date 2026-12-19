@@ -81,6 +81,29 @@ jobs:
           node-version: 20
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # 347 MB of VS Code, twice a run, for one build (#620). Both jobs download it into the same
+      # directory -- `run.mjs` names it, and `runTests.ts` lets `@vscode/test-electron` default to
+      # `.vscode-test` under the package it runs from -- so one cache serves both.
+      #
+      # The key cannot name the version: neither launcher pins one, so both ask for `stable` and
+      # the version is resolved at run time. It is the ISO week instead, which bounds the churn to
+      # one entry per week per runner while still picking up a VS Code release within seven days.
+      # `restore-keys` is what makes a stale entry useful: `test-electron` looks for the version
+      # directory it needs and downloads when it is absent, so a restored older build costs a
+      # download and never a wrong VS Code.
+      #
+      # A miss therefore downloads exactly as before. That is deliberate -- a cache that skipped
+      # the real install path would be worse than no cache (#620's own wording).
+      - name: which week is it
+        id: vscode-cache-key
+        run: echo "week=$(date -u +%Y-%V)" >> "$GITHUB_OUTPUT"
+      - name: cache the VS Code build
+        uses: actions/cache@v4
+        with:
+          path: apps/vscode-extension/.vscode-test
+          key: vscode-test-${{ runner.os }}-${{ steps.vscode-cache-key.outputs.week }}
+          restore-keys: |
+            vscode-test-${{ runner.os }}-
       - name: typecheck
         run: pnpm --filter ./apps/vscode-extension typecheck
       - name: build
@@ -156,6 +179,29 @@ jobs:
           node-version: 20
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # 347 MB of VS Code, twice a run, for one build (#620). Both jobs download it into the same
+      # directory -- `run.mjs` names it, and `runTests.ts` lets `@vscode/test-electron` default to
+      # `.vscode-test` under the package it runs from -- so one cache serves both.
+      #
+      # The key cannot name the version: neither launcher pins one, so both ask for `stable` and
+      # the version is resolved at run time. It is the ISO week instead, which bounds the churn to
+      # one entry per week per runner while still picking up a VS Code release within seven days.
+      # `restore-keys` is what makes a stale entry useful: `test-electron` looks for the version
+      # directory it needs and downloads when it is absent, so a restored older build costs a
+      # download and never a wrong VS Code.
+      #
+      # A miss therefore downloads exactly as before. That is deliberate -- a cache that skipped
+      # the real install path would be worse than no cache (#620's own wording).
+      - name: which week is it
+        id: vscode-cache-key
+        run: echo "week=$(date -u +%Y-%V)" >> "$GITHUB_OUTPUT"
+      - name: cache the VS Code build
+        uses: actions/cache@v4
+        with:
+          path: apps/vscode-extension/.vscode-test
+          key: vscode-test-${{ runner.os }}-${{ steps.vscode-cache-key.outputs.week }}
+          restore-keys: |
+            vscode-test-${{ runner.os }}-
       - name: package the .vsix
         run: pnpm package
       - name: fetch a released solver
