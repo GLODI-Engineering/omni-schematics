@@ -66,6 +66,10 @@ jobs:
   # ---------------------------------------------------------------------------
   vscode-extension:
     runs-on: ubuntu-latest
+    # A cap, not a budget: a healthy run is about 2 minutes. This job launches VS Code through the
+    # same downloader as `packaged-vsix` below, so the same aborted-download debris can hold it
+    # open after its tests have passed (#547); without a limit it inherits GitHub's six hours.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       # No `version:` here on purpose — package.json's `packageManager`

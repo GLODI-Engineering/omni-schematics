@@ -164,7 +164,21 @@ try {
   process.exit(1);
 }
 enter("done");
-console.log(
-  `packaged-vsix: ${basename(vsix)} installed, activated and opened ${basename(example)}.`,
+// Exit, rather than leave it to the event loop to decide this process is finished (#547).
+// A download attempt the CDN aborts leaves debris behind: `@vscode/test-electron`'s
+// `spawnDecompressorChild` rejects on the input stream's error and retries, but never kills the
+// `tar -xzf -` it already spawned for that attempt, so that tar stays blocked on a stdin which
+// will never close. Its ProcessWrap and four stdio pipes hold this event loop open for good.
+// `xvfb-run` then waits on this process and the `| tee` in CI never sees EOF, so a run whose
+// test *passed* held its job for 38 and 59 minutes before being cancelled by hand (runs
+// 49035238625 and 49033394410, both of which logged "Error downloading, retrying").
+//
+// The integration launcher calls the same downloader and exits for the same reason. AGENTS.md
+// states that for both, and anchors the statement to these two lines.
+//
+// Through the callback, not `console.log` then exit: stdout is a pipe under `| tee`, where a
+// write is asynchronous, and exiting in the same tick can drop the last line.
+process.stdout.write(
+  `packaged-vsix: ${basename(vsix)} installed, activated and opened ${basename(example)}.\n`,
+  () => process.exit(0),
 );
-process.exit(0);

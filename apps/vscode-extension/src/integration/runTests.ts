@@ -94,7 +94,19 @@ async function main(): Promise<void> {
   });
 }
 
-main().catch((error) => {
-  console.error("[integration] failed:", error);
-  process.exit(1);
-});
+main().then(
+  // Exit on the success path too (#547). This launcher calls the same VS Code downloader as
+  // `tests/packaged-vsix/run.mjs`, whose comment records what an aborted download attempt leaves
+  // behind: a `tar` child nothing kills, blocked on a stdin that never closes, holding this event
+  // loop open long after the suite has passed. Under this job's `xvfb-run ... | tee` such a hang
+  // shows nothing -- every test has already printed its pass -- and the job inherited GitHub's
+  // six-hour limit until this change gave it one of its own.
+  //
+  // The write is what flushes: stdout is a pipe here, so pending writes are queued, and this one
+  // is queued behind them. Its callback therefore runs once the suite's own output has left.
+  () => process.stdout.write("[integration] suite finished.\n", () => process.exit(0)),
+  (error: unknown) => {
+    console.error("[integration] failed:", error);
+    process.exit(1);
+  },
+);

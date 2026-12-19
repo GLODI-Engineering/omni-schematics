@@ -259,6 +259,17 @@ export GENSIM_GENERAL_SIMULATOR_PATH=/path/to/general-simulator
 
 Without it the tests that need a real run skip; everything else runs.
 
+Both launchers that start a real VS Code -- `tests/packaged-vsix/run.mjs` and
+`apps/vscode-extension/src/integration/runTests.ts` -- exit explicitly when they
+succeed, and must keep doing so. A download attempt the CDN aborts leaves behind
+a `tar` child that `@vscode/test-electron` never kills, blocked on a stdin that
+will never close; its handles hold the event loop open, `xvfb-run` waits on the
+process, and the `| tee` in CI never sees EOF. A run whose tests all passed then
+holds its job until the time limit -- and until #548 there was no limit, so two
+such runs were cancelled by hand after 38 and 59 minutes (#547).
+<!-- anchored: tests/packaged-vsix/run.mjs :: () => process.exit(0), -->
+<!-- anchored: apps/vscode-extension/src/integration/runTests.ts :: () => process.exit(0)), -->
+
 ## What NOT to do
 
 - Don't bypass pre-commit hooks with `--no-verify`. Fix the issue.
