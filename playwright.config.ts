@@ -95,6 +95,15 @@ export default defineConfig({
         ]
       : [project("chromium", "Desktop Chrome")],
 
+  /**
+   * Hold the server to this checkout's build (#485).
+   *
+   * `reuseExistingServer` below adopts whatever answers on the port, and a preview from another
+   * clone of this repository answers just as well. Playwright starts plugins -- `webServer` is
+   * one -- before global setup, so this runs with the server up and can tell the two apart.
+   */
+  globalSetup: "./tests/e2e/global-setup.ts",
+
   /* Start the Vite preview server for the harness */
   webServer: {
     command:

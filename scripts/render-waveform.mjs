@@ -33,10 +33,14 @@ import { fileURLToPath } from "node:url";
 
 import { chromium } from "@playwright/test";
 
+import {
+  DEFAULT_BASE,
+  PREVIEW_HOST,
+  PREVIEW_PORT,
+  previewIsReusable,
+} from "./preview-identity.mjs";
+
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const PREVIEW_HOST = "127.0.0.1";
-const PREVIEW_PORT = 5173;
-const DEFAULT_BASE = `http://${PREVIEW_HOST}:${PREVIEW_PORT}`;
 
 function parseArgs(argv) {
   const args = { width: 1400, height: 900, theme: "light", case: "buck" };
@@ -372,14 +376,14 @@ async function main() {
   let server = null;
   const base = args.base ?? DEFAULT_BASE;
   if (!args.base) {
-    let alreadyUp = false;
-    try {
-      const probe = await fetch(DEFAULT_BASE, { method: "HEAD" });
-      alreadyUp = probe.ok || probe.status === 404;
-    } catch {
-      alreadyUp = false;
-    }
-    if (!alreadyUp) server = await startPreview();
+    // Only reuse a server serving *this checkout's* bundle: a preview from another clone
+    // held this port once, and every run silently used its build instead (#485).
+    const reusable = await previewIsReusable({
+      base: DEFAULT_BASE,
+      repoRoot: REPO_ROOT,
+      hint: "point at it deliberately with --base <url>",
+    });
+    if (!reusable) server = await startPreview();
   }
 
   let browser;
