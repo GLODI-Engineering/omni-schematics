@@ -4736,3 +4736,44 @@ textarea:focus-visible {
   cursor: progress;
   opacity: 0.6;
 }
+
+/* What a run found, marked on the time axis (#357).
+ *
+ * Drawn under the cursors and over the traces: a finding is about the trace,
+ * and the cursors are the tool the reader is holding. The band is deliberately
+ * faint — it is a region of interest, not a thing to read a value off — while
+ * the mark is a full-height line, because an instant with no duration has
+ * nothing else to make it visible. */
+.axes-event-mark,
+.axes-event-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.axes-event-mark {
+  width: 0;
+  border-left: 1px dashed var(--gsim-event-mark, #b45309);
+}
+.axes-event-band {
+  background: var(--gsim-event-band, rgba(180, 83, 9, 0.12));
+}
+/* A violation the run ended inside of: the right edge is where the run
+ * stopped, not where the condition did, and a solid edge there would claim an
+ * end nobody measured. */
+.axes-event-band--open {
+  border-right: 1px dotted var(--gsim-event-mark, #b45309);
+}
+.axes-event-mark--error {
+  border-left-color: #b91c1c;
+}
+.axes-event-band--error {
+  background: rgba(185, 28, 28, 0.12);
+}
+.axes-event-mark--info {
+  border-left-color: #0369a1;
+}
+.axes-event-band--info {
+  background: rgba(3, 105, 161, 0.1);
+}

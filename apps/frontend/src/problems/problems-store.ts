@@ -3,6 +3,8 @@ export interface ProblemItem {
   severity: "error" | "warning" | "info";
   summary: string;
   blockId?: string;
+  /** When it happened, in seconds, for a finding that happened at an instant (#357). */
+  time?: number;
 }
 
 export interface ProblemsStore {

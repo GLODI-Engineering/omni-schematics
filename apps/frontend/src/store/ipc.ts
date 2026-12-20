@@ -1,4 +1,4 @@
-import type { RunMeasurementResult, RunRequest } from "@gensim/webview-protocol";
+import type { RunEventSummary, RunMeasurementResult, RunRequest } from "@gensim/webview-protocol";
 import { create } from "zustand";
 
 import type { DcOpEntry, SimulationManifest, WaveformSlice } from "../ipc/types";
@@ -17,6 +17,15 @@ export interface ProblemEntry {
    * Problems tab and VS Code's Problems panel select it on a click.
    */
   blockId?: string;
+  /**
+   * When the finding happened, in seconds, for the findings that happened at a
+   * time (#357): the plot can be taken there.
+   *
+   * The event's interpolated crossing, which is where its marker is -- so a
+   * seek lands on the mark rather than near it. Absent on a compile note or a
+   * port validation, which are about a document and not about an instant.
+   */
+  time?: number;
 }
 
 /** A run's analysis as the request put it: a transient's window, or an operating point. */
@@ -29,6 +38,15 @@ export interface IpcStoreState {
   dcOpTable: DcOpEntry[] | null;
   /** The shown run's measurement results (#492), from its `.log`; null when it had none. */
   runMeasurements: RunMeasurementResult[] | null;
+  /**
+   * What the shown run *found*, for the plot to mark (#357).
+   *
+   * An empty array is a run that found nothing, and draws nothing: there is no
+   * badge saying so, because a plot that announces "no violations" has made a
+   * claim about rules nobody may have written. The Problems panel already says
+   * what was checked.
+   */
+  runEvents: RunEventSummary[];
   output: string[];
   problems: ProblemEntry[];
   activeEditorTabId: string;
@@ -69,6 +87,7 @@ export interface IpcStoreState {
   setWaveformSlice: (slice: WaveformSlice | null) => void;
   setDcOpTable: (table: DcOpEntry[] | null) => void;
   setRunMeasurements: (measurements: RunMeasurementResult[] | null) => void;
+  setRunEvents: (events: readonly RunEventSummary[]) => void;
   appendOutput: (line: string) => void;
   setProblems: (problems: ProblemEntry[]) => void;
   setActiveEditorTab: (id: string) => void;
@@ -98,6 +117,7 @@ export const useIpcStore = create<IpcStoreState>((set) => ({
   waveformSlice: null,
   dcOpTable: null,
   runMeasurements: null,
+  runEvents: [],
   output: [],
   problems: [],
   activeEditorTabId: "core.schematic",
@@ -129,6 +149,16 @@ export const useIpcStore = create<IpcStoreState>((set) => ({
   setDcOpTable: (dcOpTable) => {
     set({ dcOpTable });
   },
+  setRunEvents: (events) => {
+    set({ runEvents: [...events] });
+    // Readable from the UI harness, the way `__gensim_charts` is: a scenario
+    // that finds no mark on the plot has to be able to tell "the findings never
+    // arrived" from "they arrived and were not drawn", and the two have
+    // different causes in different processes.
+    (globalThis as { __gensim_run_events?: readonly RunEventSummary[] }).__gensim_run_events =
+      events;
+  },
+
   setRunMeasurements: (measurements) => {
     set({ runMeasurements: measurements && measurements.length > 0 ? measurements : null });
   },
@@ -162,6 +192,7 @@ export const useIpcStore = create<IpcStoreState>((set) => ({
       importedNetlistName: null,
       dcOpTable: null,
       runMeasurements: null,
+      runEvents: [],
       problems: [],
     });
   },

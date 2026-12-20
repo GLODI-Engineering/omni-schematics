@@ -90,6 +90,10 @@ function installDocumentBridge(): () => void {
   const unsubscribeIpc = useIpcStore.subscribe((state, previous) => {
     const simId = state.lastManifest?.sim_id;
     if (simId && simId !== previous.lastManifest?.sim_id) {
+      // The findings ride with the sim id (#357). The viewer is another webview
+      // and reads no event stream of its own, so unless they are handed over
+      // here the plot has nothing to mark -- and a second reader of
+      // `events.jsonl` would be a second chance to disagree with the panel.
       postToHost({ type: "gsim/simulationFinished", simId });
     }
   });

@@ -294,6 +294,10 @@ export function summariseEvent(event: {
   limit: number;
   unit: string;
   detail: string;
+  kind?: string;
+  step?: number;
+  stepTime?: number;
+  duration?: number | null;
 }): RunEventSummary {
   return {
     rule: event.rule,
@@ -304,6 +308,15 @@ export function summariseEvent(event: {
     limit: event.limit,
     unit: event.unit,
     detail: event.detail,
+    // #357: an edge is half of a violation, and a seek goes to a step rather
+    // than to an interpolated crossing. Both were parsed out of `events.jsonl`
+    // and then dropped here, so a viewer had a time and no way to know whether
+    // it bounded anything. Optional because a record may carry neither, and a
+    // reader must be able to tell an absent field from a zero.
+    ...(event.kind !== undefined ? { kind: event.kind } : {}),
+    ...(event.step !== undefined ? { step: event.step } : {}),
+    ...(event.stepTime !== undefined ? { stepTime: event.stepTime } : {}),
+    ...(event.duration !== undefined ? { duration: event.duration } : {}),
   };
 }
 

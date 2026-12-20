@@ -90,6 +90,7 @@ vi.mock("../store", () => ({
       appendOutput: vi.fn(),
       setRunStartedAt: vi.fn(),
       setRunMeasurements: vi.fn(),
+      setRunEvents: vi.fn(),
       setLastNetlist: vi.fn(),
       importedNetlist: null,
     }),

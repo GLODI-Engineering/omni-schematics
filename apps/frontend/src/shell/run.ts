@@ -387,6 +387,11 @@ async function runOnHost(request: RunRequest): Promise<void> {
   // Findings before the verdict: a run can exit 0 having found a rating
   // exceeded, and `worstSeverity` — not the exit status — is what decides
   // which of the two sentences below the user gets.
+  // Kept for the plot as well as the panel (#357): the same findings, marked
+  // where they happened. `publishRunEvents` owns the Problems entries; this
+  // owns what the viewer draws, and both read one list so a mark and a line in
+  // the panel can never disagree about how many there were.
+  useIpcStore.getState().setRunEvents(result.events);
   publishRunEvents(result.events, {
     total: result.eventsTotal,
     // So a firing names the block the user drew and not only the card the compiler emitted

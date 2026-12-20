@@ -52,6 +52,13 @@ function boot(): void {
       const result = message.result;
       // #492: the run's measurement results, beside its traces.
       useIpcStore.getState().setRunMeasurements(result.measurements ?? null);
+      // #357: and what it found, for the plot to mark. From the run result
+      // rather than a message of its own: this is the message the viewer is
+      // guaranteed -- broadcast on every run and replayed to a panel opened
+      // afterwards -- and it is the same list the Problems panel is built
+      // from, so a mark and a panel line cannot disagree about how many there
+      // were. The viewer reads no event stream of its own.
+      useIpcStore.getState().setRunEvents(result.events ?? []);
       void plotRunContainer(result).catch((error: unknown) => {
         postToHost({
           type: "gsim/log",

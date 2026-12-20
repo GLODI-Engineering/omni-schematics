@@ -205,6 +205,11 @@ export class GsimHost implements vscode.Disposable {
   /** sim id of the most recent finished simulation, for the waveform panel. */
   lastSimId: string | null = null;
   /**
+   * What that run found (#357), kept for the same reason `lastRunResult` is:
+   * a viewer opened after the run still has to be able to mark the findings,
+   * and it reads no event stream of its own.
+   */
+  /**
    * The schematic panel that last finished a run or asked for its waveforms (#529). The viewer
    * opens beside that tab, in its group, rather than wherever focus happens to be.
    */
@@ -1287,7 +1292,13 @@ export class GsimHost implements vscode.Disposable {
       case "gsim/simulationFinished":
         this.lastSimId = message.simId;
         this.rememberSchematicPanel(source);
-        this.broadcast({ type: "gsim/showSimulation", simId: message.simId }, { role: "waveform" });
+        this.broadcast(
+          {
+            type: "gsim/showSimulation",
+            simId: message.simId,
+          },
+          { role: "waveform" },
+        );
         return true;
 
       case "gsim/showWaveforms":
@@ -1454,7 +1465,10 @@ export class GsimHost implements vscode.Disposable {
         if (message.role === "schematic") this.revealRunOutput("open");
         this.onDidWebviewReadyEmitter.fire(message.role);
         if (message.role === "waveform" && this.lastSimId) {
-          void source.postMessage({ type: "gsim/showSimulation", simId: this.lastSimId });
+          void source.postMessage({
+            type: "gsim/showSimulation",
+            simId: this.lastSimId,
+          });
         }
         // A viewer opened after a run still has a run to show (#157). The
         // result names the container it wrote, and the container is

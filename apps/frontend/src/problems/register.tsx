@@ -1,6 +1,7 @@
 import { registerActivity } from "../shell/registries/ActivityRegistry";
 import { registerBottomTab } from "../shell/registries/BottomTabRegistry";
 import { useIpcStore } from "../store";
+import { requestSeekToEvent } from "../waveform/seek-to-event";
 import { ProblemsView } from "./ProblemsView";
 import { revealBlock } from "./reveal-block";
 
@@ -14,10 +15,18 @@ function SharedProblemsPanel() {
       summary: problem.message,
       // #555: the block the finding is about. It was the problem's id, which is never a block's.
       blockId: problem.blockId,
+      // #357: the instant, for the findings that have one.
+      time: problem.time,
     })),
   );
 
-  return <ProblemsView problems={problems} onReveal={(blockId) => revealBlock(blockId)} />;
+  return (
+    <ProblemsView
+      problems={problems}
+      onReveal={(blockId) => revealBlock(blockId)}
+      onSeek={(time) => requestSeekToEvent(time)}
+    />
+  );
 }
 
 export function registerProblemsSurface(): void {
