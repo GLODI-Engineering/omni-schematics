@@ -532,6 +532,37 @@ export interface RunRequest {
   /** The transient step. Absent for `dc`, which takes a single solve. */
   tStep?: number;
   /**
+   * Seconds of **simulated** time between checkpoints, from the analysis's `checkpoint_every`
+   * (#498).
+   *
+   * Simulated, not wall-clock: the engine's `--checkpoint-every` counts the run's own `t`, so a
+   * run asked for one every 1 ms writes at 1 ms, 2 ms and so on however long each takes. Absent
+   * means no checkpoint is written, which is what every run did before this field existed.
+   *
+   * Only under `transient`. The engine refuses a checkpoint under `--mode dc` outright -- a
+   * checkpoint is the state of a stepping run, and `dc` solves one point -- so the host does not
+   * send one there.
+   */
+  checkpointEvery?: number;
+  /**
+   * Continue from the checkpoint this sheet's last run left behind, rather than starting the
+   * timestep loop at `t_start` (#498).
+   *
+   * A flag and not a path, because the path is not the webview's to know: the checkpoint lives in
+   * the run directory, which the host derives from the sheet, and a webview that named files
+   * would be a second opinion about where a run's output goes. The host resolves it, and refuses
+   * the run with a sentence when there is nothing to resume from.
+   *
+   * The engine continues **bit-identically** to a larger `--tfinal`, which is the whole value of
+   * the feature: a multi-hour converter run that was closed or killed is extended rather than
+   * started again. So `tEnd` must be past the point the checkpoint reached -- the engine says so
+   * itself when it is not -- and the deck must be the one the checkpoint was taken from, which
+   * the engine enforces with a hash rather than trusting either side.
+   *
+   * Absent for every run that is not an explicit resume.
+   */
+  resume?: boolean;
+  /**
    * URI of the `.gsim_sch` this came from, when it came from one.
    *
    * A URI rather than a path because that is what the webview has

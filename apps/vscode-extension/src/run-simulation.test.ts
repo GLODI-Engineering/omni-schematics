@@ -30,6 +30,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { validateGsimSimResultDocument } from "../../frontend/src/generated/validators/gsim-sim-result.js";
 
 import {
+  CHECKPOINT_FILE,
   EVENTS_FILE,
   NETLIST_FILE,
   RESULT_FILE,
@@ -1780,5 +1781,92 @@ describe("the result beside the sheet (#534)", () => {
     );
     expect(warning?.severity).toBe("warning");
     expect(warning?.text).toContain("EROFS");
+  });
+});
+
+describe("checkpointing and resuming a run (#498)", () => {
+  it("asks the solver for a checkpoint beside the run's other files when the sheet declares one", async () => {
+    const directory = runDirectory();
+    const lines: RunOutputLine[] = [];
+    const result = await runSimulation(
+      { ...request, checkpointEvery: 1e-3 },
+      {
+        runDirectory: directory,
+        resolve: () => found,
+        spawn: fakeSolver(),
+        onOutput: (batch) => lines.push(...batch),
+      },
+    );
+
+    expect(result.ok).toBe(true);
+    // The command line is printed verbatim before the run, which is where the arguments can be
+    // read without a solver that records them.
+    const command = texts(lines).find((text) => text.includes("--checkpoint-out"));
+    expect(command).toContain(path.join(directory, CHECKPOINT_FILE));
+    expect(command).toContain("--checkpoint-every 0.001");
+  });
+
+  it("asks for none when the sheet declares none", async () => {
+    const directory = runDirectory();
+    const lines: RunOutputLine[] = [];
+    await runSimulation(request, {
+      runDirectory: directory,
+      resolve: () => found,
+      spawn: fakeSolver(),
+      onOutput: (batch) => lines.push(...batch),
+    });
+    expect(texts(lines).some((text) => text.includes("--checkpoint"))).toBe(false);
+  });
+
+  it("refuses a resume when there is no checkpoint, before it spawns anything", async () => {
+    // The failure that must not be silent. A run that quietly started from zero would look like
+    // a resume that worked, and would throw away the hours the checkpoint stood for.
+    const directory = runDirectory();
+    fs.mkdirSync(directory, { recursive: true });
+    let spawned = 0;
+    const result = await runSimulation(
+      { ...request, resume: true },
+      {
+        runDirectory: directory,
+        resolve: () => found,
+        spawn: (binary, args) => {
+          spawned += 1;
+          return fakeSolver()(binary, args);
+        },
+        onOutput: collect().onOutput,
+      },
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.summary).toBe("There is no checkpoint to resume from");
+      expect(result.detail).toContain(CHECKPOINT_FILE);
+      expect(result.detail).toContain("checkpoint_every");
+    }
+    expect(spawned, "nothing should have been started").toBe(0);
+  });
+
+  it("continues from the checkpoint it finds, and the result says which one", async () => {
+    const directory = runDirectory();
+    fs.mkdirSync(directory, { recursive: true });
+    const checkpoint = path.join(directory, CHECKPOINT_FILE);
+    // The engine's own file, as far as this test is concerned: the host only ever names it. Its
+    // contents are a `postcard` payload behind a `GSCK` magic, which nothing here reads.
+    fs.writeFileSync(checkpoint, "GSCK\u0003\u0000\u0000\u0000");
+    const lines: RunOutputLine[] = [];
+    const result = await runSimulation(
+      { ...request, resume: true },
+      {
+        runDirectory: directory,
+        resolve: () => found,
+        spawn: fakeSolver(),
+        onOutput: (batch) => lines.push(...batch),
+      },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(texts(lines).find((text) => text.includes("--resume"))).toContain(checkpoint);
+    const manifest = JSON.parse(fs.readFileSync(path.join(directory, RESULT_FILE), "utf8"));
+    expect(manifest.run.resumed_from).toEqual({ checkpoint });
   });
 });

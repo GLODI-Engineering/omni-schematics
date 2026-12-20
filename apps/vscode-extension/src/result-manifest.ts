@@ -58,11 +58,39 @@ export interface ManifestRequest {
   created?: string;
   /** The run's measurement results (#492), recorded so a past run shows them again. */
   measurements?: RunMeasurementResult[];
+  /**
+   * The checkpoint this run continued from, when it continued from one (#498).
+   *
+   * Recorded because the samples in a resumed run's result are not the samples of one solve: the
+   * state they start from was computed by an earlier run, possibly days earlier, and a reader
+   * comparing two results needs to know that.
+   *
+   * The path and nothing else. The simulated time the checkpoint had reached would be the
+   * natural second field, and it is in the file -- but the file is a `postcard` payload behind a
+   * `GSCK` magic and a version word, so reading `t` out of it here would be a second
+   * implementation of the engine's own format, in another language, kept in step by nobody.
+   * `scripts/gates.sh`'s first rule is not to do that. If the time is wanted, the engine is where
+   * it should come from.
+   */
+  resumedFrom?: { checkpoint: string };
 }
 
 export interface GsimSimResultManifest {
   schema_version: 2;
-  run: { id: string; analysis: string; source?: string; created: string };
+  run: {
+    id: string;
+    analysis: string;
+    source?: string;
+    created: string;
+    /**
+     * Present only on a resumed run (#498): the checkpoint it continued from.
+     *
+     * A field added leaves `schema_version` where it is -- a reader of version 2 that does not
+     * know this key ignores it, and every run written before #498 lacks it, which is the same
+     * thing an ordinary run says today.
+     */
+    resumed_from?: { checkpoint: string };
+  };
   data: { kind: "samples"; path: string; pyramid: true };
   sweep: Record<string, unknown>;
   signals: Record<string, unknown>[];
@@ -112,6 +140,9 @@ export function buildManifest(request: ManifestRequest): GsimSimResultManifest {
   };
   if (request.source) {
     run.source = request.source;
+  }
+  if (request.resumedFrom) {
+    run.resumed_from = { checkpoint: request.resumedFrom.checkpoint };
   }
 
   return {

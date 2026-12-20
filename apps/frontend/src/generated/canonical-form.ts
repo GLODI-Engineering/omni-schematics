@@ -31,6 +31,7 @@ export const CANONICAL_OBJECTS: Readonly<Record<string, CanonicalObject>> = {
       "t_end",
       "t_step",
       "uic",
+      "checkpoint_every",
       "sweep",
       "n_points",
       "f_start",
@@ -95,6 +96,7 @@ export const CANONICAL_OBJECTS: Readonly<Record<string, CanonicalObject>> = {
       "t_end",
       "t_step",
       "uic",
+      "checkpoint_every",
       "sweeps"
     ],
     "children": {

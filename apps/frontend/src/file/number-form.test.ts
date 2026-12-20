@@ -306,7 +306,7 @@ function everySitePathDocument(): ModelDocument {
     code_build: { defines: [{ name: "STEPS", literal: 16 }] },
     simulation: {
       analyses: [
-        { type: "TRAN", t_start: 0, t_end: 1e-3, t_step: 1e-6 },
+        { type: "TRAN", t_start: 0, t_end: 1e-3, t_step: 1e-6, checkpoint_every: 1e-4 },
         { type: "AC", f_start: 1, f_end: 1e6, n_points: 100 },
         { type: "DC", start: 0, stop: 5, step: 0.1 },
         {

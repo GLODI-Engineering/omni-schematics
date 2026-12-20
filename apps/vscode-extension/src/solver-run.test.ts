@@ -223,3 +223,73 @@ describe("describeOutcome", () => {
     expect(describeOutcome({ kind: "could-not-start", reason: "ENOENT" })).toContain("ENOENT");
   });
 });
+
+describe("transientArgs and the checkpoint flags (#498)", () => {
+  it("sends the path and the interval together, after the window and before the output", () => {
+    // Order matters only for reading the line in the Output panel, which is the whole reason this
+    // function exists; what matters to the engine is that both are there. `--checkpoint-every`
+    // without `--checkpoint-out` is a usage error, so the pair is sent or neither is.
+    expect(
+      transientArgs({
+        ...request,
+        checkpointPath: "/tmp/run.gsim_checkpoint",
+        checkpointEvery: 1e-3,
+      }),
+    ).toEqual([
+      "/tmp/deck.cir",
+      "--mode",
+      "transient",
+      "--tfinal",
+      "0.02",
+      "--dt",
+      "5e-9",
+      "--checkpoint-out",
+      "/tmp/run.gsim_checkpoint",
+      "--checkpoint-every",
+      "0.001",
+      "--format",
+      "samples",
+      "--out",
+      "/tmp/run.gsim_samples",
+    ]);
+  });
+
+  it("sends neither when only one of them is given", () => {
+    // A path with no interval writes one checkpoint at the end, which is not what a run asking to
+    // be resumable wants; an interval with no path is a usage error. Both halves are the caller's
+    // mistake, and the right answer to it is the run it would have had without either.
+    const withoutInterval = transientArgs({ ...request, checkpointPath: "/tmp/c" });
+    const withoutPath = transientArgs({ ...request, checkpointEvery: 1e-3 });
+    expect(withoutInterval).not.toContain("--checkpoint-out");
+    expect(withoutInterval).not.toContain("--checkpoint-every");
+    expect(withoutPath).not.toContain("--checkpoint-out");
+    expect(withoutPath).not.toContain("--checkpoint-every");
+  });
+
+  it("asks to resume from a named checkpoint", () => {
+    const args = transientArgs({ ...request, resumeFrom: "/tmp/run.gsim_checkpoint" });
+    expect(args).toContain("--resume");
+    expect(args[args.indexOf("--resume") + 1]).toBe("/tmp/run.gsim_checkpoint");
+  });
+
+  it("sends none of the three to an operating point", () => {
+    // The engine refuses all three under `--mode dc` with a usage error rather than ignoring
+    // them, because a checkpoint is the state of a stepping run and `dc` solves one point. So a
+    // flag here would turn a run into a failure to start.
+    const args = transientArgs({
+      ...operatingPoint,
+      checkpointPath: "/tmp/c",
+      checkpointEvery: 1e-3,
+      resumeFrom: "/tmp/c",
+    });
+    expect(args).toEqual([
+      "/tmp/deck.cir",
+      "--mode",
+      "dc",
+      "--format",
+      "samples",
+      "--out",
+      "/tmp/op.gsim_samples",
+    ]);
+  });
+});

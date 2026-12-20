@@ -4,7 +4,12 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { deserialize } from "../file/deserializer";
-import { SAMPLES_PER_PERIOD, shortestDeclaredPeriod, stepForDocument } from "./analysis-defaults";
+import {
+  SAMPLES_PER_PERIOD,
+  shortestDeclaredPeriod,
+  stepForDocument,
+  timingForAnalysis,
+} from "./analysis-defaults";
 
 const EXAMPLES = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -106,4 +111,42 @@ describe("every example resolves its own fastest dynamics", () => {
       ).toBeGreaterThanOrEqual(20);
     });
   }
+});
+
+describe("checkpoint_every (#498)", () => {
+  it("carries a positive interval through", () => {
+    const timing = timingForAnalysis({
+      id: "tran1",
+      t_end: 0.02,
+      t_step: 5e-9,
+      checkpoint_every: 1e-3,
+    });
+    expect(timing).toEqual({ ok: true, tEnd: 0.02, tStep: 5e-9, checkpointEvery: 1e-3 });
+  });
+
+  it("is absent, and not a refusal, when the analysis does not declare one", () => {
+    const timing = timingForAnalysis({ id: "tran1", t_end: 0.02, t_step: 5e-9 });
+    expect(timing).toEqual({ ok: true, tEnd: 0.02, tStep: 5e-9 });
+  });
+
+  it("refuses a run whose interval it cannot read, rather than running without checkpoints", () => {
+    // The one outcome that must not happen is dropping it quietly. A sheet asks for checkpoints
+    // precisely because the run is long, and the way a user would discover the request was
+    // ignored is by losing a multi-hour run -- #244's argument, one field along.
+    for (const every of ["{T_sim}", null, 0, -1, Number.NaN]) {
+      const timing = timingForAnalysis({
+        id: "tran1",
+        t_end: 0.02,
+        t_step: 5e-9,
+        checkpoint_every: every,
+      });
+      expect(timing.ok, `checkpoint_every = ${JSON.stringify(every)} should be refused`).toBe(
+        false,
+      );
+      if (!timing.ok) {
+        expect(timing.reason).toContain("checkpoint_every");
+        expect(timing.reason).toContain("tran1");
+      }
+    }
+  });
 });

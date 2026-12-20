@@ -74,6 +74,16 @@ export const NETLIST_FILE = "netlist.cir";
 export const SAMPLES_FILE = "run.gsim_samples";
 export const EVENTS_FILE = "events.jsonl";
 export const RESULT_FILE = "result.gsim_sim_result";
+/**
+ * The run's checkpoint, in the run's own directory (#498).
+ *
+ * Beside the samples rather than beside the sheet: a checkpoint belongs to one run of one deck --
+ * the engine stamps it with a hash of the deck and refuses to load it into a different one -- so
+ * the directory that already holds that run's netlist, samples and events is where it belongs.
+ * It is also what makes a resume findable: the run directory is derived from the sheet, so the
+ * checkpoint of the last run is where the next resume looks.
+ */
+export const CHECKPOINT_FILE = "run.gsim_checkpoint";
 
 /**
  * Events sent to the webview per run.
@@ -423,10 +433,30 @@ export async function runSimulation(
     };
   }
 
+  // `resume` is a flag on the request and a path here: the webview asks to continue, the host
+  // knows where the checkpoint is (#498). Refused before the directory is touched when there is
+  // nothing to continue from -- a run that silently started from zero instead would look like a
+  // resume that worked and would quietly throw away the hours the checkpoint stood for.
+  let resumeFrom: string | undefined;
+  if (request.resume) {
+    const existing = path.join(runDirectory, CHECKPOINT_FILE);
+    if (!fs.existsSync(existing)) {
+      const summary = "There is no checkpoint to resume from";
+      const detail =
+        `Nothing at ${existing}. A run writes one only when its analysis declares ` +
+        "`checkpoint_every`, so declare it and run once; that run's checkpoint is what a " +
+        "resume continues from.";
+      onOutput([line("error", summary, "editor"), line("error", detail, "editor")]);
+      return { ok: false, kind: "could-not-start", summary, detail };
+    }
+    resumeFrom = existing;
+  }
+
   const netlistPath = path.join(runDirectory, NETLIST_FILE);
   const samplesPath = path.join(runDirectory, SAMPLES_FILE);
   const eventsPath = path.join(runDirectory, EVENTS_FILE);
   const manifestPath = path.join(runDirectory, RESULT_FILE);
+  const checkpointPath = path.join(runDirectory, CHECKPOINT_FILE);
 
   try {
     fs.mkdirSync(runDirectory, { recursive: true });
@@ -655,6 +685,12 @@ export async function runSimulation(
     mode: request.mode,
     tEnd: request.tEnd,
     tStep: request.tStep,
+    // The pair, or neither (#498). A sheet that asks for checkpoints gets the path too; a sheet
+    // that does not is run exactly as it was before this existed, with no file written.
+    ...(request.checkpointEvery === undefined
+      ? {}
+      : { checkpointPath, checkpointEvery: request.checkpointEvery }),
+    ...(resumeFrom === undefined ? {} : { resumeFrom }),
     timeoutMs: deps.timeoutMs,
     progress:
       deps.onProgress !== undefined &&
@@ -796,6 +832,9 @@ export async function runSimulation(
     source: request.source,
     samplesPath,
     manifestPath,
+    // What the samples in this result actually are: a resumed run's first state was computed by
+    // an earlier run, and the reader is told which file it came out of (#498).
+    ...(resumeFrom === undefined ? {} : { resumedFrom: { checkpoint: resumeFrom } }),
     // `s` and `time` are not a guess: a transient run's sweep is simulated
     // seconds, which is the mode this process asked for. The signals' units
     // are whatever the container says, which is "" — a netlist carries none,

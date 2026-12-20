@@ -463,11 +463,11 @@ async function runOnHost(request: RunRequest): Promise<void> {
  * build plan and then sent the solver a request without it (#361). Two ways of starting the
  * same analysis simulated two different circuits; one way cannot.
  */
-export async function triggerRun(analysisId?: string): Promise<void> {
+export async function triggerRun(analysisId?: string, options?: RunOptions): Promise<void> {
   // The marks describe a run that is now over (#256). Cleared here rather than when the next
   // result arrives, so the canvas does not keep claiming a fault while the fix is being run.
   useFaultStore.getState().clearFaults();
-  const request = await runRequestFor(analysisId);
+  const request = await runRequestFor(analysisId, options);
   if (request !== null) {
     await runOnHost(request);
   }
@@ -480,7 +480,22 @@ export async function triggerRun(analysisId?: string): Promise<void> {
  * Everything the host is told comes from here: the netlist, the window, the code blocks and
  * their build plan (#235, #261), the provenance map (#70).
  */
-async function runRequestFor(analysisId?: string): Promise<RunRequest | null> {
+/** What a caller can ask of a run beyond which analysis it is. */
+export interface RunOptions {
+  /**
+   * Continue from the checkpoint this sheet's last run left behind, instead of starting the
+   * timestep loop at the beginning (#498).
+   *
+   * The host owns the path and refuses the run when there is nothing there, so this stays a
+   * request rather than a claim that a checkpoint exists.
+   */
+  resume?: boolean;
+}
+
+async function runRequestFor(
+  analysisId?: string,
+  options?: RunOptions,
+): Promise<RunRequest | null> {
   const importedNetlist = useIpcStore.getState().importedNetlist;
 
   // Checked before anything is started: there is no point spawning a solver to
@@ -511,6 +526,9 @@ async function runRequestFor(analysisId?: string): Promise<RunRequest | null> {
   // The window to run over: the imported deck's own `.tran` card, or the sheet's declared
   // analysis. Never the sim-settings store's, which nothing in the UI writes (#394).
   let window: { tEnd: number; tStep: number } | null = null;
+  // How often the sheet wants its state saved, when it says (#498). Only a declared analysis
+  // carries one: an imported `.cir` has no document to declare it in.
+  let checkpointEvery: number | undefined;
 
   // Compiled before the solver is touched, and this ordering is the point of
   // #158. The compiler is in the editor now, so a document that cannot
@@ -585,6 +603,7 @@ async function runRequestFor(analysisId?: string): Promise<RunRequest | null> {
     }
     analysis = declared.type;
     window = { tEnd: declared.tEnd, tStep: declared.tStep };
+    checkpointEvery = declared.checkpointEvery;
   }
 
   const route = routeAnalysis(analysis);
@@ -607,6 +626,13 @@ async function runRequestFor(analysisId?: string): Promise<RunRequest | null> {
     ...(route.mode === "transient" && window !== null
       ? { tEnd: window.tEnd, tStep: window.tStep }
       : {}),
+    // Only with a transient window, for the engine's own reason: it refuses a checkpoint under
+    // `--mode dc` rather than ignoring it, because a checkpoint is the state of a stepping run
+    // (#498). A sheet that declares one and is then run as an operating point is run without it.
+    ...(route.mode === "transient" && checkpointEvery !== undefined ? { checkpointEvery } : {}),
+    // Asked for, not asserted: the host finds the file and says so when there is none (#498).
+    // Transient only, for the same reason the interval is.
+    ...(route.mode === "transient" && options?.resume ? { resume: true } : {}),
     analysis: route.analysis,
     source: documentUri(),
     ...(codeBlocks.length > 0 ? { codeBlocks } : {}),
@@ -643,7 +669,9 @@ async function runRequestFor(analysisId?: string): Promise<RunRequest | null> {
  */
 function namedAnalysis(
   analysisId?: string,
-): { ok: true; type: string; tEnd: number; tStep: number } | { ok: false; reason: string } {
+):
+  | { ok: true; type: string; tEnd: number; tStep: number; checkpointEvery?: number }
+  | { ok: false; reason: string } {
   const simulation = useGraphStore.getState().document.model.simulation;
   const analyses = simulation?.analyses ?? [];
   const settings = useSimSettingsStore.getState().settings;
@@ -664,6 +692,9 @@ function namedAnalysis(
         type: String(analysis.type ?? "TRAN"),
         tEnd: timing.tEnd,
         tStep: timing.tStep,
+        ...(timing.checkpointEvery === undefined
+          ? {}
+          : { checkpointEvery: timing.checkpointEvery }),
       };
     }
   }

@@ -27,6 +27,7 @@
         "t_end",
         "t_step",
         "uic",
+        "checkpoint_every",
         "sweep",
         "n_points",
         "f_start",
@@ -91,6 +92,7 @@
         "t_end",
         "t_step",
         "uic",
+        "checkpoint_every",
         "sweeps"
       ],
       "children": {
