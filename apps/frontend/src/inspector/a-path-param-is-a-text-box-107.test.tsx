@@ -14,8 +14,8 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
  *
  * Rendered through `renderParamEditor`, which is what the Property Inspector and the
  * double-click dialog both call (#486). An earlier version of this test rendered
- * `BlockInspector`, which has a switch of its own and is imported by nothing but its tests --
- * so it asserted the behaviour of a component the application never mounts. Filed as #628.
+ * `BlockInspector`, a second switch the application never mounted; that component is gone
+ * (#628) and `renderParamEditor` is now the only one.
  */
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
