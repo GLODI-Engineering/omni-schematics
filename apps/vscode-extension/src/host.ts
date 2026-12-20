@@ -33,6 +33,7 @@ import * as vscode from "vscode";
 // A local module, not `@gensim/webview-protocol`: a value import from the package would compile
 // to a `require` the `.vsix` does not ship. See `./diagnostic` and `./protocol`.
 import { type Diagnostic, diagnosticBlocks, readDiagnostic } from "./diagnostic";
+import { openDialogAsk, pickedPath } from "./pick-capture";
 import {
   type HostBoundMessage,
   type OpenBlockSourceResult,
@@ -677,6 +678,44 @@ export class GsimHost implements vscode.Disposable {
   }
 
   /**
+   * Ask the user for a file, for a parameter the catalogue types `path` (#107).
+   *
+   * Unconfined, and that is the point: the dialog *is* the permission. Nothing
+   * here resolves a path a document handed it, the way `readSource` must --
+   * the path travels the other way, from a person who chose it to a document
+   * that did not previously name it. A user who keeps captures on another
+   * volume is not doing anything this editor should refuse, and a confinement
+   * check here would refuse it while the text box beside the button accepted
+   * the same path typed by hand.
+   *
+   * The decisions are in `pick-capture.ts`, which is testable; what is left
+   * here is the call VS Code has to make.
+   */
+  private async pickFile(requestId: string, label: string, relativeTo?: string): Promise<void> {
+    const reply = (picked: string | null) =>
+      this.broadcast({ type: "gsim/filePicked", requestId, path: picked });
+
+    const ask = openDialogAsk(label, folderOf(relativeTo)?.fsPath);
+    try {
+      const chosen = await vscode.window.showOpenDialog({
+        canSelectMany: ask.canSelectMany,
+        canSelectFolders: ask.canSelectFolders,
+        canSelectFiles: ask.canSelectFiles,
+        openLabel: ask.openLabel,
+        title: ask.title,
+        ...(ask.defaultUri !== undefined ? { defaultUri: vscode.Uri.file(ask.defaultUri) } : {}),
+      });
+      reply(pickedPath(chosen));
+    } catch (error) {
+      // A dialog that will not open is not a reason to leave the webview
+      // waiting on a reply that never comes: the button would stay busy until
+      // its timeout with nothing said.
+      this.log.appendLine(`[pick] the file dialog failed: ${String(error)}`);
+      reply(null);
+    }
+  }
+
+  /**
    * Keep the newest `omniSchematics.keepRuns` runs, and say what went.
    *
    * Never throws: a workspace whose `.gsim/runs/` cannot be read, or a directory that will not
@@ -1184,6 +1223,10 @@ export class GsimHost implements vscode.Disposable {
 
       case "gsim/readSamples":
         this.readSamples(message.requestId, message.request);
+        return true;
+
+      case "gsim/pickFile":
+        void this.pickFile(message.requestId, message.label, message.relativeTo);
         return true;
 
       // --- in-app File buttons -> the workbench's own commands -----------

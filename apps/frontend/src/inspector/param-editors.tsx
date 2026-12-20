@@ -8,6 +8,7 @@
  * enum took free text (#486). Both views now ask this one function, so a
  * parameter type gets its editor in one place.
  */
+import { isVsCodeHost, requestFilePick } from "../ipc/vscode-host";
 import type { BlockMetadata, ParamValue } from "../model/types";
 import { useGraphStore } from "../store";
 import { BranchPicker } from "./BranchPicker";
@@ -15,6 +16,7 @@ import { ParamExpressionInput } from "./ParamExpressionInput";
 import { Dropdown } from "./editors/Dropdown";
 import { ListInput } from "./editors/ListInput";
 import { MatrixInput } from "./editors/MatrixInput";
+import { PathInput } from "./editors/PathInput";
 import { StringInput } from "./editors/StringInput";
 import { VectorInput } from "./editors/VectorInput";
 
@@ -135,6 +137,21 @@ export function renderParamEditor(
           <VectorInput
             label={param.label}
             value={Array.isArray(value) ? (value as number[]) : undefined}
+            onCommit={(next) => commitParam(blockIds, param.name, next)}
+          />
+        </div>
+      );
+    // A file, so it can be chosen rather than spelled out (#107). The text box
+    // is still the editor -- `PathInput` says why -- and the button appears only
+    // where a host can open a dialog, which is why `browse` is a prop and not a
+    // thing the editor reaches for itself.
+    case "path":
+      return (
+        <div key={key} data-param-name={param.name}>
+          <PathInput
+            label={param.label}
+            value={typeof value === "string" ? value : undefined}
+            browse={isVsCodeHost() ? () => requestFilePick(param.label) : null}
             onCommit={(next) => commitParam(blockIds, param.name, next)}
           />
         </div>

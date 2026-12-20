@@ -119,6 +119,48 @@ export function requestSource(path: string, timeoutMs = 5_000): Promise<string |
 }
 
 /**
+ * Ask the extension host for a file, for a parameter the catalogue types `path` (#107).
+ *
+ * Resolves to the absolute path the user chose, or `null`: cancelled, timed
+ * out, or running where there is no host to ask -- the browser harness and
+ * vitest, which have no filesystem. The caller treats all of those the same
+ * way, by leaving the field as it is. That is why the Browse... button is only
+ * offered when a host is there to answer: a button that can only ever do
+ * nothing is worse than no button.
+ *
+ * The timeout is generous because a person is choosing a file, and people
+ * browse. Shorter than `requestOpenBlockSource`'s is not available to us --
+ * this dialog has no default answer and no second chance; if the reply arrives
+ * after the promise resolved it is dropped, and the field keeps what it had.
+ */
+export function requestFilePick(label: string, timeoutMs = 120_000): Promise<string | null> {
+  const init = getWebviewInit();
+  if (init === null) return Promise.resolve(null);
+
+  const requestId = `pick-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return new Promise((resolve) => {
+    const done = (value: string | null) => {
+      clearTimeout(timer);
+      stop();
+      resolve(value);
+    };
+    const timer = setTimeout(() => done(null), timeoutMs);
+    const stop = onHostMessage((message) => {
+      if (message.type !== "gsim/filePicked" || message.requestId !== requestId) return;
+      done(typeof message.path === "string" && message.path !== "" ? message.path : null);
+    });
+    postToHost({
+      type: "gsim/pickFile",
+      requestId,
+      label,
+      // Where the dialog opens: beside the sheet, which is where a capture
+      // usually sits. The same reason `readSource` sends it.
+      ...(init.documentUri ? { relativeTo: init.documentUri } : {}),
+    });
+  });
+}
+
+/**
  * Ask the extension host to open a scripted block's source in a text editor.
  *
  * The webview says which paths it would accept and what an empty file should

@@ -37,6 +37,17 @@ schematic and checks the canvas actually gained a block that rendered, with no c
 error. It is the broad net: one catalogue entry whose symbol throws, or whose insert
 silently does nothing, fails the run and names itself.
 
+**`path-param.mjs`** is #107: a parameter the catalogue types `path` is a text box with a
+**Browse...** button, and the button has to work through the extension host, since a webview
+cannot open a dialog of any kind. It drives the whole chain — click, host call, chosen file,
+reply, document — and also checks the two things #107 says must stay true: the text box still
+accepts a path typed by hand, and the field says that a relative one is resolved from the
+directory the **simulation** runs in rather than the sheet's. It sets `files.simpleDialog.enable`
+so VS Code draws its own picker in the window: a container has no native file chooser, and VS
+Code's own Ctrl+O produces nothing there either — measured with the shipped command before the
+setting was added — so waiting for an operating-system window would report on the container
+rather than on the editor. The host call is the same one either way.
+
 **`capture-window.mjs`** is #108: a file source whose capture ends at 1.5 ms of a 3 ms run must
 be drawn as a measurement up to 1.5 ms and not after it, while the gain it drives, which was
 simulated, runs to 3 ms. It reads the chart's own series out of the Waveforms webview, so it

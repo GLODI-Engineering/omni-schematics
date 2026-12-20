@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "model": {
+    "id": "path-param",
+    "name": "path-param",
+    "grid": 10,
+    "params": [],
+    "blocks": [
+      {
+        "id": "CAP1",
+        "type": "source.file",
+        "paradigm": "signal-flow",
+        "domain": "signal",
+        "fidelity": "ideal",
+        "position": [
+          160,
+          180
+        ],
+        "rotation": 0,
+        "mirror": "none",
+        "params": {
+          "path": "captures/run-3.csv",
+          "output_names": [
+            "y"
+          ]
+        },
+        "ic": {}
+      }
+    ],
+    "wires": [],
+    "lines": [],
+    "nets": [],
+    "simulation": {
+      "default_analysis": "tran",
+      "analyses": [
+        {
+          "id": "tran",
+          "type": "TRAN",
+          "t_start": 0,
+          "t_end": 0.003,
+          "t_step": 1e-05
+        }
+      ]
+    },
+    "metadata": {},
+    "subckt_defs": []
+  }
+}

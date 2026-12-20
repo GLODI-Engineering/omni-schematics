@@ -306,6 +306,27 @@ export type HostBoundMessage =
    * as a list. An empty `ranges` asks only for the file's size, which is the
    * first thing a reader needs and the one number it cannot derive.
    */
+  /**
+   * Ask the user for a file, for a parameter the catalogue types `path` (#107).
+   *
+   * The webview cannot open a native dialog, so it asks the host to run
+   * `showOpenDialog` and hand back what was chosen. Only the host knows the
+   * window; only the user picks the file. Nothing is read here -- the answer
+   * is a path, which then goes into the document like a typed one.
+   *
+   * The reply carries an **absolute** path. A relative one would be resolved
+   * by the solver against the directory the simulation runs in, which is not
+   * the directory the dialog was opened in and not the sheet's either, so the
+   * picked file and the file the run reads could differ. Absolute sidesteps
+   * that; a hand-typed relative path still means what it always meant, since
+   * the text box is unchanged.
+   *
+   * `label` is the parameter's label, so the dialog can say which field is
+   * being filled when several are on screen. `relativeTo` is the schematic,
+   * which is where the dialog opens -- a capture usually sits beside the sheet
+   * that reads it.
+   */
+  | { type: "gsim/pickFile"; requestId: string; label: string; relativeTo?: string }
   | { type: "gsim/readSamples"; requestId: string; request: SamplesReadRequest }
   /** Open the waveform panel. */
   | { type: "gsim/showWaveforms" }
@@ -920,6 +941,16 @@ export type WebviewBoundMessage =
    * from a double-click the editor did not notice, and the user repeats it.
    */
   | { type: "gsim/blockSourceOpened"; requestId: string; result: OpenBlockSourceResult }
+  /**
+   * Answer to `gsim/pickFile`, which always arrives (#107).
+   *
+   * `path` is `null` when the user cancelled, and the field keeps whatever it
+   * held -- a cancelled dialog must not clear a path somebody typed. It is
+   * also `null` when there was no window to open a dialog in, for the reason
+   * `gsim/blockSourceOpened` gives: a button that produces nothing at all is
+   * indistinguishable from one the editor did not notice.
+   */
+  | { type: "gsim/filePicked"; requestId: string; path: string | null }
   /**
    * Answer to a `gsim/readSamples` (#157), which always arrives.
    *
