@@ -235,6 +235,16 @@ describe("what a run found", () => {
       limit: 10,
       unit: "A",
       detail: "D1,L1",
+      // #357: the edge, the step and the step's own boundary all travel. They
+      // were parsed out of `events.jsonl` and dropped here, so a viewer had an
+      // interpolated time and no way to know whether it bounded anything, nor
+      // where a seek should go. `step_time` is not `time`: the first is the
+      // solver's boundary, the second is the crossing, and the contract says a
+      // marker goes at one and a seek at the other.
+      kind: "enter",
+      step: 42,
+      stepTime: 1.6e-6,
+      duration: null,
     });
   });
 

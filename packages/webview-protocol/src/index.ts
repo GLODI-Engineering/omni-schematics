@@ -133,7 +133,16 @@ export type HostBoundMessage =
   | { type: "gsim/dragEnd" }
   /** Click-to-insert from the library sidebar into the active schematic editor. */
   | { type: "gsim/insertBlock"; blockName: string }
-  /** A simulation finished; carries the sim id the waveform panel should attach to. */
+  /**
+   * A simulation finished; carries the sim id the waveform panel should attach to.
+   *
+   * `events` rides with it (#357) so the viewer can mark what the run found. It
+   * travels rather than being read again because **the webview reads no event
+   * stream**: the host parsed `events.jsonl` once, into the records the
+   * schematic's Problems tab is already listing, and a second reader of the
+   * same file is a second chance to disagree with it. The viewer is a separate
+   * webview in VS Code, so the findings have to be handed to it by someone.
+   */
   | { type: "gsim/simulationFinished"; simId: string }
   /**
    * Run this netlist (#159). The webview compiled it; the host runs the solver.
@@ -699,12 +708,40 @@ export interface RunEventSummary {
   rule: string;
   target: string;
   severity: string;
-  /** Interpolated crossing time, in seconds. */
+  /** Interpolated crossing time, in seconds. Where a **marker** goes. */
   time: number;
   value: number;
   limit: number;
   unit: string;
   detail: string;
+  /**
+   * `"enter" | "leave" | "instant"`, as the engine spelled it (#357).
+   *
+   * An `enter` and the `leave` that follows it are two edges of one violation,
+   * and a viewer that draws them as two unrelated marks has turned a duration
+   * into a pair of instants. Absent on a record that predates this field, or
+   * from an engine that writes none, in which case a reader has a mark and no
+   * claim about what it bounds.
+   */
+  kind?: string;
+  /**
+   * The solver step the event was noticed in. Where a **seek** goes (#357).
+   *
+   * Not derivable from `time`: `time` is interpolated to the crossing, and the
+   * step boundary is elsewhere. Both travel so a viewer never re-derives
+   * either, which is the output contract's own instruction.
+   */
+  step?: number;
+  /** That step's own boundary time, before interpolation. */
+  stepTime?: number;
+  /**
+   * On a `leave`: how long the condition held, in seconds.
+   *
+   * `null` is "the interval is not over", which is information -- an `enter`
+   * with no `leave` is a violation the run ended inside of, and its band is
+   * drawn to the end of the run rather than not drawn.
+   */
+  duration?: number | null;
 }
 
 /**
@@ -879,7 +916,6 @@ export type WebviewBoundMessage =
    * `chord` is the schematic keymap's own spelling, e.g. `Ctrl+Shift+R`.
    */
   | { type: "gsim/forwardedChord"; chord: string }
-  /** Waveform panel should show the results of this sim id. */
   | { type: "gsim/showSimulation"; simId: string }
   /** #502: a probe's request, forwarded to the viewer. */
   | { type: "gsim/plotSignals"; request: PlotSignalsRequest }

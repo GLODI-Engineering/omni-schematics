@@ -4,6 +4,7 @@ import "uplot/dist/uPlot.min.css";
 
 import { requestContainerWindow } from "../results/container-plot";
 import { reportRunLine } from "../shell/run-output";
+import { useIpcStore } from "../store/ipc";
 import { useToastStore } from "../store/toast";
 import { useWaveformStore } from "../store/waveform";
 import { AxesLegend } from "./AxesLegend";
@@ -29,6 +30,13 @@ import { buildBodeAnnotations } from "./bode-annotations";
 import type { AnnotationSpec, BodeMargins, MarginBadgeSpec } from "./bode-annotations";
 import { copyText } from "./copy-text";
 import { decimatorLoaded, initDecimator } from "./decimator";
+import {
+  type EventDrawing,
+  type EventOverlay,
+  eventDrawings,
+  eventOverlays,
+  sameOverlays,
+} from "./event-marks";
 import { withHistory } from "./history";
 import { home } from "./plot-actions";
 import { type PointReading, formatReading, pickNearestTrace } from "./point-reading";
@@ -204,6 +212,41 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
   // `setScale` hook below) and whenever the cursor values themselves change
   // (the dedicated effect further down) — px position depends on both.
   const [cursorLines, setCursorLines] = useState<AnnotationSpec[]>([]);
+  // #357: what the run found, placed on this axes' own x scale. Recomputed
+  // wherever the cursor lines are, and for the same reason: a pixel position
+  // is only true of the scale it was computed against.
+  const [eventOverlayList, setEventOverlayList] = useState<EventOverlay[]>([]);
+  // The run's findings, paired into marks and bands. Read from the store the
+  // run wrote them to; this component computes no findings of its own.
+  const runEvents = useIpcStore((state) => state.runEvents);
+  const runEnd = useIpcStore((state) => state.lastManifest?.t_end);
+  /**
+   * Only a time axes draws them: an xy or Bode plot's x is a voltage or a
+   * frequency, and a mark placed there would sit at whatever number happens to
+   * equal the instant -- a coincidence drawn as a finding.
+   */
+  const eventDrawingList = useMemo<EventDrawing[]>(
+    () =>
+      axesEntry?.mode === "time"
+        ? eventDrawings(runEvents, runEnd !== undefined ? { runEnd } : {})
+        : [],
+    [runEvents, runEnd, axesEntry?.mode],
+  );
+  const eventDrawingsRef = useRef(eventDrawingList);
+  eventDrawingsRef.current = eventDrawingList;
+
+  /**
+   * Place the findings against the chart's current x scale.
+   *
+   * Called wherever the cursor lines are rebuilt, because a pixel position is
+   * only true of the scale it was computed against. The setter compares before
+   * it replaces: this returns a fresh array every call, and an unconditional
+   * `setState` with one is the render loop the cursor effect below documents.
+   */
+  const refreshEventOverlays = useCallback((u: uPlot) => {
+    const next = eventOverlays(eventDrawingsRef.current, (value) => overlayPx(u, value, "x", "x"));
+    setEventOverlayList((previous) => (sameOverlays(previous, next) ? previous : next));
+  }, []);
   // The window the chart is currently showing, and the timer that will
   // re-decimate for it once the view stops moving.
   const viewRef = useRef<[number, number] | null>(null);
@@ -367,6 +410,7 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
     scheduleRefine();
     const firstYKey = spinesRef.current[0]?.scaleKey ?? "y";
     setCursorLines(_buildCursorLines(axesEntryRef.current, u, firstYKey));
+    refreshEventOverlays(u);
     if (bodeMargins && isBodeAxes(latestRef.current.refs, latestRef.current.signalCache)) {
       const result = buildBodeAnnotations(bodeMargins, u, magSpineKey);
       setAnnotationLines(result.lines);
@@ -537,6 +581,7 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
             // FE-165: cursor line pixel positions depend on the current
             // scale, so they need recomputing on every zoom/pan too.
             setCursorLines(_buildCursorLines(axesEntryRef.current, u, firstYKey));
+            refreshEventOverlays(u);
 
             // And re-decimate for the new window, once it stops moving.
             viewRef.current = [xMin, xMax];
@@ -551,6 +596,7 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
               setMarginBadge(result.badge);
             }
             setCursorLines(_buildCursorLines(axesEntryRef.current, u, spines[0]?.scaleKey ?? "y"));
+            refreshEventOverlays(u);
 
             // Click a trace to read the sample under the pointer.
             //
@@ -783,6 +829,16 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
     if (!u) return;
     setCursorLines(_buildCursorLines(axesEntry, u, spinesRef.current[0]?.scaleKey ?? "y"));
   }, [axesEntry?.cursorA, axesEntry?.cursorB, axesEntry?.cursorAH, axesEntry?.cursorBH, axesEntry]);
+
+  // #357: and when the findings themselves change -- a new run, or the first
+  // one. `refreshEventOverlays` compares before it sets, so this effect cannot
+  // become the loop its neighbour above describes even though
+  // `eventDrawingList` is a fresh array whenever the store's own array is.
+  useEffect(() => {
+    const u = uplotRef.current;
+    if (!u) return;
+    refreshEventOverlays(u);
+  }, [eventDrawingList, refreshEventOverlays]);
 
   if (!axesEntry) return null;
 
@@ -1061,6 +1117,33 @@ export function Axes({ axesId, width, height, onZoomChange, bodeMargins }: AxesP
                 className="axes-overlay-line axes-overlay-line--h axes-overlay-line--bode"
                 aria-label={line.label}
                 style={{ top: line.px }}
+              />
+            ),
+          )}
+          {/* #357: what the run found. Bands first, so a mark inside one is
+              drawn over its shading rather than under it. `aria-label` carries
+              the whole sentence: the mark is a few pixels wide and a reader
+              who cannot see it still has the finding. */}
+          {eventOverlayList.map((overlay) =>
+            overlay.kind === "band" ? (
+              <div
+                key={`event-band-${overlay.id}`}
+                className={`axes-event-band axes-event-band--${overlay.severity}${
+                  overlay.open ? " axes-event-band--open" : ""
+                }`}
+                role="img"
+                aria-label={overlay.label}
+                title={overlay.label}
+                style={{ left: overlay.left, width: overlay.width }}
+              />
+            ) : (
+              <div
+                key={`event-mark-${overlay.id}`}
+                className={`axes-event-mark axes-event-mark--${overlay.severity}`}
+                role="img"
+                aria-label={overlay.label}
+                title={overlay.label}
+                style={{ left: overlay.left }}
               />
             ),
           )}
