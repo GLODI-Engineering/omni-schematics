@@ -252,6 +252,42 @@ await step("a band says what it is, for a reader who cannot see it", async () =>
   return label.slice(0, 90);
 });
 
+await step("the viewer lists the findings beside the plot", async () => {
+  // #630: inside VS Code this list is the only way from a finding to its
+  // instant -- VS Code's Problems panel takes no control from an extension.
+  const rows = await viewer.evaluate(() =>
+    [...document.querySelectorAll(".run-findings__row")].map((row) => ({
+      label: row.getAttribute("aria-label") ?? "",
+    })),
+  );
+  if (rows.length === 0) throw new Error("the strip lists nothing");
+  if (!rows.some((row) => /i_max/.test(row.label))) {
+    throw new Error(`no row names the rule: ${JSON.stringify(rows.map((r) => r.label))}`);
+  }
+  return `${rows.length} row(s)`;
+});
+
+await step("clicking a row puts the cursor on that instant", async () => {
+  const before = await viewer.evaluate(
+    () => document.querySelectorAll(".axes-cursor, [class*='cursor-a']").length,
+  );
+  await viewer.locator(".run-findings__row").first().click();
+  await win.waitForTimeout(1200);
+  await shot("05-seeked");
+  // The cursor the measurement bar reads, landed on the band's start.
+  const after = await viewer.evaluate(() => {
+    const readout = document.querySelector(".axes-measure, .axes-measure-bar");
+    return {
+      cursors: document.querySelectorAll(".axes-cursor, [class*='cursor-a']").length,
+      text: (readout?.textContent ?? "").slice(0, 120),
+    };
+  });
+  if (after.cursors <= before) {
+    throw new Error(`cursors ${before} -> ${after.cursors}: the click placed none`);
+  }
+  return `cursors ${before} -> ${after.cursors}${after.text ? ` | ${after.text}` : ""}`;
+});
+
 writeFileSync(join(OUT, "report.json"), `${JSON.stringify({ steps }, null, 2)}\n`);
 await app.close();
 

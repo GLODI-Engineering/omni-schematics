@@ -4777,3 +4777,60 @@ textarea:focus-visible {
 .axes-event-band--info {
   background: rgba(3, 105, 161, 0.1);
 }
+
+/* The run's findings beside the plot (#630). One row per drawing on the axis,
+ * and the colour down its left edge is the mark's own, so a row and the band
+ * it points at are recognisably the same finding. */
+.run-findings {
+  padding: 4px 8px;
+}
+.run-findings__title {
+  margin: 2px 0 4px;
+  font-size: 0.85rem;
+}
+.run-findings__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.run-findings__row {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 2px 6px;
+  border: 0;
+  border-left: 3px solid var(--gsim-event-mark, #b45309);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: left;
+  cursor: pointer;
+}
+.run-findings__row:hover,
+.run-findings__row:focus-visible {
+  background: var(--wave-row-hover, rgba(127, 127, 127, 0.12));
+}
+.run-findings__row--error {
+  border-left-color: #b91c1c;
+}
+.run-findings__row--info {
+  border-left-color: #0369a1;
+}
+.run-findings__rule {
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.run-findings__target {
+  opacity: 0.8;
+  flex-shrink: 0;
+}
+/* The whole sentence, cut at the width rather than wrapped: the title and the
+ * accessible name carry it in full. */
+.run-findings__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.75;
+}

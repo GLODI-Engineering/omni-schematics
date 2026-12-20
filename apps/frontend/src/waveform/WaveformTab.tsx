@@ -2,6 +2,7 @@ import { useIpcStore } from "../store/ipc";
 import { useWaveformStore } from "../store/waveform";
 import { DcOpTable } from "./DcOpTable";
 import { FigureManager } from "./FigureManager";
+import { RunFindingsStrip } from "./RunFindingsStrip";
 import { RunMeasurementsTable } from "./RunMeasurementsTable";
 import { SignalBrowser } from "./SignalBrowser";
 
@@ -10,8 +11,10 @@ export function WaveformTab() {
   const dcOpTable = useIpcStore((s) => s.dcOpTable);
   const hasManifest = useIpcStore((s) => s.lastManifest !== null);
   const hasMeasurements = useIpcStore((s) => s.runMeasurements !== null);
+  // #630: a run with findings has something to show even if it plotted nothing.
+  const hasFindings = useIpcStore((s) => s.runEvents.length > 0);
 
-  const isEmpty = !hasFigures && !dcOpTable && !hasManifest && !hasMeasurements;
+  const isEmpty = !hasFigures && !dcOpTable && !hasManifest && !hasMeasurements && !hasFindings;
 
   if (isEmpty) {
     return (
@@ -57,6 +60,11 @@ export function WaveformTab() {
         {hasMeasurements && (
           <div style={{ flexShrink: 0, maxHeight: "180px", overflowY: "auto" }}>
             <RunMeasurementsTable />
+          </div>
+        )}
+        {hasFindings && (
+          <div style={{ flexShrink: 0, maxHeight: "140px", overflowY: "auto" }}>
+            <RunFindingsStrip />
           </div>
         )}
         <FigureManager />
