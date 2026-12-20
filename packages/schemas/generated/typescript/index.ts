@@ -435,7 +435,7 @@ export interface VariadicOutputs {
 export interface BlockParam {
   name: string;
   label: string;
-  type: "number" | "integer" | "vector" | "matrix" | "string" | "bool" | "enum" | "list";
+  type: "number" | "integer" | "vector" | "matrix" | "string" | "bool" | "enum" | "list" | "path";
   default?: unknown;
   min?: number;
   max?: number;
@@ -458,7 +458,7 @@ export interface FidelityPortDef {
 
 export interface FidelityParamDef {
   id: string;
-  type: "number" | "integer" | "vector" | "matrix" | "string" | "bool" | "enum" | "list";
+  type: "number" | "integer" | "vector" | "matrix" | "string" | "bool" | "enum" | "list" | "path";
   default?: unknown;
   unit?: string;
   doc?: string;

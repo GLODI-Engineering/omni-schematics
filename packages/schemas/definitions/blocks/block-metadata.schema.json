@@ -698,7 +698,17 @@
         },
         "type": {
           "type": "string",
-          "enum": ["number", "integer", "vector", "matrix", "string", "bool", "enum", "list"]
+          "enum": [
+            "number",
+            "integer",
+            "vector",
+            "matrix",
+            "string",
+            "bool",
+            "enum",
+            "list",
+            "path"
+          ]
         },
         "default": {},
         "unit": {
@@ -834,8 +844,18 @@
         },
         "type": {
           "type": "string",
-          "enum": ["number", "integer", "vector", "matrix", "string", "bool", "enum", "list"],
-          "description": "Param value type. The inspector renders one editor per type (NumberInput, VectorInput, Dropdown, etc. \u2014 see FE-26)."
+          "enum": [
+            "number",
+            "integer",
+            "vector",
+            "matrix",
+            "string",
+            "bool",
+            "enum",
+            "list",
+            "path"
+          ],
+          "description": "Param value type. The inspector renders one editor per type (NumberInput, VectorInput, Dropdown, etc. \u2014 see FE-26).\n\n`path` is a filesystem path, resolved from the directory the simulation runs in and not from the document's own directory (#107). Its value is a string, and a hand-typed one must keep working \u2014 a capture may sit on a server, or be written before the file exists \u2014 so a consumer that does not care may treat it as one. What the type adds is that an editor may offer to find the file instead of asking for it to be spelled out."
         },
         "default": {
           "description": "Default value used when a block is inserted. Must match `type`. Validation is done by the catalog loader, not the schema (cross-field type rules are awkward in pure JSON Schema)."
