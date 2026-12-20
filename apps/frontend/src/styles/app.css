@@ -4706,3 +4706,33 @@ textarea:focus-visible {
 .measurements-bar__comparison-what {
   opacity: 0.8;
 }
+
+/* A `path` parameter: text box with a Browse... button beside it (#107).
+ * The row is a grid rather than a flex line so the button keeps its width
+ * while the box takes what is left -- a long path must not squeeze the button
+ * down to an ellipsis, and a short one must not leave it floating. */
+.inspector-field--path .inspector-field__path {
+  display: grid;
+  gap: 6px;
+}
+.inspector-field--path {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  column-gap: 6px;
+}
+.inspector-field--path .inspector-field__hint {
+  grid-column: 1 / -1;
+}
+.inspector-field__browse {
+  border: 1px solid var(--vscode-input-border, #cbd5e1);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--vscode-button-secondaryBackground, #f1f5f9);
+  color: var(--vscode-button-secondaryForeground, inherit);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.inspector-field__browse:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
