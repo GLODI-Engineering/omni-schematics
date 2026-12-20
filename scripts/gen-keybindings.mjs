@@ -65,7 +65,9 @@ function readKeymap() {
 
 /** VS Code's defaults, read from the reference module so there is one copy of them. */
 function readVsCodeDefaults() {
-  const source = readFileSync(DEFAULTS, "utf8");
+  const whole = readFileSync(DEFAULTS, "utf8");
+  // The table itself, not the interface above it, whose fields are named the same.
+  const source = whole.slice(whole.indexOf("export const VSCODE_DEFAULTS"));
   const defaults = new Map();
   const re =
     /\{\s*chord:\s*"((?:[^"\\]|\\.)*)"\s*,\s*command:\s*"([^"]+)"\s*,\s*does:\s*"([^"]+)"\s*,\s*scope:\s*"(workbench|editor)"/g;
@@ -74,6 +76,19 @@ function readVsCodeDefaults() {
     defaults.set(normalise(literal), { chord: literal, command, does, scope });
   }
   if (defaults.size === 0) throw new Error(`parsed no defaults from ${DEFAULTS}`);
+  // Every entry, or none of this is trustworthy. The pattern above wants `chord`, `command`,
+  // `does` and `scope` adjacent, so a comment written *inside* an entry drops it silently --
+  // the table then looks right and the generator quietly contributes one chord fewer, which
+  // is a conflict handed back to VS Code with nothing said. Counting the entries turns that
+  // into a failure with the line in it.
+  const declared = (source.match(/\{\s*chord:/g) ?? []).length;
+  if (declared !== defaults.size) {
+    throw new Error(
+      `${DEFAULTS} declares ${declared} entries but ${defaults.size} parsed: an entry is not in ` +
+        "the shape this reads (`{ chord, command, does, scope }`, in that order, nothing " +
+        "between). Put any comment above the entry.",
+    );
+  }
   return defaults;
 }
 

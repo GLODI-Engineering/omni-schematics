@@ -94,8 +94,7 @@
       },
       {
         "command": "omniSchematics.forwardChord",
-        "title": "Forward a keyboard shortcut to the schematic",
-        "enablement": "false"
+        "title": "Forward a keyboard shortcut to the schematic"
       }
     ],
     "menus": {
@@ -132,6 +131,11 @@
         }
       ],
       "commandPalette": [
+        {
+          "//": "Kept out of the palette, where \"forward a chord\" is nothing a user would type. Hidden here rather than with `enablement` on the command itself: VS Code ANDs a command's enablement into the `when` of every keybinding that invokes it, so `\"enablement\": \"false\"` stored all 28 contributed chords as `when: false` and not one of them ever fired (#598).",
+          "command": "omniSchematics.forwardChord",
+          "when": "false"
+        },
         {
           "command": "omniSchematics.showWaveforms"
         },
@@ -317,6 +321,14 @@
         "when": "activeCustomEditorId == 'omniSchematics.schematic' && config.omniSchematics.overrideVsCodeKeybindings",
         "args": {
           "chord": "Ctrl+E"
+        }
+      },
+      {
+        "key": "ctrl+g",
+        "command": "omniSchematics.forwardChord",
+        "when": "activeCustomEditorId == 'omniSchematics.schematic' && config.omniSchematics.overrideVsCodeKeybindings",
+        "args": {
+          "chord": "Ctrl+G"
         }
       },
       {
