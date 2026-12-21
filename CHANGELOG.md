@@ -19,13 +19,14 @@ time window.
 
 ### Keyboard
 
-- **A contributed shortcut can actually fire** (#598). None of this extension's 28 keyboard
-  shortcuts had ever worked. They were listed in the Keyboard Shortcuts editor, documented, and
-  dead: one `"enablement": "false"`, written to keep a helper command out of the Command Palette,
-  became that command's precondition, and VS Code folds a precondition into the `when` of every
-  keybinding that invokes it — so all 28 were stored as `when: false`. Ctrl+G now groups a
-  selection instead of opening **Go to line**, and the other 27 behave as the documentation has
-  been saying.
+- **A contributed shortcut can actually fire** (#598). None of the 28 keyboard shortcuts this
+  extension contributed had ever worked, in any version that has shipped. They were listed in the
+  Keyboard Shortcuts editor, documented, and dead: one `"enablement": "false"`, written to keep a
+  helper command out of the Command Palette, became that command's precondition, and VS Code folds
+  a precondition into the `when` of every keybinding that invokes it — so all 28 were stored as
+  `when: false`. Ctrl+G now groups a selection instead of opening **Go to line**, and the other 27
+  behave as the documentation has been saying. There are 30 now: Ctrl+G and the Ctrl+A below are
+  this work's own.
 - **Ctrl+A selects every block on the sheet** (#632). It was listed as a chord VS Code would not
   give up, which was wrong — VS Code hands it over unconditionally. In a parameter field it
   selects that field's text, as it should. Six chords that VS Code really does keep (Ctrl+X, C, V,
