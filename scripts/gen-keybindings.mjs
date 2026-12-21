@@ -70,7 +70,7 @@ function readVsCodeDefaults() {
   const source = whole.slice(whole.indexOf("export const VSCODE_DEFAULTS"));
   const defaults = new Map();
   const re =
-    /\{\s*chord:\s*"((?:[^"\\]|\\.)*)"\s*,\s*command:\s*"([^"]+)"\s*,\s*does:\s*"([^"]+)"\s*,\s*scope:\s*"(workbench|editor)"/g;
+    /\{\s*chord:\s*"((?:[^"\\]|\\.)*)"\s*,\s*command:\s*"([^"]+)"\s*,\s*does:\s*"([^"]+)"\s*,\s*scope:\s*"(workbench|editor|webview)"/g;
   for (const [, chord, command, does, scope] of source.matchAll(re)) {
     const literal = chord.replace(/\\\\/g, "\\");
     defaults.set(normalise(literal), { chord: literal, command, does, scope });

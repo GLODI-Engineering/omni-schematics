@@ -292,6 +292,14 @@
         }
       },
       {
+        "key": "ctrl+a",
+        "command": "omniSchematics.forwardChord",
+        "when": "activeCustomEditorId == 'omniSchematics.schematic' && config.omniSchematics.overrideVsCodeKeybindings",
+        "args": {
+          "chord": "Ctrl+A"
+        }
+      },
+      {
         "key": "ctrl+alt+left",
         "command": "omniSchematics.forwardChord",
         "when": "activeCustomEditorId == 'omniSchematics.schematic' && config.omniSchematics.overrideVsCodeKeybindings",

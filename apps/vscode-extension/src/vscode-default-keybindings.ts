@@ -27,9 +27,19 @@ export interface VsCodeDefault {
    *
    * Only `workbench` conflicts are worth claiming, and claiming the others would do harm:
    * a contributed binding takes the keystroke from whatever has focus inside the webview, so
-   * claiming `Home` or `Ctrl+A` would break typing in a parameter field.
+   * claiming `Home` would break typing in a parameter field.
+   *
+   * `webview` is the third case, and the one this column got wrong (#632). VS Code binds
+   * `Ctrl+C`, `Ctrl+V`, `Ctrl+X`, `Ctrl+Z`, `Ctrl+Y` and `Ctrl+Shift+Z` with **no** `when`
+   * clause at all -- read out of its own default-keybindings dump, not inferred -- so calling
+   * them editor-scoped was false. They are harmless all the same, because the commands they
+   * reach are VS Code's webview clipboard and undo commands, which forward the action into the
+   * focused page. Claiming them would take copy and paste from the schematic's own text boxes
+   * and give nothing back. The audit in `tests/vscode-ui/keybinding-scope-audit.mjs` reads the
+   * dump and fails when an `editor` row is bound unconditionally, so a row can only be wrong
+   * here if someone writes `webview` where the evidence says otherwise.
    */
-  scope: "workbench" | "editor";
+  scope: "workbench" | "editor" | "webview";
 }
 
 export const VSCODE_DEFAULTS: readonly VsCodeDefault[] = [
@@ -64,16 +74,16 @@ export const VSCODE_DEFAULTS: readonly VsCodeDefault[] = [
     does: "Quick Open, go to file",
     scope: "workbench",
   },
-  { chord: "Ctrl+X", command: "editor.action.clipboardCutAction", does: "Cut", scope: "editor" },
-  { chord: "Ctrl+C", command: "editor.action.clipboardCopyAction", does: "Copy", scope: "editor" },
+  { chord: "Ctrl+X", command: "editor.action.clipboardCutAction", does: "Cut", scope: "webview" },
+  { chord: "Ctrl+C", command: "editor.action.clipboardCopyAction", does: "Copy", scope: "webview" },
   {
     chord: "Ctrl+V",
     command: "editor.action.clipboardPasteAction",
     does: "Paste",
-    scope: "editor",
+    scope: "webview",
   },
-  { chord: "Ctrl+Z", command: "undo", does: "Undo", scope: "editor" },
-  { chord: "Ctrl+Y", command: "redo", does: "Redo", scope: "editor" },
+  { chord: "Ctrl+Z", command: "undo", does: "Undo", scope: "webview" },
+  { chord: "Ctrl+Y", command: "redo", does: "Redo", scope: "webview" },
   { chord: "Ctrl+F", command: "actions.find", does: "Find", scope: "editor" },
   {
     chord: "Ctrl+H",
@@ -449,8 +459,12 @@ export const VSCODE_DEFAULTS: readonly VsCodeDefault[] = [
     does: "Focus and select breadcrumbs",
     scope: "workbench",
   },
-  { chord: "Ctrl+A", command: "editor.action.selectAll", does: "Select all", scope: "editor" },
-  { chord: "Ctrl+Shift+Z", command: "redo", does: "Redo", scope: "editor" },
+  // Workbench, not editor: VS Code binds this with no `when` at all, and its webview
+  // select-all selects the page's text, so the schematic's own select-all could not be
+  // reached from the keyboard. Claimed, with the forwarder doing a focused field's own
+  // select-all itself (#632).
+  { chord: "Ctrl+A", command: "editor.action.selectAll", does: "Select all", scope: "workbench" },
+  { chord: "Ctrl+Shift+Z", command: "redo", does: "Redo", scope: "webview" },
   {
     chord: "Ctrl+Alt+Up",
     command: "editor.action.insertCursorAbove",

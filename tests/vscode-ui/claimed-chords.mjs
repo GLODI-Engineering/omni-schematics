@@ -111,6 +111,76 @@ await step("the sheet opens", async () => {
   return before.join(", ");
 });
 
+await step("Ctrl+A selects every block on the sheet", async () => {
+  // Focus back on the canvas, off the field the step before typed into.
+  await canvas.locator('[data-testid="canvas-surface"]').click({ position: { x: 12, y: 12 } });
+  await win.waitForTimeout(600);
+  // #632: VS Code binds Ctrl+A with no `when` at all, so its webview select-all took it and
+  // selected the page's text. The sheet's own select-all had no keyboard route in VS Code.
+  await win.keyboard.press("Control+A");
+  await win.waitForTimeout(900);
+  const selected = await canvas.evaluate(
+    () => document.querySelectorAll(".react-flow__node.selected").length,
+  );
+  if (selected < before.length) {
+    throw new Error(`${selected} of ${before.length} block(s) selected`);
+  }
+  return `${selected}/${before.length} selected`;
+});
+
+await step("Ctrl+A in a parameter field selects the field, not the sheet", async () => {
+  // The other half: a claimed chord must still do a text box's own job, because a forwarded
+  // chord is synthetic and carries no default action.
+  // One block, not the three the step before selected: with a multi-selection the Inspector
+  // shows what the blocks share, which is no single field.
+  // Empty canvas, top-left and clear of the zoom buttons in the bottom corner: clicking a
+  // node that is already part of a multi-selection keeps the selection, so the click has to
+  // land on nothing first.
+  const surface = await canvas.locator('[data-testid="canvas-surface"]').boundingBox();
+  await win.mouse.click(surface.x + 40, surface.y + 30);
+  await win.waitForTimeout(600);
+  await canvas.locator('[data-testid="rf__node-V1"]').first().click();
+  await win.waitForTimeout(800);
+  // The Inspector is a toolbar toggle, so press it until a field is on screen rather than
+  // assuming which way it was left.
+  const inspector = canvas.getByRole("button", { name: "Inspector" }).first();
+  const field = canvas.locator("[data-param-name] input").first();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (await field.isVisible().catch(() => false)) break;
+    await inspector.click();
+    await win.waitForTimeout(1200);
+  }
+  if (!(await field.isVisible().catch(() => false))) {
+    await shot("00-no-field");
+    throw new Error(
+      `no parameter field on screen; inputs: ${await canvas.evaluate(() => document.querySelectorAll("input").length)}`,
+    );
+  }
+  await field.click({ timeout: 8000 });
+  await win.waitForTimeout(500);
+  await win.keyboard.press("Control+A");
+  await win.waitForTimeout(700);
+  await shot("00-field-select-all");
+  const state = await canvas.evaluate(() => {
+    const element = document.activeElement;
+    const input = element instanceof HTMLInputElement ? element : null;
+    return {
+      value: input?.value ?? null,
+      start: input?.selectionStart ?? null,
+      end: input?.selectionEnd ?? null,
+      blocks: document.querySelectorAll(".react-flow__node.selected").length,
+    };
+  });
+  if (state.value === null) throw new Error("no field had focus");
+  if (state.start !== 0 || state.end !== state.value.length) {
+    throw new Error(`"${state.value}" selected from ${state.start} to ${state.end}`);
+  }
+  if (state.blocks > 1) {
+    throw new Error(`${state.blocks} blocks were selected too, by a chord typed into a field`);
+  }
+  return `"${state.value}" selected whole, ${state.blocks} block(s) touched`;
+});
+
 await step("Ctrl+G groups the selection", async () => {
   // A rubber band around the two, which is how the Select tool selects more
   // than one here (`selectionOnDrag`); Shift+click adds nothing.
