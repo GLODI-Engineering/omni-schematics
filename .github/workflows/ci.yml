@@ -222,6 +222,31 @@ jobs:
           # The probe skips Run without a solver; here one is always given, so its
           # absence from the log means the run was not checked.
           grep -q "^\[packaged\] Run finished" /tmp/packaged.log
+      # The scope table is a hand-made claim about VS Code's own keymap, and it has been wrong
+      # twice (#598, #632). The audit reads VS Code's default-keybindings dump out of a real
+      # window and fails when a row disagrees with it, or when any chord of ours is stored as
+      # `when: false` -- which is #598 exactly.
+      #
+      # Here rather than in a job of its own: this is the job that already has VS Code, cached
+      # by the step above, and `VSCODE_BIN` is what lets the harness drive it (#635). The
+      # scenario runs no simulation, so the repaint fault in #425 does not reach it.
+      - name: the scope table still matches VS Code's own keybindings
+        timeout-minutes: 10
+        env:
+          VSCODE_UI_OUT: ${{ runner.temp }}/scope-audit
+        run: |
+          set -o pipefail
+          bin=$(find apps/vscode-extension/.vscode-test -maxdepth 2 -name code -type f | head -1)
+          test -n "$bin" || { echo "no VS Code under .vscode-test"; exit 1; }
+          VSCODE_BIN="$bin" S="$RUNNER_TEMP/scope-audit-home" REPO="$PWD" \
+            OUT="$VSCODE_UI_OUT" xvfb-run -a node tests/vscode-ui/keybinding-scope-audit.mjs
+      - name: keep the audit's evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scope-audit-evidence
+          path: ${{ runner.temp }}/scope-audit
+          if-no-files-found: ignore
       - name: keep VS Code's logs and a screenshot of a failed run
         if: failure()
         uses: actions/upload-artifact@v4
