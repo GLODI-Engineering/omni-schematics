@@ -67,7 +67,11 @@ export function seekWaveformTo(time: number): number {
  * the webview renders no Problems surface of its own (`hasOwnBottomPanel` is
  * `!isVsCodeHost()`). Carrying the click across to the viewer webview would be
  * machinery with nothing to call it, so the plot and the list are one page
- * here and the seek is a function call. #630 is the VS Code half.
+ * here and the seek is a function call.
+ *
+ * Inside VS Code the way in is `RunFindingsStrip`, in the viewer itself, which
+ * calls `seekWaveformTo` directly because it is on the page the plot is on
+ * (#630). Still no message crosses between the two webviews.
  */
 export function requestSeekToEvent(time: number): void {
   if (!Number.isFinite(time)) return;
