@@ -71,6 +71,28 @@ describe("a forwarded chord becomes the keystroke it stands for", () => {
     }
   });
 
+  it("arrives at the focused field, so the keymap's typing guard can see it", () => {
+    // #598 made the chords fire for the first time. Dispatched on `window`, as this did, the
+    // event's target is `window` and the "is the user typing" guard in `KeymapProvider` reads
+    // an input it cannot see -- so a chord typed into a text box would have run the canvas
+    // action instead of being left alone.
+    const input = document.createElement("input");
+    document.body.append(input);
+    input.focus();
+    const seen: EventTarget[] = [];
+    const listener = (event: Event) => seen.push(event.target as EventTarget);
+    globalThis.addEventListener("keydown", listener);
+    try {
+      expect(replayForwardedChord("Ctrl+G")).toBe(true);
+      expect(seen).toHaveLength(1);
+      // It still reaches the window listener -- it bubbles -- but as the input's event.
+      expect(seen[0]).toBe(input);
+    } finally {
+      globalThis.removeEventListener("keydown", listener);
+      input.remove();
+    }
+  });
+
   it("dispatches nothing for a chord it cannot represent", () => {
     const listener = vi.fn();
     globalThis.addEventListener("keydown", listener);

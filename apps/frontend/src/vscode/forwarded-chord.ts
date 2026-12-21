@@ -5,11 +5,17 @@
  * binds at the workbench level — `Ctrl+R` is its recent-files list — never reached the canvas.
  * The extension contributes those chords and relays them as `gsim/forwardedChord`.
  *
- * This turns the chord back into a `keydown` on `window`, which is where `KeymapProvider`
- * listens. Replaying the event rather than looking the action up directly is the point: the
- * forwarded keystroke then meets the same context resolution, the same chord-sequence state
- * and the same "is the user typing in a field" guard as a physical one. A second dispatch path
- * would be a second set of rules to keep in step.
+ * This turns the chord back into a `keydown` on the focused element, which bubbles to `window`
+ * where `KeymapProvider` listens. Replaying the event rather than looking the action up
+ * directly is the point: the forwarded keystroke then meets the same context resolution, the
+ * same chord-sequence state and the same "is the user typing in a field" guard as a physical
+ * one. A second dispatch path would be a second set of rules to keep in step.
+ *
+ * On the focused element and not on `window` itself, which is what this did until #598: an
+ * event dispatched on `window` has `window` as its target, and the typing guard reads
+ * `event.target`, so it saw no input and stood down for nothing. It did not show while the
+ * chords were dead; the moment they fired, a chord typed into the inspector's text box would
+ * have run the canvas action instead.
  */
 
 /** Keymap chord spellings for keys whose `KeyboardEvent.key` differs. */
@@ -68,11 +74,20 @@ export function chordToKeyboardEvent(chord: string): SyntheticChord | null {
   return event;
 }
 
-/** Dispatch the chord on `window`, where the canvas listens. Returns false if it is not one. */
+/**
+ * Dispatch the chord on the focused element, whence it bubbles to the canvas.
+ *
+ * Returns false if the chord is not a single keystroke.
+ */
 export function replayForwardedChord(chord: string): boolean {
   const synthetic = chordToKeyboardEvent(chord);
   if (!synthetic) return false;
-  globalThis.dispatchEvent(
+  // The focused element, so a chord typed while the user is in a text box arrives with that
+  // box as its target and the keymap's typing guard can see it. With no document or nothing
+  // focused, `window` is the only thing to dispatch on and the guard has nothing to protect.
+  const focused = globalThis.document?.activeElement as EventTarget | null;
+  const target = focused ?? globalThis;
+  target.dispatchEvent(
     new KeyboardEvent("keydown", {
       ...synthetic,
       bubbles: true,
