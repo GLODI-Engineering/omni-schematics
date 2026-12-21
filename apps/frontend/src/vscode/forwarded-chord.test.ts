@@ -93,6 +93,42 @@ describe("a forwarded chord becomes the keystroke it stands for", () => {
     }
   });
 
+  it("selects the field's own text when Ctrl+A is typed into one", () => {
+    // #632: claiming Ctrl+A gives the canvas its select-all, and would have taken select-all
+    // out of every parameter field -- a synthetic event has no default action, so the keymap
+    // standing down (rightly) would leave the keystroke doing nothing at all.
+    const input = document.createElement("input");
+    input.value = "100k";
+    document.body.append(input);
+    input.focus();
+    const listener = vi.fn();
+    globalThis.addEventListener("keydown", listener);
+    try {
+      expect(replayForwardedChord("Ctrl+A")).toBe(true);
+      expect(input.selectionStart).toBe(0);
+      expect(input.selectionEnd).toBe(4);
+      // And the canvas never hears it: selecting every block is not what the user asked for.
+      expect(listener).not.toHaveBeenCalled();
+    } finally {
+      globalThis.removeEventListener("keydown", listener);
+      input.remove();
+    }
+  });
+
+  it("sends Ctrl+A to the canvas when the focus is not in a field", () => {
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    const seen: KeyboardEvent[] = [];
+    const listener = (event: Event) => seen.push(event as KeyboardEvent);
+    globalThis.addEventListener("keydown", listener);
+    try {
+      expect(replayForwardedChord("Ctrl+A")).toBe(true);
+      expect(seen).toHaveLength(1);
+      expect(seen[0].key).toBe("a");
+    } finally {
+      globalThis.removeEventListener("keydown", listener);
+    }
+  });
+
   it("dispatches nothing for a chord it cannot represent", () => {
     const listener = vi.fn();
     globalThis.addEventListener("keydown", listener);

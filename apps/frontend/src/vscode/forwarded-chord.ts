@@ -74,6 +74,39 @@ export function chordToKeyboardEvent(chord: string): SyntheticChord | null {
   return event;
 }
 
+/** A field the user types in, where a chord means what the field means. */
+function isEditable(target: EventTarget | null): boolean {
+  const element = target as HTMLElement | null;
+  if (!element || typeof element.tagName !== "string") return false;
+  const tag = element.tagName.toUpperCase();
+  return (
+    tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || element.isContentEditable === true
+  );
+}
+
+/**
+ * What a claimed chord has to do itself when the focus is in a text box (#632).
+ *
+ * A forwarded chord is a synthetic event, and a synthetic event carries no default action: the
+ * browser will not select a field's text for it the way a real `Ctrl+A` would. The keymap's
+ * typing guard then correctly stands down, and the keystroke does nothing at all -- which is
+ * how claiming `Ctrl+A` would have taken select-all out of every parameter field.
+ *
+ * So the chords claimed over a text box do the field's own job here, and only those: anything
+ * not in this table is left to the keymap, which is where a canvas action belongs.
+ */
+function doFieldsJob(chord: string, target: EventTarget | null): boolean {
+  if (chord !== "Ctrl+A" || !isEditable(target)) return false;
+  const field = target as HTMLInputElement & { select?: () => void };
+  if (typeof field.select === "function") {
+    field.select();
+    return true;
+  }
+  // A contenteditable has no `select`; this is what the browser's own Ctrl+A does to one.
+  globalThis.document?.execCommand?.("selectAll");
+  return true;
+}
+
 /**
  * Dispatch the chord on the focused element, whence it bubbles to the canvas.
  *
@@ -82,6 +115,7 @@ export function chordToKeyboardEvent(chord: string): SyntheticChord | null {
 export function replayForwardedChord(chord: string): boolean {
   const synthetic = chordToKeyboardEvent(chord);
   if (!synthetic) return false;
+  if (doFieldsJob(chord, globalThis.document?.activeElement ?? null)) return true;
   // The focused element, so a chord typed while the user is in a text box arrives with that
   // box as its target and the keymap's typing guard can see it. With no document or nothing
   // focused, `window` is the only thing to dispatch on and the guard has nothing to protect.

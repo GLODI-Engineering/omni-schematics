@@ -91,7 +91,7 @@ describe("the schematic takes its chords back from VS Code", () => {
       "utf8",
     );
     const parsable =
-      /\{\s*chord:\s*"((?:[^"\\]|\\.)*)"\s*,\s*command:\s*"([^"]+)"\s*,\s*does:\s*"([^"]+)"\s*,\s*scope:\s*"(workbench|editor)"/g;
+      /\{\s*chord:\s*"((?:[^"\\]|\\.)*)"\s*,\s*command:\s*"([^"]+)"\s*,\s*does:\s*"([^"]+)"\s*,\s*scope:\s*"(workbench|editor|webview)"/g;
     expect([...source.matchAll(parsable)]).toHaveLength(VSCODE_DEFAULTS.length);
   });
 
