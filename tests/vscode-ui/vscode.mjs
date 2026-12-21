@@ -1,11 +1,92 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import pkg from "/home/elvis/node_modules/playwright-core/index.js";
-const { _electron } = pkg;
+// From the repository's own dependency, not an absolute path into a home directory: every
+// scenario here was unrunnable on any other machine, CI included (#635). `@playwright/test` is
+// already a devDependency for the e2e suite and re-exports `_electron`.
+import { _electron } from "@playwright/test";
+
+/**
+ * The VS Code to drive.
+ *
+ * A machine's own install by default, which is what every scenario assumed outright. CI has no
+ * such path and downloads its own, so it says where (#635) -- `@vscode/test-electron` already
+ * fetches and caches one for the packaged-`.vsix` job, and `VSCODE_BIN` points at that.
+ */
+const VSCODE_BIN = process.env.VSCODE_BIN ?? "/usr/share/code/code";
+
+/** The newest mtime under `dir`, or 0 if it cannot be read. */
+function newestUnder(dir) {
+  let newest = 0;
+  const walk = (at) => {
+    let entries;
+    try {
+      entries = readdirSync(at, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = join(at, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+        continue;
+      }
+      try {
+        const { mtimeMs } = statSync(full);
+        if (mtimeMs > newest) newest = mtimeMs;
+      } catch {
+        // a file that vanished mid-walk is not this check's business
+      }
+    }
+  };
+  walk(dir);
+  return newest;
+}
+
+/**
+ * Refuse to drive a window built from sources older than the ones in the tree.
+ *
+ * `scripts/check-webviews-fresh.mjs` guards the next link in the same chain at packaging time
+ * -- the copy against the build. This is the link before it: the build against its sources.
+ */
+function assertFrontendIsBuilt(REPO) {
+  const dist = join(REPO, "apps", "frontend", "dist", "index.html");
+  let builtAt;
+  try {
+    builtAt = statSync(dist).mtimeMs;
+  } catch {
+    throw new Error(
+      `no built frontend at\n  ${dist}\n\nRun \`pnpm build\` from the repository root first.`,
+    );
+  }
+  const sourceAt = newestUnder(join(REPO, "apps", "frontend", "src"));
+  if (sourceAt > builtAt) {
+    const minutes = Math.round((sourceAt - builtAt) / 60_000);
+    throw new Error(
+      `the frontend build is ${minutes} minute(s) older than its sources.\n` +
+        `  built:   ${dist}\n` +
+        "  sources: apps/frontend/src\n\n" +
+        "The window would show the older UI and this scenario would report whatever that UI\n" +
+        "does. Run `pnpm build` from the repository root first.",
+    );
+  }
+}
 
 export async function launchVSCode({ S, REPO, file, recordVideo, profile = "pw" }) {
+  // The build those two copy *from*, checked first.
+  //
+  // The two guards below refresh the copy and the host, and neither builds the frontend: a
+  // scenario could therefore drive a window whose bundle was faithfully copied from a `dist`
+  // built before the feature under test existed. That is the same trap one level further back,
+  // and it reads the same from outside -- the window renders, the canvas looks right, and the
+  // step reports the feature missing. It cost a run of `event-marks.mjs` reporting that the
+  // findings strip listed nothing, half an hour after the strip was merged and passing.
+  //
+  // Building here would put a minute on every launch of a suite that is run by hand over and
+  // over, so this says so instead, naming the command (#635).
+  assertFrontendIsBuilt(REPO);
+
   // The bundle the extension will actually serve, refreshed first.
   //
   // `webview-content.ts` probes `media/frontend` *before* `apps/frontend/dist`, and
@@ -52,7 +133,7 @@ export async function launchVSCode({ S, REPO, file, recordVideo, profile = "pw" 
       } catch {
         continue; // the process exited while we looked, which is not a conflict
       }
-      if (cmdline.includes("/usr/share/code/code") && cmdline.includes(`user-data-dir=${udd}`)) {
+      if (cmdline.includes(VSCODE_BIN) && cmdline.includes(`user-data-dir=${udd}`)) {
         return entry;
       }
     }
@@ -87,7 +168,7 @@ export async function launchVSCode({ S, REPO, file, recordVideo, profile = "pw" 
     "--disable-telemetry",
   ];
   if (file) args.push(file);
-  const opts = { executablePath: "/usr/share/code/code", args, env, timeout: 120000 };
+  const opts = { executablePath: VSCODE_BIN, args, env, timeout: 120000 };
   if (recordVideo) opts.recordVideo = recordVideo;
   const app = await _electron.launch(opts);
 
