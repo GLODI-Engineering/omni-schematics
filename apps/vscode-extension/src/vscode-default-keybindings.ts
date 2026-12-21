@@ -81,7 +81,10 @@ export const VSCODE_DEFAULTS: readonly VsCodeDefault[] = [
     does: "Replace",
     scope: "editor",
   },
-  { chord: "Ctrl+G", command: "workbench.action.gotoLine", does: "Go to line", scope: "editor" },
+  // Workbench, not editor, however it reads: the picker opens with no text editor open at all
+  // and says so ("Open a text editor first to go to a line or an offset"), which is #598 as it
+  // was reported.
+  { chord: "Ctrl+G", command: "workbench.action.gotoLine", does: "Go to line", scope: "workbench" },
   {
     chord: "Ctrl+T",
     command: "workbench.action.showAllSymbols",
