@@ -1,5 +1,87 @@
 # Changelog
 
+## 2026-12-21 — Omni Schematics (0.24.0)
+
+**Every keyboard shortcut this extension contributes now actually fires — none of them ever had — a run's findings are marked on the plot and listed beside it, a long run can be checkpointed and continued, and a file source's capture is found with a picker instead of spelled out.**
+
+### The engine and the solver
+
+The engine in this package is
+[gsim-core 0.23.0](https://github.com/GLODI-Engineering/gsim-core/releases/tag/v0.23.0).
+The recommended solver is
+[general-simulator 0.20.1](https://github.com/GLODI-Engineering/general-simulator/releases/tag/v0.20.1).
+
+0.23.0 of the engine types a file source's `path` as a file rather than as text (gsim-core#313),
+which is what lets the picker below know it is looking at a capture without knowing the component
+by name. 0.22.0 came in with it (#618): a voltage sensor pin on a net nothing stamps into is now
+refused rather than quietly read as the reference rail, and the three comparison measures take a
+time window.
+
+### Keyboard
+
+- **A contributed shortcut can actually fire** (#598). None of the 28 keyboard shortcuts this
+  extension contributed had ever worked, in any version that has shipped. They were listed in the
+  Keyboard Shortcuts editor, documented, and dead: one `"enablement": "false"`, written to keep a
+  helper command out of the Command Palette, became that command's precondition, and VS Code folds
+  a precondition into the `when` of every keybinding that invokes it — so all 28 were stored as
+  `when: false`. Ctrl+G now groups a selection instead of opening **Go to line**, and the other 27
+  behave as the documentation has been saying. There are 30 now: Ctrl+G and the Ctrl+A below are
+  this work's own.
+- **Ctrl+A selects every block on the sheet** (#632). It was listed as a chord VS Code would not
+  give up, which was wrong — VS Code hands it over unconditionally. In a parameter field it
+  selects that field's text, as it should. Six chords that VS Code really does keep (Ctrl+X, C, V,
+  Z, Y and Shift+Z) are now recorded as what they are, so the table says which of the three
+  scopes each chord sits in instead of guessing between two.
+
+### Waveforms
+
+- **A run's findings are drawn where they happened** (#357). A limit violation, a report or a
+  refusal from a `kind=report` card is marked on the plot at its instant — a line for a moment, a
+  band for a span — in the colour of its severity, with its label on hover.
+- **And listed beside the plot** (#630). The viewer shows what the run found as a list; clicking a
+  row puts the cursor on that instant. In VS Code the plot and the sheet are separate webviews and
+  no message passes between them, so without the list a finding on the plot had no way to be
+  reached from the sheet's own panel.
+- **A comparison takes a time window** (#301). `err1`, `err2` and `error` accept `from=`, `to=`
+  and `td=`, so a comparison can skip a startup transient instead of being dominated by it.
+
+### Running
+
+- **A long run can be checkpointed and continued** (#498). Ask for checkpoints when you start a
+  run, and the run writes its state as it goes; **Continue a checkpointed run** in the menu picks
+  it up from the last one. A run that was going to take the evening no longer has to be restarted
+  from zero after a machine sleeps.
+- **A C block's crash becomes an entry on that block** (#582). When the solver dies inside a C
+  block, the Problems panel gets an entry on the block, not a line in the output channel.
+
+### Editing
+
+- **A file source's capture is found, not spelled out** (#107). The `path` parameter of a file
+  source opens a file picker, filtered to the formats the engine reads, and the path it writes is
+  relative to the sheet. The Inspector learns which parameters are files from the engine's own
+  catalogue, so a component typed as a file later gets the picker without a change here.
+- **A math function's drawing fills the box it is given** (#115). The glyph was drawn at a fixed
+  size and floated in the corner of a resized block.
+- **The number grammar's table and its matcher are checked against each other** (#276). `M` is
+  milli and `MEG` is mega, and the table the editor shows and the code that parses what you type
+  are now held to the same list. A disagreement there is a value that displays as one number and
+  compiles as another.
+
+### Inside
+
+- One parameter editor, not two (#628): a second switch statement had been maintained alongside
+  the one the application mounts, and the panel's own test was asserting against the copy nobody
+  used.
+- The scope audit runs in CI (#635), against VS Code's real default keymap — 1248 bindings on the
+  runner — so a future VS Code that moves a chord fails by name instead of silently taking one
+  back.
+- CI stopped downloading VS Code twice a run (#620), both launchers exit so a dropped download
+  cannot hang a job (#547), and the preview server is reused only when it serves this checkout's
+  bundle (#485).
+- The contributor licence check is the organisation's own, and it can refuse (#605, #607, #609).
+
+Distributed as a `.vsix` on the GitHub release; not published to the VS Code Marketplace.
+
 ## 2026-12-17 — Omni Schematics (0.23.0)
 
 **Current and voltage sensors are parts you place and plot by their drawn names, a measurement names its signal and unit, a block's label can be dragged where you want it, and a comparison of two traces is read beside them.**
