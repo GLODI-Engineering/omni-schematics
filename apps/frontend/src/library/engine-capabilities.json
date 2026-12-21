@@ -1,6 +1,6 @@
 {
   "schema_version": 5,
-  "generator": "gsim-core 0.22.0",
+  "generator": "gsim-core 0.23.0",
   "types": [
     {
       "type": "routing.ground",

@@ -3,10 +3,11 @@
   "engine": {
     "repository": "https://github.com/GLODI-Engineering/gsim-core.git",
     "crate": "crates/gsim-wasm",
-    "version": "0.22.0",
-    "commit": "ec5d44b18e5dd03eda99cdaa207bdab7d8855eba",
+    "version": "0.23.0",
+    "commit": "47e97e73559c23a4ee4f566579f3cfaa4574fb98",
+    "built_from_local_checkout": true,
     "code_fingerprint": {
-      "digest": "dac169e450e30d24523c37cc34572b8f29885639458dd5ccb1123e16b9168823",
+      "digest": "e4e9ce2a431e1a6cb78dbd41443597da4b3c814b2f3d1184f28f2905a68a2555",
       "paths": 54,
       "inputs": [
         "crates/gsim-wasm/",
@@ -69,8 +70,8 @@
       "sha256": "49824eff15ce6ffd367aa2f43fae77c2c6855c7de2a08c1849287161c3ed57ab"
     },
     "pkg/gsim_wasm_bg.wasm": {
-      "bytes": 2402305,
-      "sha256": "6a4dbb782eb2e8d44aaaa010bde422ed05a62d18f26b11f3fa44c4272337b695"
+      "bytes": 2402519,
+      "sha256": "eaab039d57be252e65a83503359b17cea9f8c188d5c1b0e23add80b4fad2b298"
     },
     "pkg/gsim_wasm_bg.wasm.d.ts": {
       "bytes": 3592,
